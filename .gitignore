@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.godot/
+.vs/
+artifacts/
+TestResults/
+*.user
+.env
+local-fixtures/

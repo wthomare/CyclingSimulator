@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/Core/CyclingSimulator.Core.csproj" />
+  <Project Path="src/Infrastructure/CyclingSimulator.Infrastructure.csproj" />
+  <Project Path="src/Game/CyclingSimulator.csproj" />
+  <Project Path="tools/BleProbe/BleProbe.csproj" />
+  <Project Path="tests/Core.Tests/Core.Tests.csproj" />
+  <Project Path="tests/Infrastructure.Tests/Infrastructure.Tests.csproj" />
+  <Project Path="tools/TredictProbe/TredictProbe.csproj" />
+</Solution>

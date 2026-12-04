@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "cyclingsimulator.core": {
+        "type": "Project"
+      },
+      "cyclingsimulator.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "CyclingSimulator.Core": "[1.0.0, )"
+        }
+      }
+    },
+    "net10.0/win-x64": {}
+  }
+}

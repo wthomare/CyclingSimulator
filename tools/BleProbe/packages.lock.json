@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows10.0.19041": {
+      "cyclingsimulator.core": {
+        "type": "Project"
+      },
+      "cyclingsimulator.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "CyclingSimulator.Core": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

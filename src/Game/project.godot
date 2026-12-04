@@ -1,0 +1,21 @@
+config_version=5
+
+[application]
+config/name="CyclingSimulator"
+run/main_scene="res://Bench.tscn"
+config/features=PackedStringArray("4.7", "C#", "Mobile")
+run/max_fps=60
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
+[dotnet]
+project/assembly_name="CyclingSimulator"
+
+[rendering]
+renderer/rendering_method="mobile"
+rendering_device/driver.windows="vulkan"
+
+[debug]
+file_logging/enable_file_logging=false

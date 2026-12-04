@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Bench.cs" id="1"]
+
+[node name="Bench" type="Label"]
+offset_left = 48.0
+offset_top = 48.0
+theme_override_font_sizes/font_size = 30
+text = "CyclingSimulator"
+script = ExtResource("1")

@@ -1,0 +1,14 @@
+{
+  "count": 1,
+  "_embedded": {
+    "plannedWorkoutList": [
+      {
+        "id": "bench-cycle-01",
+        "date": "2000-01-03T08:00:00.000Z",
+        "updatedAt": "2000-01-02T08:00:00.000Z",
+        "timezone": 0,
+        "sportType": "cycling"
+      }
+    ]
+  }
+}
