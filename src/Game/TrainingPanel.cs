@@ -40,6 +40,8 @@ public partial class TrainingPanel : VBoxContainer
         var row = new HBoxContainer();
         settings.AddChild(row);
         row.AddChild(plans);
+        plans.FitToLongestItem=false;
+        plans.CustomMinimumSize=new(235,0);
         load = Button(row,"Préparer la séance",() => _ = Execute(Prepare));
         var toggle = new Button {Text="Calendrier Tredict"};
         row.AddChild(toggle);

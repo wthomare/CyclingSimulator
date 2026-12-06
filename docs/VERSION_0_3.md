@@ -1,5 +1,19 @@
 # Version 0.3.0 • Entraînement et circuit
 
+## Interface 0.3.1
+
+**Cockpit** rassemble le circuit, les watts, la cadence, le cardio et le profil altimétrique. Le point sur le profil indique la position dans le tour. **Vue guidon** et **Vue arrière** changent la perspective. Pendant une séance, la cible, le temps restant et l’intervalle suivant sont à droite. Les boutons de pause et de fin sont accessibles au bas des trois écrans.
+
+Dans **Préparation**, choisir la source, connecter les capteurs, modifier le profil ou préparer une séance Tredict. **Démarrer** ouvre le cockpit. **Terminer** ouvre **Historique**, avec le bilan des cinq dernières sorties, le ressenti et la synchronisation.
+
+Le circuit conserve son tracé de 691 m. Les nouveaux portiques sont placés à l’avance et le cycliste anime ses jambes à la cadence reçue. Le ciel et les matériaux sont calculés localement. Les polices Barlow et Barlow Condensed sont incluses sous licence OFL. La mise à niveau depuis la 0.3.0 utilise le même schéma SQLite.
+
+### Vérifications de l’interface
+
+Sur le poste de développement, les 67 tests xUnit passent. Une sortie simulée en 1920 × 1080 a permis de vérifier les écrans de préparation, de pilotage et d’historique, les deux caméras, le réglage de l’intensité, la pause et la fin. Sur 600 images en séance avec la RTX 4060 Ti, la médiane des intervalles entre images était de 16,67 ms et le 95e centile de 16,68 ms. La fluidité de cette révision sur l’Arc A380 et la lisibilité à la distance réelle du guidon restent à apprécier sur le PC du vélo. [Capture en séance](apercus/cockpit-0.3.1.png) · [Capture de préparation](apercus/preparation-0.3.1.png)
+
+Le test de l’installateur a repris et terminé en 0.3.1 une activité ouverte dans la 0.3.0 installée, parcouru les nouvelles commandes et vérifié la mise en file hors ligne. Les 53 fichiers témoins ont conservé leur empreinte après désinstallation. La copie de l’installateur sur la clé a été vérifiée par SHA-256, `AAD0CE4489F74DFE85538C74147252F45C92D5AC6EF9ADEC3D8C0555208F40DC`.
+
 ## Sur le PC du vélo
 
 1. Installer la mise à jour par-dessus la 0.2.1, puis ouvrir le raccourci Bureau. Dans **Profil cycliste**, enregistrer la FTP et la masse. Le schéma SQLite 3 sauvegarde la base de la 0.2.1 avant la migration.

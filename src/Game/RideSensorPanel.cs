@@ -27,6 +27,10 @@ public partial class RideSensorPanel : VBoxContainer
         AddChild(row);
         row.AddChild(scan);
         trainer.AddItem("Choisir le home trainer");
+        trainer.FitToLongestItem=false;
+        trainer.CustomMinimumSize=new(198,0);
+        strap.FitToLongestItem=false;
+        strap.CustomMinimumSize=new(145,0);
         strap.AddItem("Sans ceinture");
         row.AddChild(trainer);
         row.AddChild(strap);

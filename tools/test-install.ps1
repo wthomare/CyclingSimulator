@@ -24,14 +24,14 @@ function Invoke-Smoke([string]$program, [string[]]$options) {
     if ($run.ExitCode -ne 0) { throw "Smoke test failed ($($run.ExitCode))." }
 }
 $flags = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',('/DIR="' + $targetDir + '"'))
-$installer = Join-Path $parentDir 'CyclingSimulator-0.3.0-win-x64.exe'
+$installer = Join-Path $parentDir 'CyclingSimulator-0.3.1-win-x64.exe'
 $app = Join-Path $targetDir 'CyclingSimulator.exe'
 $upgradeData = $null
 if ($PreviousInstaller) {
     Invoke-Smoke (Resolve-Path -LiteralPath $PreviousInstaller).Path $flags
     Verify-Witnesses
     $previousVersion = (Get-Item -LiteralPath $PreviousInstaller).VersionInfo.ProductVersion.Trim()
-    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1')) {
+    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1','0.3.0')) {
         $upgradeData = Join-Path $parentDir ('migration-smoke-' + [guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $upgradeData
         $null = New-Item -ItemType File -Path (Join-Path $upgradeData 'isolated-ui-test')
@@ -61,8 +61,10 @@ if ($upgradeData) {
         if (!(Test-Path -LiteralPath (Join-Path $upgradeData 'ride-finished'))) { throw 'Previous activity recovery failed.' }
         $backupFilter = if ($previousVersion -eq '0.1.0') { 'activities-before-v2-*.sqlite3' } else { 'activities-before-v3-*.sqlite3' }
         $backup = @(Get-ChildItem -LiteralPath $upgradeData -File -Filter $backupFilter)
-        if ($backup.Count -ne 1) { throw 'Missing migration backup.' }
-        $witnesses += Get-FileHash -LiteralPath $backup[0].FullName
+        if ($previousVersion -ne '0.3.0') {
+            if ($backup.Count -ne 1) { throw 'Missing migration backup.' }
+            $witnesses += Get-FileHash -LiteralPath $backup[0].FullName
+        }
         $witnesses += Get-FileHash -LiteralPath (Join-Path $upgradeData 'activities.sqlite3')
         Write-Output 'Previous installed ride recovered and completed after migration.'
     } finally { $env:CYCLINGSIMULATOR_DATA_DIR = $savedData }

@@ -1,0 +1,9 @@
+newmtl face
+Kd 0.21 0.19 0.25
+newmtl sides
+Kd 0.28 0.23 0.29
+newmtl inside
+Kd 0.54 0.40 0.35
+newmtl light
+Kd 1.0 0.75 0.53
+Ke 0.5 0.28 0.12

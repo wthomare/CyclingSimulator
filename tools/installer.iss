@@ -7,8 +7,8 @@
 [Setup]
 AppId={{077D0A9B-3C55-4A90-9604-C0F2AE60ECCE}
 AppName=CyclingSimulator
-AppVersion=0.3.0
-VersionInfoVersion=0.3.0.0
+AppVersion=0.3.1
+VersionInfoVersion=0.3.1.0
 DefaultDirName={autopf}\CyclingSimulator
 DefaultGroupName=CyclingSimulator
 ArchitecturesAllowed=x64compatible
@@ -17,7 +17,7 @@ MinVersion=10.0.22000
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
 OutputDir=..\artifacts
-OutputBaseFilename=CyclingSimulator-0.3.0-win-x64
+OutputBaseFilename=CyclingSimulator-0.3.1-win-x64
 Compression=lzma2/fast
 SolidCompression=yes
 SetupIconFile={#StageDir}\CyclingSimulator.ico

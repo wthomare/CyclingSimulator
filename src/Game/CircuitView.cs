@@ -8,7 +8,8 @@ public partial class CircuitView : SubViewportContainer
     private readonly Node3D bike = new();
     private double displayed, goal, from, phase;
     private double rpm;
-    private MeshInstance3D[] feet = [];
+    private readonly RoadCyclist avatar=new();
+    private readonly Node3D cockpitBar=new();
     private readonly MeshInstance3D roadMesh=new();
     private readonly List<int> shoulders=[];
     private readonly StandardMaterial3D zone=new();
@@ -27,44 +28,53 @@ public partial class CircuitView : SubViewportContainer
     public override void _Ready()
     {
         Stretch = true;
-        CustomMinimumSize = new Vector2(0,320);
+        CustomMinimumSize = new Vector2(0,120);
         MouseFilter = MouseFilterEnum.Ignore;
         var viewport = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenParentVisible };
+        viewport.Msaa3D=Viewport.Msaa.Msaa2X;
         AddChild(viewport);
         var world = new Node3D();
         viewport.AddChild(world);
         world.AddChild(new WorldEnvironment { Environment = new Godot.Environment {
-            BackgroundMode = Godot.Environment.BGMode.Sky, Sky=new Sky { SkyMaterial=new ProceduralSkyMaterial {
-                SkyTopColor=new Color("#101d39"), SkyHorizonColor=new Color("#77829e"),
-                GroundHorizonColor=new Color("#77829e"), GroundBottomColor=new Color("#182339"), SunAngleMax=0 } },
-            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White,
-            AmbientLightEnergy = 0.75f, FogEnabled = true, FogLightColor = new Color("#37556c"), FogDensity = .003f } });
-        world.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-55,-35,0),LightEnergy = 1.15f });
+            BackgroundMode=Godot.Environment.BGMode.Sky,
+            Sky=new Sky { SkyMaterial=new ShaderMaterial {Shader=GD.Load<Shader>("res://horizon.gdshader")} },
+            AmbientLightSource=Godot.Environment.AmbientSource.Color, AmbientLightColor=new Color("#e1e0f6"),
+            AmbientLightEnergy=0.76f, ReflectedLightSource=Godot.Environment.ReflectionSource.Disabled } });
+        world.AddChild(new DirectionalLight3D {RotationDegrees=new(-32,-58,0),LightColor=new Color("#ffe4c5"),LightEnergy=1.5f});
         var route=GD.Load<ArrayMesh>("res://anneau.obj");
         roadMesh.Mesh=route;
         for (int i=0;i<route.GetSurfaceCount();i++)
-            if (route.SurfaceGetName(i) is "montee" or "montee_forte" or "descente" or "descente_forte" or "plat") shoulders.Add(i);
-        world.AddChild(roadMesh);
-        world.AddChild(rider);
-        rider.AddChild(bike);
-        MeshInstance3D Part(Mesh mesh, Vector3 pos, string color, Vector3 angle = default)
         {
-            var node = new MeshInstance3D { Mesh = mesh, Position = pos, RotationDegrees = angle,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color) } };
-            bike.AddChild(node);
-            return node;
+            string surface=route.SurfaceGetName(i);
+            if (surface is "montee" or "montee_forte" or "descente" or "descente_forte" or "plat") shoulders.Add(i);
+            if (surface=="bitume") roadMesh.SetSurfaceOverrideMaterial(i,new ShaderMaterial {Shader=GD.Load<Shader>("res://asphalt.gdshader")});
         }
-        foreach (float z in new[]{-.53f,.53f})
-            Part(new TorusMesh { InnerRadius=.26f, OuterRadius=.34f,Rings=20,RingSegments=8 },new(0,.35f,z),"#79e5ce",new(0,0,90));
-        Part(new BoxMesh { Size=new(.10f,.10f,.70f) },new(0,.55f,.26f),"#69ddbc",new(35,0,0));
-        Part(new BoxMesh { Size=new(.10f,.10f,.72f) },new(0,.53f,-.21f),"#69ddbc",new(38,0,0));
-        Part(new BoxMesh { Size=new(.09f,.09f,.73f) },new(0,.76f,-.04f),"#a7f3d9",new(-8,0,0));
-        Part(new BoxMesh { Size=new(.08f,.08f,.58f) },new(0,.62f,-.48f),"#88afa9",new(82,0,0));
-        Part(new BoxMesh { Size=new(.44f,.06f,.10f) },new(0,.91f,-.44f),"#e6f4f3");
-        Part(new CapsuleMesh { Radius=.17f, Height=.67f },new(0,1.05f,0),"#e56342",new(-40,0,0));
-        Part(new SphereMesh { Radius=.15f, Height=.30f },new(0,1.38f,-.21f),"#fbdfa3");
-        feet = new[]{-1,1}.Select(i => Part(new CapsuleMesh { Radius=.08f, Height=.45f },new(i*.14f,.62f,0),"#263144")).ToArray();
+        world.AddChild(roadMesh);
+        world.AddChild(GD.Load<PackedScene>("res://Portiques.tscn").Instantiate());
+        world.AddChild(rider);
+        rider.AddChild(new MeshInstance3D {
+            Mesh=new PlaneMesh { Size=new(.98f,1.98f) },
+            MaterialOverride=new ShaderMaterial { Shader=GD.Load<Shader>("res://contact.gdshader") },
+            Position=new(.03f,.025f,.03f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+        rider.AddChild(bike);
+        bike.AddChild(avatar);
         rider.AddChild(camera);
+        camera.AddChild(cockpitBar);
+        var tape=new StandardMaterial3D { AlbedoColor=new("#2c2936"),Roughness=.9f };
+        void Bar(Vector3 a,Vector3 b,float radius)
+        {
+            var segment=new MeshInstance3D {Mesh=new CylinderMesh {TopRadius=radius,BottomRadius=radius,
+                Height=a.DistanceTo(b),RadialSegments=12},MaterialOverride=tape,
+                Position=(a+b)*.5f,Quaternion=new Quaternion(Vector3.Up,(b-a).Normalized())};
+            cockpitBar.AddChild(segment);
+        }
+        Bar(new(-.31f,-.265f,-.415f),new(.31f,-.265f,-.415f),.016f);
+        Bar(new(0,-.335f,-.32f),new(0,-.263f,-.418f),.022f);
+        foreach (int side in new[]{-1,1})
+        {
+            Bar(new(side*.31f,-.265f,-.415f),new(side*.34f,-.25f,-.49f),.016f);
+            Bar(new(side*.34f,-.25f,-.49f),new(side*.34f,-.226f,-.54f),.022f);
+        }
         camera.Current = true;
         SetPose();
     }
@@ -83,11 +93,7 @@ public partial class CircuitView : SubViewportContainer
         phase = Math.Min(1,phase + delta);
         displayed = from + (goal - from) * phase;
         crank += rpm * Math.Tau / 60 * delta;
-        for (int i=0;i<feet.Length;i++)
-        {
-            double a=crank+i*Math.PI;
-            feet[i].Position = new Vector3(i==0 ? -.14f : .14f,.62f + .10f*(float)Math.Cos(a),.13f*(float)Math.Sin(a));
-        }
+        if (rpm>0) avatar.Pedal(crank);
         SetPose();
     }
     private void SetPose()
@@ -98,7 +104,8 @@ public partial class CircuitView : SubViewportContainer
         var heading = new Vector3((float)Math.Cos(a),(float)CircuitPosition.Grade(displayed)/100,-(float)Math.Sin(a)).Normalized();
         rider.LookAt(rider.GlobalPosition+heading);
         bike.Visible = !FirstPerson;
-        camera.Position = FirstPerson ? new(0,1.48f,-.12f) : new(1.05f,1.9f,3.3f);
-        camera.RotationDegrees = FirstPerson ? new(-4,0,0) : new(-12,10,0);
+        cockpitBar.Visible=FirstPerson;
+        camera.Position = FirstPerson ? new(0,1.48f,-.12f) : new(.85f,1.50f,3.30f);
+        camera.RotationDegrees = FirstPerson ? new(-4,0,0) : new(-6,11,0);
     }
 }

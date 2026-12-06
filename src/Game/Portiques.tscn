@@ -1,0 +1,75 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="ArrayMesh" path="res://portal.obj" id="1"]
+
+[node name="Portiques" type="Node3D"]
+
+[node name="Portique1" type="MeshInstance3D" parent="."]
+position = Vector3(14.954, 0.544, 108.979)
+rotation = Vector3(0, -1.434433, 0)
+mesh = ExtResource("1")
+
+[node name="Portique2" type="MeshInstance3D" parent="."]
+position = Vector3(18.906, 0.687, 108.363)
+rotation = Vector3(0, -1.398069, 0)
+mesh = ExtResource("1")
+
+[node name="Portique3" type="MeshInstance3D" parent="."]
+position = Vector3(22.833, 0.830, 107.604)
+rotation = Vector3(0, -1.361705, 0)
+mesh = ExtResource("1")
+
+[node name="Portique4" type="MeshInstance3D" parent="."]
+position = Vector3(26.730, 0.972, 106.703)
+rotation = Vector3(0, -1.325342, 0)
+mesh = ExtResource("1")
+
+[node name="Portique5" type="MeshInstance3D" parent="."]
+position = Vector3(96.636, 3.514, 52.550)
+rotation = Vector3(0, -0.498069, 0)
+mesh = ExtResource("1")
+
+[node name="Portique6" type="MeshInstance3D" parent="."]
+position = Vector3(83.996, 3.054, -71.026)
+rotation = Vector3(0, 0.701931, 0)
+mesh = ExtResource("1")
+
+[node name="Portique7" type="MeshInstance3D" parent="."]
+position = Vector3(80.682, 2.934, -74.770)
+rotation = Vector3(0, 0.747385, 0)
+mesh = ExtResource("1")
+
+[node name="Portique8" type="MeshInstance3D" parent="."]
+position = Vector3(77.201, 2.807, -78.358)
+rotation = Vector3(0, 0.792840, 0)
+mesh = ExtResource("1")
+
+[node name="Portique9" type="MeshInstance3D" parent="."]
+position = Vector3(-4.424, -0.161, -109.911)
+rotation = Vector3(0, 1.611022, 0)
+mesh = ExtResource("1")
+
+[node name="Portique10" type="MeshInstance3D" parent="."]
+position = Vector3(-104.044, -3.783, -35.704)
+rotation = Vector3(0, 2.811022, 0)
+mesh = ExtResource("1")
+
+[node name="Portique11" type="MeshInstance3D" parent="."]
+position = Vector3(-105.274, -3.828, -31.898)
+rotation = Vector3(0, 2.847385, 0)
+mesh = ExtResource("1")
+
+[node name="Portique12" type="MeshInstance3D" parent="."]
+position = Vector3(-106.364, -3.868, -28.050)
+rotation = Vector3(0, 2.883749, 0)
+mesh = ExtResource("1")
+
+[node name="Portique13" type="MeshInstance3D" parent="."]
+position = Vector3(-107.313, -3.902, -24.164)
+rotation = Vector3(0, 2.920113, 0)
+mesh = ExtResource("1")
+
+[node name="Portique14" type="MeshInstance3D" parent="."]
+position = Vector3(-73.244, -2.663, 82.069)
+rotation = Vector3(0, 3.983749, 0)
+mesh = ExtResource("1")

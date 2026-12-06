@@ -8,7 +8,7 @@ public partial class RideProfilePanel : VBoxContainer
     private readonly Label message = new();
     private readonly OptionButton avatar = new();
     private readonly SpinBox height = new(), mass = new(), ftp = new(), rest = new(), maximum = new();
-    private readonly Button toggle = new() { Text = "Profil cycliste", Disabled = true };
+    private readonly Button toggle = new() { Text = "Modifier le profil", Disabled = true };
 
     public override void _Ready()
     {

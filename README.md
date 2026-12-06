@@ -6,6 +6,8 @@ Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix 
 
 ## Version 0.3.0
 
+La révision 0.3.1 introduit le cockpit 1080p, la préparation des capteurs et des séances, et l’historique sous forme de tableau. [Guide du cockpit](docs/VERSION_0_3.md)
+
 Préparer une séance Tredict ou le 3 × 10 min local, la rouler avec le Tacx ou le simulateur sur un premier circuit 3D, puis retrouver sa sortie et son ressenti. [Guide d’entraînement, de synchronisation et du circuit](docs/VERSION_0_3.md)
 
 ## Sorties du lot 1

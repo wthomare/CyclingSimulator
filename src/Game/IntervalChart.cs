@@ -26,7 +26,7 @@ public partial class IntervalChart : Control
             var step=steps[i];
             float width=(float)((timed ? step.Length : 1)/total*Size.X);
             float h=Math.Clamp((float)((step.Watts ?? 0)*progress.Intensity/100.0/max)*Size.Y,3,Size.Y);
-            DrawRect(new Rect2(x,Size.Y-h,Math.Max(.5f,width-1),h),new Color(i==progress.Index ? "#69e4bd" : "#466984"));
+            DrawRect(new Rect2(x,Size.Y-h,Math.Max(.5f,width-1),h),i==progress.Index ? RideStyle.Lime : new Color("#596778"));
             if (i==progress.Index)
             {
                 float at=x+width*(float)(progress.Progress/step.Length);

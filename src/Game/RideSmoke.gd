@@ -19,6 +19,7 @@ func exercise() -> void:
         await exercise_training(folder, start, finish)
         return
     if OS.get_cmdline_user_args().has("--ble-scan-smoke"):
+        get_parent().find_child("Nav1",true,false).pressed.emit()
         var scan := get_parent().find_child("Scan", true, false) as Button
         var list := get_parent().find_child("TrainerList", true, false) as OptionButton
         if not scan or not list or not start.disabled:
@@ -85,7 +86,12 @@ func button_with_text(caption: String) -> Button:
 
 func exercise_training(folder: String, start: Button, finish: Button) -> void:
     await get_tree().create_timer(0.7).timeout
+    get_parent().find_child("Nav1",true,false).pressed.emit()
+    button_with_text("Modifier le profil").pressed.emit()
     var save := button_with_text("Enregistrer le profil")
+    if not save.is_visible_in_tree() or not start.is_visible_in_tree():
+        get_tree().quit(24)
+        return
     var values := [175, 70, 200, 50, 180]
     var fields := save.get_parent().find_children("*", "SpinBox", true, false)
     for i in range(values.size()):
@@ -108,7 +114,7 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     finish.pressed.emit()
     await get_tree().create_timer(0.6).timeout
     var upload := button_with_text("Synchroniser cette sortie")
-    if upload.disabled:
+    if upload.disabled or not upload.is_visible_in_tree():
         get_tree().quit(22)
         return
     upload.pressed.emit()

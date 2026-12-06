@@ -43,5 +43,5 @@ try {
     Copy-Item -LiteralPath (Join-Path $packageCache 'garmin.fit.sdk\21.222.0\LICENSE.txt') -Destination "$stage\Garmin-FIT-LICENSE.txt"
     Run $Iscc @('/Q',"/DStageDir=$stage",'tools/installer.iss')
     Write-Output "Export autonome : $stage"
-    Get-FileHash 'artifacts/CyclingSimulator-0.3.0-win-x64.exe'
+    Get-FileHash 'artifacts/CyclingSimulator-0.3.1-win-x64.exe'
 } finally { Pop-Location }
