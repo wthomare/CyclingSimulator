@@ -4,7 +4,10 @@ using System.Text.Json;
 
 namespace CyclingSimulator.Infrastructure;
 
-public sealed record TredictProbeResult(int CyclingCount, bool FitHeaderVerified);
+public sealed record TredictProbeResult(int CyclingCount, WorkoutFitSummary? Workout)
+{
+    public bool FitHeaderVerified => Workout is not null;
+}
 
 public sealed class TredictReadProbe(HttpClient client)
 {
@@ -16,21 +19,32 @@ public sealed class TredictReadProbe(HttpClient client)
         if (string.IsNullOrWhiteSpace(token) || until <= from) throw new ArgumentException("Paramètres du diagnostic.");
         string Utc(DateTimeOffset t) => Uri.EscapeDataString(t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture));
         using var list = await Get($"plannedTrainingList?sportType=cycling&startDate={Utc(from)}&endDate={Utc(until)}", token, cancellation);
-        using var body = await list.Content.ReadAsStreamAsync(cancellation);
-        using var json = await JsonDocument.ParseAsync(body, cancellationToken: cancellation);
+        using var json = JsonDocument.Parse(await ReadBounded(list.Content, cancellation));
         var ids = json.RootElement.GetProperty("_embedded").GetProperty("plannedWorkoutList").EnumerateArray()
             .Where(item => item.GetProperty("sportType").GetString() == "cycling")
             .Select(item => item.GetProperty("id").GetString()).ToArray();
-        if (ids.Length == 0) return new(0, false);
+        if (ids.Length == 0) return new(0, null);
         if (ids[0] is not { Length: > 0 } id || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
             throw new InvalidDataException("Identifiant de séance non pris en charge.");
         using var fit = await Get($"plannedTraining/file/fit/{Uri.EscapeDataString(id)}", token, cancellation);
-        using var stream = await fit.Content.ReadAsStreamAsync(cancellation);
-        byte[] header = new byte[12];
-        await stream.ReadExactlyAsync(header, cancellation);
-        if (header[0] < 12 || !header.AsSpan(8, 4).SequenceEqual(".FIT"u8))
-            throw new InvalidDataException("Signature FIT absente.");
-        return new(ids.Length, true);
+        var bytes = await ReadBounded(fit.Content, cancellation);
+        return new(ids.Length, WorkoutFit.Inspect(bytes, cancellation));
+    }
+
+    private static async Task<byte[]> ReadBounded(HttpContent content, CancellationToken token)
+    {
+        if (content.Headers.ContentLength > WorkoutFit.MaximumBytes) throw TooLarge();
+        using var stream = await content.ReadAsStreamAsync(token);
+        using var copy = new MemoryStream();
+        byte[] buffer = new byte[16384];
+        int n;
+        while ((n = await stream.ReadAsync(buffer, token)) > 0)
+        {
+            if (copy.Length + n > WorkoutFit.MaximumBytes) throw TooLarge();
+            copy.Write(buffer, 0, n);
+        }
+        return copy.ToArray();
+        static InvalidDataException TooLarge() => new("Réponse supérieure à la limite du banc (4 Mio).");
     }
 
     private async Task<HttpResponseMessage> Get(string path, string token, CancellationToken cancellation)

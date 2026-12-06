@@ -24,9 +24,14 @@ try
     string token = input.ToString();
     input.Clear();
     var result = await new TredictReadProbe(client).CheckAsync(token, today.AddDays(-7), today.AddDays(21), stop.Token);
-    Console.WriteLine($"Séances cyclistes : {result.CyclingCount}. En-tête FIT vérifié : {result.FitHeaderVerified}.");
+    Console.WriteLine($"Séances cyclistes : {result.CyclingCount}.");
+    if (result.Workout is {} workout)
+        Console.WriteLine($"CRC et structure FIT vérifiés. {workout.Steps} étapes, dont {workout.Repeats} répétitions par nombre. Sport cycliste indiqué par {(workout.CyclingDeclared ? "le FIT et le calendrier" : "le calendrier")}.");
+    else Console.WriteLine("Calendrier accessible. Aucune séance cycliste à télécharger dans cette période.");
     return 0;
 }
+catch (InvalidDataException e) { Console.Error.WriteLine(e.Message); }
+catch (OperationCanceledException) { Console.Error.WriteLine("Délai dépassé ou essai interrompu."); }
 catch (HttpRequestException e) { Console.Error.WriteLine($"Tredict HTTP {e.StatusCode?.ToString() ?? "indisponible"}"); }
 catch (Exception e) { Console.Error.WriteLine($"Échec du diagnostic : {e.GetType().Name}"); }
 return 1;

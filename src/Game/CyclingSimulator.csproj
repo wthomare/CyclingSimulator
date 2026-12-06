@@ -1,9 +1,10 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Infrastructure/CyclingSimulator.Infrastructure.csproj" />
+    <Compile Include="../../tools/BleProbe/Discovery.cs" Link="Bluetooth/Discovery.cs" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,8 @@ config_version=5
 
 [application]
 config/name="CyclingSimulator"
-run/main_scene="res://Bench.tscn"
+config/icon="res://cycling.svg"
+run/main_scene="res://Start.tscn"
 config/features=PackedStringArray("4.7", "C#", "Mobile")
 run/max_fps=60
 
@@ -14,6 +15,7 @@ window/size/viewport_height=1080
 project/assembly_name="CyclingSimulator"
 
 [rendering]
+environment/defaults/default_clear_color=Color(0.055, 0.09, 0.12, 1)
 renderer/rendering_method="mobile"
 rendering_device/driver.windows="vulkan"
 

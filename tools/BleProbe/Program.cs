@@ -20,8 +20,8 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
-        if (args is not ([] or ["--radio"] or ["--scan"] or ["--erg"] or ["--grade"])) return 2;
-        bool trial = args is ["--erg"] or ["--grade"];
+        if (args is not ([] or ["--radio"] or ["--scan"] or ["--erg"] or ["--grade"] or ["--link-loss"])) return 2;
+        bool trial = args is ["--erg"] or ["--grade"] or ["--link-loss"];
         if (trial && Console.IsInputRedirected) return 2;
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
@@ -42,7 +42,7 @@ internal static class Program
             if (!int.TryParse(line, out int index) || index < 1 || index > devices.Count) return 2;
             using var device = await BluetoothLEDevice.FromIdAsync(devices[index - 1].Id).AsTask(stop.Token);
             if (device is null) { Console.WriteLine("Accès refusé ou périphérique indisponible."); return 1; }
-            return trial ? await FtmsTrial.Run(device, args[0] == "--grade", stop.Token) : await Inspect(device, stop.Token);
+            return trial ? await FtmsTrial.Run(device, args[0] == "--grade", args[0] == "--link-loss", stop.Token) : await Inspect(device, stop.Token);
         }
         catch (OperationCanceledException) { Console.WriteLine("Diagnostic interrompu."); return 2; }
         catch (IOException ex) { Console.Error.WriteLine(ex.Message); return 1; }

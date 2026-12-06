@@ -30,7 +30,7 @@ public class ProtocolTests
     }
 
     [Fact]
-    public async Task UsesCalendarFixtureAndReadsOnlyFitHeader()
+    public async Task ChecksCalendarAndCompleteFitWorkout()
     {
         int count = 0;
         using var client = new HttpClient(new Handler(req =>
@@ -45,9 +45,9 @@ public class ProtocolTests
                 return new(HttpStatusCode.OK) { Content = new StringContent(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/planned-cycling.json"))) };
             }
             Assert.EndsWith("/plannedTraining/file/fit/bench-cycle-01", req.RequestUri.AbsolutePath);
-            return new(HttpStatusCode.OK) { Content = new ByteArrayContent([14, 32, 0, 0, 0, 0, 0, 0, 46, 70, 73, 84]) };
+            return new(HttpStatusCode.OK) { Content = new ByteArrayContent(WorkoutFitTests.Fixture()) };
         }));
-        Assert.Equal(new TredictProbeResult(1,true), await Check(client));
+        Assert.Equal(new TredictProbeResult(1, new(2,1,true)), await Check(client));
         Assert.Equal(2, count);
     }
 

@@ -6,4 +6,9 @@ artifacts/
 TestResults/
 *.user
 .env
+.env.*
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.fit
 local-fixtures/

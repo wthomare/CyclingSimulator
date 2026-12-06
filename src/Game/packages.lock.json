@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "net10.0": {
+    "net10.0-windows10.0.19041": {
       "Godot.SourceGenerators": {
         "type": "Direct",
         "requested": "[4.7.2, )",
@@ -23,13 +23,42 @@
           "GodotSharp": "4.7.2"
         }
       },
+      "Garmin.FIT.Sdk": {
+        "type": "Transitive",
+        "resolved": "21.222.0",
+        "contentHash": "OWS+/jnq0q/xEuR7WGuRYUSu9U0TrSHO1y3TI8gowa0E6/9hgf7Eq2YBgHtE05n+va6xsQ6LeF42YtwYk3cRvA=="
+      },
+      "Microsoft.Data.Sqlite.Core": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "mjDz/zleAF78J1KRN9FludN2bzbsMWoXYSLVcawADle7RBhZYpFZYivGRvbvlH/RtXT/gjO0yhG99tzdFiET+A==",
+        "dependencies": {
+          "SQLitePCLRaw.core": "2.1.13"
+        }
+      },
+      "SQLitePCLRaw.core": {
+        "type": "Transitive",
+        "resolved": "3.0.5",
+        "contentHash": "k81AYXXRCw3Zj8rOhyBoCsx/U97KYDFI2CSKr/ijl5BwpsW/hX/4kBiDmerFaoust8nxBwa0IHQFw8MmSHRtnQ=="
+      },
+      "SQLitePCLRaw.provider.winsqlite3": {
+        "type": "Transitive",
+        "resolved": "3.0.5",
+        "contentHash": "V1Z/MmQMA8D0yCRnWEndX5x8TB5bh/W6m2aCgcamOAYEHkBISZApm5dUQh1A/7Z/fyrtr65kln+yh6vo+vKVkQ==",
+        "dependencies": {
+          "SQLitePCLRaw.core": "3.0.5"
+        }
+      },
       "cyclingsimulator.core": {
         "type": "Project"
       },
       "cyclingsimulator.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "CyclingSimulator.Core": "[1.0.0, )"
+          "CyclingSimulator.Core": "[1.0.0, )",
+          "Garmin.FIT.Sdk": "[21.222.0, )",
+          "Microsoft.Data.Sqlite.Core": "[10.0.15, )",
+          "SQLitePCLRaw.provider.winsqlite3": "[3.0.5, )"
         }
       }
     }

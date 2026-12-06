@@ -28,13 +28,19 @@ try {
     $stage = Join-Path $root ('artifacts\stage-' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     Run $Godot @('--headless','--path','src/Game','--import')
-    Run $Godot @('--headless','--path','src/Game','--quit-after','100')
+    Run $Godot @('--headless','--path','src/Game','--quit-after','100','--','--bench')
     Run $Godot @('--headless','--path','src/Game','--export-release','Windows Desktop',"$stage\CyclingSimulator.exe")
     foreach ($probe in @('BleProbe','TredictProbe')) {
         Run dotnet @('publish',"tools/$probe/$probe.csproj",'-c','Release','-r','win-x64','--self-contained','true','-o',"$stage\tools\$probe")
     }
     Copy-Item -LiteralPath 'docs/LOT_0_VALIDATION.md' -Destination "$stage\VALIDATION.md"
+    Copy-Item -LiteralPath 'docs/LOT_1.md' -Destination "$stage\SORTIE-SIMULEE.md"
+    Copy-Item -LiteralPath 'tools/compare-renderers.ps1' -Destination $stage
+    Copy-Item -LiteralPath 'tools/CyclingSimulator.ico' -Destination $stage
+    Copy-Item -LiteralPath 'tools/licenses' -Destination $stage -Recurse
+    $packageCache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+    Copy-Item -LiteralPath (Join-Path $packageCache 'garmin.fit.sdk\21.222.0\LICENSE.txt') -Destination "$stage\Garmin-FIT-LICENSE.txt"
     Run $Iscc @('/Q',"/DStageDir=$stage",'tools/installer.iss')
     Write-Output "Export autonome : $stage"
-    Get-FileHash 'artifacts/CyclingSimulator-lot0-win-x64.exe'
+    Get-FileHash 'artifacts/CyclingSimulator-lot1-win-x64.exe'
 } finally { Pop-Location }

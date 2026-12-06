@@ -1,0 +1,155 @@
+using CyclingSimulator.Core;
+
+namespace CyclingSimulator.Infrastructure;
+
+public sealed record LiveReadings(TrainerSample? Trainer, int? Bpm, long LinkGeneration);
+
+// WinRT callbacks and the recording worker use the same monotonic time base.
+public sealed class BluetoothFeed(TimeProvider clock)
+{
+    private readonly object gate = new();
+    private readonly long origin = clock.GetTimestamp();
+    private TimeSpan Now => clock.GetElapsedTime(origin);
+    private (double Value, TimeSpan At)? watts, cadence, speed;
+    private (int Value, TimeSpan At)? heart;
+    private TimeSpan? lastBike;
+    private long generation;
+    private bool recording, blocked;
+    private TimeSpan heartbeat;
+    private CancellationTokenSource? active;
+    private int requested;
+    private RunErg? run;
+    private ErgLimits? limits;
+    private int? applied;
+    private string message = "";
+    private Task control = Task.CompletedTask;
+    private Task cancellation = Task.CompletedTask;
+    private string stopReason = "";
+
+    public ErgFeedback Erg { get { lock (gate) return new(blocked ? null : limits, active is not null, applied, message); } }
+    public int Requested { get { lock (gate) return requested; } }
+    public void Applied(int watts) { lock (gate) applied = watts; }
+
+    public void OfferErg(ErgLimits range, RunErg transport)
+    {
+        lock (gate) { limits = range; run = transport; }
+    }
+
+    public void Recording(bool enabled)
+    {
+        lock (gate)
+        {
+            recording = enabled;
+            if (enabled && Now - heartbeat > SensorSafety.MaximumAge) CancelErg("suivi de sortie interrompu");
+            heartbeat = Now;
+            if (!enabled) CancelErg();
+        }
+    }
+
+    private bool Safe => recording && Now - heartbeat <= SensorSafety.MaximumAge &&
+        cadence is {} c && c.Value is >= 50 and <= 250 && Now - c.At <= SensorSafety.MaximumAge;
+
+    public bool EnableErg(int watts)
+    {
+        lock (gate)
+        {
+            if (blocked || active is not null || limits is not {} range || run is not {} transport || !Safe) return false;
+            var cts = active = new CancellationTokenSource();
+            requested = range.Quantize(watts);
+            message = "Prise de contrôle…";
+            stopReason = "";
+            cancellation = Task.CompletedTask;
+            control = Task.Run(async () =>
+            {
+                string result = "ERG arrêté";
+                bool unknown = false;
+                try { await transport(this, range, cts.Token); }
+                catch (StopUnconfirmedException e) { result = e.Message; unknown = true; }
+                catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+                catch (Exception e) { result = e is IOException ? e.Message : "Contrôle ERG interrompu."; }
+                finally
+                {
+                    Task callbacks;
+                    lock (gate)
+                    {
+                        callbacks = cancellation;
+                        active = null;
+                        applied = null;
+                        blocked |= unknown;
+                        message = result == "ERG arrêté" && stopReason.Length > 0 ? $"ERG arrêté · {stopReason}" : result;
+                    }
+                    await callbacks;
+                    cts.Dispose();
+                }
+            });
+            return true;
+        }
+    }
+
+    public void SetPower(int watts) { lock (gate) if (limits is {} range) requested = range.Quantize(watts); }
+    public void CancelErg(string reason = "")
+    {
+        lock (gate) if (active is { IsCancellationRequested: false } cts)
+        {
+            message = "Arrêt en cours…";
+            stopReason = reason;
+            cancellation = cts.CancelAsync();
+        }
+    }
+    public Task StandDown() { lock (gate) { recording = false; CancelErg(); return control; } }
+    public void Watchdog() { lock (gate) if (!Safe) CancelErg("cadence ou suivi de sortie indisponible"); }
+
+    public T BeginWrite<T>(CancellationToken token, Func<T> enqueue)
+    {
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!Safe || active is null || active.Token != token) throw new OperationCanceledException("Cadence ou enregistrement indisponible.");
+            return enqueue();
+        }
+    }
+
+    public void Bike(BikeMeasurement sample)
+    {
+        if (sample is { Watts: null, CadenceRpm: null, SpeedKph: null }) return;
+        lock (gate)
+        {
+            var now = Now;
+            if (lastBike.HasValue && now - lastBike > SensorSafety.MaximumAge) { generation++; CancelErg("données périmées"); }
+            if (active is not null && cadence is {} old && now - old.At > SensorSafety.MaximumAge) CancelErg("cadence périmée");
+            lastBike = now;
+            if (sample.Watts is {} w) watts = (w, now);
+            if (sample.CadenceRpm is {} c) cadence = (c, now);
+            if (sample.SpeedKph is {} s) speed = (s, now);
+            if (!Safe) CancelErg("cadence ou suivi de sortie indisponible");
+        }
+    }
+
+    public void Heart(int bpm) { lock (gate) heart = (bpm, Now); }
+    public void Disconnected(bool isHeart)
+    {
+        lock (gate)
+        {
+            if (isHeart) { heart = null; return; }
+            watts = cadence = speed = null;
+            lastBike = null;
+            CancelErg("liaison perdue");
+            limits = null;
+            run = null;
+            generation++;
+        }
+    }
+
+    public LiveReadings Read()
+    {
+        lock (gate)
+        {
+            var now = Now;
+            double? Fresh((double Value, TimeSpan At)? field) =>
+                field is {} f && now - f.At <= SensorSafety.MaximumAge ? f.Value : null;
+            TrainerSample? trainer = lastBike is {} t && now - t <= SensorSafety.MaximumAge
+                ? new(t, Fresh(watts), Fresh(cadence), Fresh(speed), MeasurementSource.Bluetooth) : null;
+            return new(trainer, heart is {} h && now - h.At <= TimeSpan.FromSeconds(5) ? h.Value : null, generation);
+        }
+    }
+}

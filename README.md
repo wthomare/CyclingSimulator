@@ -4,7 +4,17 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
-## Démarrer avec le lot 0
+## Sorties du lot 1
+
+L’installateur 0.2.1 crée par défaut un raccourci Bureau avec l’icône du cycliste. Il peut être installé directement par-dessus la 0.2.0.
+
+Depuis la 0.2.0, ouvrir **CyclingSimulator**, choisir **Mon home trainer · Bluetooth**, rechercher le Tacx et la ceinture, puis les connecter et démarrer. La sortie libre, le réglage de puissance ERG selon capacités, la courbe en direct et l’historique sont intégrés dans la fenêtre. [Guide des sorties Bluetooth](docs/LOT_1.md)
+
+La version 0.1.0 démarre sur une sortie 2D enregistrable avec profil local, puissance ERG, pente, résistance, pause et reprise. Les mesures de cet écran sont virtuelles. Installer `artifacts/CyclingSimulator-lot1-win-x64.exe`, puis ouvrir **CyclingSimulator**. [Guide du lot 1](docs/LOT_1.md)
+
+## Banc et diagnostics du lot 0
+
+La version Windows x64 0.0.3 corrige le lancement du comparatif sous Windows PowerShell 5.1. L’installateur ajoute au menu Démarrer les essais de coupure du Tacx et de comparaison des moteurs de rendu. Le diagnostic Tredict vérifie désormais la séance FIT complète depuis le calendrier. Le jeton de lecture se saisit dans sa fenêtre locale.
 
 Le [rapport de faisabilité](docs/LOT_0.md) regroupe l’inventaire, les décisions, la matrice des exigences et les résultats réellement observés. La [procédure sur cible](docs/LOT_0_VALIDATION.md) accompagne l’installateur.
 

@@ -3,6 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
+    <PackageReference Include="Garmin.FIT.Sdk" Version="21.222.0" />
     <ProjectReference Include="../Core/CyclingSimulator.Core.csproj" />
   </ItemGroup>
 </Project>

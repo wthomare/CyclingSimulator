@@ -11,10 +11,14 @@ public partial class Bench : Label
     private Task? worker;
     private readonly Stopwatch wall = new();
     private readonly List<double> frames = new(8000);
-    private double lastFrame, nextDisplay;
-    private bool benchmark, received;
+    private double lastFrame, nextDisplay, sampledSeconds, startupMs;
+    private long peakRam, peakRender;
+    private string? resultPath;
+    private bool benchmark, received, smoke;
+    private double Warmup => smoke ? 0.5 : 5;
+    private double Duration => smoke ? 2 : 60;
     private long maxWorkerGapTicks;
-    private readonly string logPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    private string logPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "CyclingSimulator", "logs", $"bench-{Guid.NewGuid():N}.log");
 
     private void TechnicalLog(string message)
@@ -32,10 +36,18 @@ public partial class Bench : Label
     public override void _Ready()
     {
         benchmark = OS.GetCmdlineUserArgs().Contains("--benchmark");
+        var tag = OS.GetCmdlineUserArgs().FirstOrDefault(arg => arg.StartsWith("--bench-id=", StringComparison.Ordinal));
+        if (benchmark && tag is not null && Guid.TryParseExact(tag[11..], "N", out var runId))
+        {
+            logPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(logPath)!, $"bench-{runId:N}.log");
+            resultPath = System.IO.Path.ChangeExtension(logPath, ".json");
+        }
+        smoke = benchmark && OS.GetCmdlineUserArgs().Contains("--bench-smoke");
         wall.Start();
         worker = Task.Run(() => Sample(stop.Token));
         using var process = Process.GetCurrentProcess();
-        TechnicalLog(FormattableString.Invariant($"BENCH_READY startup_ms={(DateTime.Now - process.StartTime).TotalMilliseconds:F0}"));
+        startupMs = (DateTime.Now - process.StartTime).TotalMilliseconds;
+        TechnicalLog(FormattableString.Invariant($"BENCH_READY startup_ms={startupMs:F0}"));
     }
 
     private async Task Sample(CancellationToken token)
@@ -65,11 +77,21 @@ public partial class Bench : Label
     public override void _Process(double delta)
     {
         double seconds = wall.Elapsed.TotalSeconds;
-        if (benchmark && lastFrame >= 5) frames.Add((seconds - lastFrame) * 1000);
+        if (benchmark && lastFrame >= Warmup)
+        {
+            sampledSeconds += seconds - lastFrame;
+            frames.Add((seconds - lastFrame) * 1000);
+        }
         lastFrame = seconds;
         if (seconds >= nextDisplay)
         {
             nextDisplay = seconds + 0.5;
+            if (benchmark)
+            {
+                using var process = Process.GetCurrentProcess();
+                peakRam = Math.Max(peakRam, process.PeakWorkingSet64);
+                peakRender = Math.Max(peakRender, (long)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed));
+            }
             if (!received && heart.Latest is not null && trainer.Latest is not null)
             {
                 received = true;
@@ -78,12 +100,25 @@ public partial class Bench : Label
             Text = $"CyclingSimulator · Banc virtuel\n\n{trainer.State}   {trainer.Latest?.Watts:F0} W   " +
                 $"{trainer.Latest?.CadenceRpm:F0} tr/min   {heart.Latest?.Bpm} bpm";
         }
-        if (benchmark && seconds >= 65 && frames.Count > 0)
+        if (benchmark && sampledSeconds >= Duration && frames.Count > 0)
         {
             frames.Sort();
             using var process = Process.GetCurrentProcess();
             var size = GetWindow().Size;
             TechnicalLog(FormattableString.Invariant($"BENCH_RESULT trainer={trainer.State} worker_max_gap_ms={Interlocked.Read(ref maxWorkerGapTicks) * 1000.0 / Stopwatch.Frequency:F2} renderer={RenderingServer.GetCurrentRenderingMethod()} size={size.X}x{size.Y} frames={frames.Count} p95_ms={frames[(int)Math.Ceiling(frames.Count * 0.95) - 1]:F3} working_set_bytes={process.WorkingSet64} rendering_memory_estimate_bytes={RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed)}"));
+            if (resultPath is not null)
+            {
+                var result = new {
+                    renderer = RenderingServer.GetCurrentRenderingMethod().ToString(), gpu = RenderingServer.GetVideoAdapterName().ToString(),
+                    width = size.X, height = size.Y, frames = frames.Count, sample_seconds = sampledSeconds, fps = frames.Count / sampledSeconds,
+                    p95_ms = frames[(int)Math.Ceiling(frames.Count * 0.95) - 1], startup_ms = startupMs,
+                    peak_ram_bytes = peakRam, peak_render_bytes = peakRender,
+                    worker_gap_ms = Interlocked.Read(ref maxWorkerGapTicks) * 1000.0 / Stopwatch.Frequency,
+                    trainer_active = received && trainer.State == CyclingSimulator.Core.ControlState.Active
+                };
+                using var file = new System.IO.FileStream(resultPath, System.IO.FileMode.CreateNew);
+                System.Text.Json.JsonSerializer.Serialize(file, result);
+            }
             GetTree().Quit();
         }
     }
