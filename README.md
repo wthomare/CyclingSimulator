@@ -4,6 +4,12 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
+## Version 0.3.3
+
+La tête du cycliste a été remodelée et les lunettes laissent voir le regard. Dans le cockpit, tourner autour du vélo avec le bouton gauche, puis avancer la molette pour voir le visage de près. Double-cliquer sur la route pour revenir au cadrage de départ. [Portrait en jeu](docs/apercus/visage-0.3.3.jpg) · [Vidéo du modèle](docs/apercus/visage-0.3.3.mp4)
+
+Les 67 tests .NET et les contrôles d’import des modèles passent. La mise à niveau installée a repris et terminé une sortie de la 0.3.2. Le test de séance a exercé la rotation, le zoom, le recentrage et la vue guidon. Les 61 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. La copie de l’installateur sur la clé a été vérifiée par SHA-256, `4FB639973090A6B5E97DA637AF534E51C85A436B5D6337F03EFDE955540D3A6F`.
+
 ## Version 0.3.2
 
 Le cycliste porte le dossard 07 sur un vélo de route aéro. Depuis la caméra arrière, glisser horizontalement sur le circuit permet de voir le pédalage de côté et les reflets sous les portiques. Un double-clic recentre la caméra. [Aperçu en mouvement](docs/apercus/passage-0.3.2.mp4) · [Guide du PC vélo](docs/VERSION_0_3.md)

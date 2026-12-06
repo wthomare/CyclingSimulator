@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw5k1rpm6je21"
-path="res://.godot/imported/peloton_Portrait skin.png-2b35e5568e2a385474f12e9346b5a234.ctex"
+uid="uid://cjq68c0utq7v5"
+path="res://.godot/imported/peloton_Bronze portrait atlas.jpg-284fea945eb6cc6ec0f9154c0841ecd0.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0fe7234839ebab68950f970618355707"
+"md5": "54bc93c8dc74872d6e90ead08ebdbec3"
 }
 
 [deps]
 
-source_file="res://rider/peloton_Portrait skin.png"
-dest_files=["res://.godot/imported/peloton_Portrait skin.png-2b35e5568e2a385474f12e9346b5a234.ctex"]
+source_file="res://rider/peloton_Bronze portrait atlas.jpg"
+dest_files=["res://.godot/imported/peloton_Bronze portrait atlas.jpg-284fea945eb6cc6ec0f9154c0841ecd0.ctex"]
 
 [params]
 

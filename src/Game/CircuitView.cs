@@ -16,6 +16,7 @@ public partial class CircuitView : SubViewportContainer
     private readonly PelotonRider avatar = new();
     private const float RearAzimuth = .63f;
     private float azimuth = RearAzimuth;
+    private float zoom;
     private bool? cameraMode;
     private bool cameraMoved;
     private readonly MeshInstance3D roadMesh=new();
@@ -42,6 +43,13 @@ public partial class CircuitView : SubViewportContainer
     public void CentreView()
     {
         azimuth = RearAzimuth;
+        zoom = 0;
+        cameraMoved = true;
+    }
+    public void ZoomView(float steps)
+    {
+        if (FirstPerson) return;
+        zoom = Mathf.Clamp(zoom + steps / 6f, 0, 1);
         cameraMoved = true;
     }
     public override void _Ready()
@@ -137,12 +145,13 @@ public partial class CircuitView : SubViewportContainer
         // Clip behind the forearms in the cockpit, where the virtual eye sits behind the shoulders.
         camera.Near = FirstPerson ? .415f : .05f;
         float side = Mathf.SmoothStep(0, 1, (Mathf.Abs(azimuth) - RearAzimuth) / 1.25f);
-        float radiusFromRider = Mathf.Lerp(3.66f, 2.92f, side);
-        var eye = FirstPerson ? new Vector3(0, 1.53f, .05f) : new Vector3(radiusFromRider * Mathf.Sin(azimuth),
-            Mathf.Lerp(1.47f, 1.12f, side), radiusFromRider * Mathf.Cos(azimuth));
         var target = FirstPerson ? new Vector3(0, .68f, -2.35f) : new Vector3(0, .83f, Mathf.Lerp(-.24f, -.08f, side));
+        float radiusFromRider = Mathf.Lerp(Mathf.Lerp(3.66f, 2.92f, side), .60f, zoom);
+        if (!FirstPerson) target = target.Lerp(new Vector3(0, 1.455f, -.30f), zoom);
+        var eye = FirstPerson ? new Vector3(0, 1.53f, .05f) : new Vector3(radiusFromRider * Mathf.Sin(azimuth),
+            Mathf.Lerp(Mathf.Lerp(1.47f, 1.12f, side), 1.49f, zoom), radiusFromRider * Mathf.Cos(azimuth) - .30f * zoom);
         camera.Position = eye;
-        camera.Fov = FirstPerson ? 70 : Mathf.Lerp(46, 40, side);
+        camera.Fov = FirstPerson ? 70 : Mathf.Lerp(Mathf.Lerp(46, 40, side), 36, zoom);
         camera.Basis = Basis.LookingAt(target - eye, Vector3.Up);
     }
 }

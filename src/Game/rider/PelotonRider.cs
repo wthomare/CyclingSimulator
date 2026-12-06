@@ -14,8 +14,9 @@ public partial class PelotonRider : Node3D
     {
         var model = GD.Load<PackedScene>("res://rider/peloton.glb").Instantiate<Node3D>();
         AddChild(model);
-        _body = new[] { model.FindChild("RoadUpper", true, false), model.FindChild("RoadLower", true, false) }
-            .Select(node => node as MeshInstance3D ?? throw new InvalidOperationException("Maillage cycliste absent."))
+        _body = new[] { "RoadUpper", "RoadLower", "Portrait", "Eyes", "Eyewear" }
+            .Select(name => model.FindChild(name, true, false) as MeshInstance3D
+                ?? throw new InvalidOperationException($"Maillage cycliste absent : {name}."))
             .ToArray();
         SetFirstPerson(_firstPerson);
         _pedalling = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer

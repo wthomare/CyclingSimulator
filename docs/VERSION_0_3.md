@@ -1,5 +1,15 @@
 # Version 0.3.0 • Entraînement et circuit
 
+## Visage du cycliste en 0.3.3
+
+En vue arrière, maintenir le bouton gauche sur la route et glisser jusqu’à voir le cycliste de trois quarts face. Tourner la molette vers l’avant pour rapprocher la caméra du visage, puis continuer à glisser pour passer au profil. Un double-clic sur la route rétablit le cadrage initial et sa distance. Ces gestes fonctionnent aussi en simulation.
+
+La tête utilise une adaptation du maillage anatomique hm08 de MakeHuman. Le nez, les lèvres, les paupières, les oreilles et le raccord au cou disposent de leur propre relief. Chaque œil porte un iris noisette. La peau adapte la texture Bronze de Margaret Toigo avec des variations locales aux tempes et à la mâchoire. La visière laisse apparaître les yeux et les sourcils. [Portrait en séance](apercus/visage-0.3.3.jpg) · [Vidéo du modèle](apercus/visage-0.3.3.mp4) · [Licence des ressources MakeHuman](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md) · [Texture Bronze](https://static.makehumancommunity.org/assets/assetpacks/skins02.html)
+
+Les contrôles de rendu ont couvert le visage de face, de trois quarts et de profil, sous un portique et en dehors. Les captures avec les lunettes temporairement masquées ont permis de vérifier les paupières et l’oreille. Le mode normal conserve la visière translucide. Les deux moteurs Mobile/Vulkan et Compatibility/OpenGL ont affiché le modèle sur la RTX 4060 Ti du poste de développement.
+
+En séance simulée à 1080p avec Mobile/Vulkan, la médiane mesurée sur 600 intervalles entre images était de 16,67 ms et le 95e centile de 16,69 ms sur la RTX 4060 Ti. L’essai incluait l’affichage du cockpit et de la télémétrie. La fluidité de cette révision sur l’Arc A380 reste à apprécier en sortie.
+
 ## Cycliste, vélo et lumière en 0.3.2
 
 Sur le PC du vélo, installer **CyclingSimulator-0.3.2-win-x64.exe** par-dessus la version précédente et ouvrir le raccourci Bureau. Dans **Préparation**, choisir **Home trainer simulé**, puis **Démarrer**. Le cycliste et son vélo apparaissent dès le départ. On peut aussi rouler avec son profil et ses capteurs habituels.

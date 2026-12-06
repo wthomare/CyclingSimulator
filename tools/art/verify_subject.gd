@@ -61,7 +61,8 @@ func exercise():
     await capture("suivi.png")
     view.FirstPerson = true
     view._process(0.0)
-    if not check(not torso.is_visible_in_tree() and arms.is_visible_in_tree() and camera.current, "Unexpected cockpit body or gloves"):
+    var rider_meshes := assembly.get_child(1).find_children("*", "MeshInstance3D", true, false)
+    if not check(rider_meshes.all(func(m): return m.is_visible_in_tree() == (m == arms)) and camera.current, "Unexpected cockpit body or gloves"):
         return
     await capture("guidon.png")
     view.FirstPerson = false
@@ -77,6 +78,43 @@ func exercise():
         return
     position_camera(Vector3(1.25, 1.62, -1.24), Vector3(0, 1.22, -.24), 37)
     await capture("detail.png")
+    if OS.get_cmdline_user_args().has("--portraits"):
+        view.CentreView()
+        view.RotateView(2.51)
+        view.ZoomView(6)
+        view._process(0.0)
+        if not check(camera.fov < 37 and camera.position.z < -.8, "Portrait zoom did not reach the face"):
+            return
+        await capture("face.png")
+        view.RotateView(-.57)
+        view._process(0.0)
+        await capture("portrait.png")
+        var glasses: Node3D = assembly.find_child("Eyewear", true, false)
+        if not check(glasses != null and glasses.is_visible_in_tree(), "Missing glasses in the close-up"):
+            return
+        glasses.visible = false
+        await capture("sans-verre.png")
+        view.RotateView(-1.0)
+        view._process(0.0)
+        await capture("profil.png")
+        glasses.visible = true
+        view.Observe(0.0, 0.0, true)
+        view.RotateView(.85)
+        view._process(1.0)
+        await capture("lumiere-naturelle.png")
+        view.Observe(15.0, 0.0, true)
+        view.RotateView(-.85)
+        view._process(1.0)
+        if OS.get_cmdline_user_args().has("--portrait-film"):
+            var previous := 0.0
+            for frame in range(120):
+                var weight := smoothstep(0, 119, frame)
+                var azimuth := 1.65 + 1.35 * weight
+                view.RotateView(azimuth - (1.57 if frame == 0 else previous))
+                previous = azimuth
+                view.Observe(15.0, 72.0, true)
+                view._process(1.0/30)
+                await capture("angle%04d.jpg" % frame)
     if OS.get_cmdline_user_args().has("--film"):
         print("Recording simulated passage")
         for i in range(210):

@@ -118,9 +118,14 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     drag.button_mask = MOUSE_BUTTON_MASK_LEFT
     drag.relative = Vector2(-175, 0)
     stage.gui_input.emit(drag)
+    var zoom := InputEventMouseButton.new()
+    zoom.button_index = MOUSE_BUTTON_WHEEL_UP
+    zoom.pressed = true
+    zoom.factor = 6
+    stage.gui_input.emit(zoom)
     await get_tree().process_frame
     await get_tree().process_frame
-    if scene_camera.position.is_equal_approx(rear):
+    if scene_camera.position.is_equal_approx(rear) or scene_camera.fov > 37:
         get_tree().quit(25)
         return
     var centre := InputEventMouseButton.new()

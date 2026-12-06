@@ -14,10 +14,24 @@ func _verify() -> void:
         return
     var rider := scene.instantiate()
     root.add_child(rider)
-    for surface_name in ["RoadArms", "RoadUpper", "RoadLower"]:
+    for surface_name in ["RoadArms", "RoadUpper", "RoadLower", "Portrait", "Eyes", "Eyewear"]:
         if not rider.find_child(surface_name, true, false) is MeshInstance3D:
             _fail("Missing mesh " + surface_name)
             return
+    var portrait := rider.find_child("Portrait", true, false) as MeshInstance3D
+    var eyes := rider.find_child("Eyes", true, false) as MeshInstance3D
+    var eyewear := rider.find_child("Eyewear", true, false) as MeshInstance3D
+    if not portrait.get_aabb().encloses(eyes.get_aabb()):
+        _fail("The eyeballs fall outside the head bounds")
+        return
+    var clear_lens := false
+    for surface in eyewear.mesh.get_surface_count():
+        var material := eyewear.mesh.surface_get_material(surface) as BaseMaterial3D
+        if material and material.transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS] and material.albedo_color.a < .25:
+            clear_lens = true
+    if not clear_lens:
+        _fail("The eyewear needs a transparent lens for visible eyes")
+        return
     var player := rider.find_child("AnimationPlayer", true, false) as AnimationPlayer
     var skeleton := rider.find_child("Skeleton3D", true, false) as Skeleton3D
     if not player or not skeleton or not player.has_animation("Pedalling"):

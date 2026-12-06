@@ -7,6 +7,9 @@ from math import sin, cos, pi, tau, sqrt, exp, atan2, asin, floor
 import json
 import struct
 import zlib
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from portrait import ASSETS, SkinSurface, fit, read_head
 
 TARGET = Path(__file__).resolve().parents[3] / "src/Game/rider/peloton.glb"
 data = bytearray()
@@ -34,7 +37,7 @@ def accessor(rows, fmt, typ, limits=False):
     return len(doc["accessors"]) - 1
 
 
-def png(w, h, fn):
+def png(w, h, fn, alpha=False):
     def chunk(name, body):
         return struct.pack(">I", len(body))+name+body+struct.pack(">I", zlib.crc32(name+body))
     rows = bytearray()
@@ -42,12 +45,12 @@ def png(w, h, fn):
         rows.append(0)
         for x in range(w):
             rows.extend(fn(x, y, (x+.5)/w, (y+.5)/h))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B",w,h,8,2,0,0,0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B",w,h,8,6 if alpha else 2,0,0,0))
             +chunk(b"IDAT", zlib.compress(bytes(rows),8))+chunk(b"IEND", b""))
 
 
-def tex(name, w, h, fn):
-    doc["images"].append({"name": name, "mimeType": "image/png", "bufferView": buf(png(w,h,fn))})
+def tex(name, w, h, fn, alpha=False):
+    doc["images"].append({"name": name, "mimeType": "image/png", "bufferView": buf(png(w,h,fn,alpha))})
     doc["textures"].append({"sampler": 0, "source": len(doc["images"])-1})
     return len(doc["textures"])-1
 
@@ -155,6 +158,25 @@ def interp(keys,t):
 class Mesh:
     def __init__(self):
         self.groups={}
+    def indexed(self,points,uv,faces,material):
+        vertices,indices=self.groups.setdefault(material,([],[]))
+        normals=[(0,0,0)]*len(points)
+        triangles=[]
+        for corners in faces:
+            for j in range(1,len(corners)-1):
+                a,b,c=corners[0],corners[j],corners[j+1]
+                triangles.append((a,b,c))
+                v,w,z=[points[i] for i,t in (a,b,c)]
+                n=cross(sub(w,v),sub(z,v))
+                for i,t in (a,b,c):normals[i]=add(normals[i],n)
+        keys={}
+        for tri in triangles:
+            for corner in tri:
+                i,t=corner
+                if corner not in keys:
+                    keys[corner]=len(vertices)
+                    vertices.append((points[i],unit(normals[i]),uv[t],None))
+                indices.append(keys[corner])
     def surface(self,nx,ny,fn,material,skinner=None,flip=False,mask=None):
         # Continuous derivative normals are shared at material boundaries.
         rows=[]
@@ -230,7 +252,7 @@ torso_keys=[
  (0,1.006,.115,.134,.106),(0,1.038,.108,.146,.114),(0,1.085,.067,.137,.106),
  (0,1.137,.005,.14,.109),(0,1.196,-.066,.153,.12),(0,1.25,-.126,.165,.128),
  (0,1.292,-.177,.179,.119),(0,1.324,-.206,.184,.098),(0,1.345,-.222,.139,.080),
- (0,1.361,-.233,.08,.063),(0,1.385,-.244,.065,.060)]
+ (0,1.361,-.233,.08,.063),(0,1.385,-.244,.058,.050)]
 def torso_shape(t,s,c):
     return (s*(1+.035*c),c*(1+.075*exp(-((t-.66)/.18)**2)*abs(s)))
 torso=sweep(upper,torso_keys,lambda u,v:navy if v>.918 else grip if v<.049 else jersey,48,5,shape=torso_shape)
@@ -249,14 +271,8 @@ dorsal=mat("Race identification 07","ffffff",.77,image=number_ink)
 decal(upper,torso,.419,.581,.335,.50,dorsal,.0024)
 decal(upper,torso,.003,.012,.06,.953,seal,.0016)
 # High collar and hem.
-# The neck begins on the final jersey edge; both rings follow the collar plane.
-def neck(u,v):
-    a=tau*(u-.5);sx,cc=sin(a),cos(a)
-    start=torso(u,1)
-    rings=[start,(.059*sx,1.394+.017*cc,-.251+.053*cc),
-           (.054*sx,1.409+.016*cc,-.265+.051*cc),(.062*sx,1.433+.022*cc,-.292+.059*cc)]
-    return interp(rings,v)
-upper.surface(48,12,neck,skin)
+# The collar binding closes around the retained anatomical neck.
+upper.surface(48,4,lambda u,v:mix(torso(u,1),(0,1.372,-.246),v),navy)
 arms=Mesh()
 def arm_paint(x,y,u,v):
     a=tau*u
@@ -285,78 +301,86 @@ for s in (-1,1):
         tube(arms,[(x,.953,-.497),(x+s*.001,.949,-.509),(x+s*.002,.930,-.521)],.0015,seal,6)
 arms.build("RoadArms")
 
-# Jaw, cheek, brow and bridge are displaced on one shell, with a planed chin.
-facekeys=[(1.389,-.329,.024,.044),(1.398,-.337,.042,.063),(1.419,-.319,.058,.081),
-    (1.448,-.308,.073,.089),(1.478,-.305,.080,.092),(1.506,-.305,.083,.092),
-    (1.542,-.299,.085,.090),(1.566,-.292,.074,.080),(1.582,-.292,.042,.044)]
-def face(u,v):
-    y,z,w,d=interp(facekeys,v)
-    a=tau*(u-.5); ss,cc=sin(a),cos(a)
-    x=w*ss
-    def bump(cx,cy,rx,ry):
-        return exp(-((abs(x)-cx)/rx)**2-((y-cy)/ry)**2)
-    nose=.042*bump(0,1.457,.014,.014)+.014*bump(.013,1.453,.007,.006)
-    bridge=.022*bump(0,1.479,.012,.029)
-    cheek=.013*bump(.045,1.458,.018,.02)-.005*bump(.050,1.433,.013,.016)
-    mouth=.005*bump(.007,1.432,.018,.005)+.006*bump(0,1.423,.022,.005)
-    chin=.009*bump(0,1.405,.022,.011)-.005*bump(0,1.415,.022,.004)
-    return (x,y,z+d*cc-(nose+bridge+cheek+mouth+chin)*max(0,-cc)**2)
+# Indexed anatomical head with concentric eyelid, lip and ear topology.
+head=Mesh()
+eyes=Mesh()
+eyewear=Mesh()
+head_points,head_uv,head_faces=read_head()
+skin_surface=SkinSurface(head_points,head_faces)
+doc["images"].append({"name":"Bronze portrait atlas","mimeType":"image/jpeg","bufferView":buf((ASSETS/"bronze-head.jpg").read_bytes())})
+doc["textures"].append({"sampler":0,"source":len(doc["images"])-1})
+face_skin=mat("Portrait / Bronze skin","f1e7e5",.68,image=len(doc["textures"])-1)
+head.indexed([fit(p) for p in head_points],head_uv,head_faces,face_skin)
 
-def complexion(x,y,u,v):
-    py,_,w,_=interp(facekeys,1-v)
-    a=tau*(u-.5);front=max(0,-cos(a));px=abs(w*sin(a))
-    cheek=exp(-((px-.047)/.019)**2-((py-1.452)/.019)**2)*front
-    stubble=max(0,min(1,(1.437+.014*abs(sin(a))-py)/.020))*min(1,front+.6)
-    sideburn=exp(-((abs(a)-1.65)/.14)**4)*max(0,min(1,(py-1.451)/.02))
-    shade=exp(-((px-.018)/.011)**2-((py-1.45)/.019)**2)*front
-    grain=((x*187+y*73+(x*y)%199)%83)/83
-    whiskers=stubble*(.40+.25*grain)
-    c=mix((181+7*cheek,126-5*cheek,105-3*cheek),(103,83,76),whiskers)
-    c=mix(c,(58,51,50),.76*sideburn)
-    return tuple(int(max(0,min(255,n-9*shade+3*grain))) for n in c)
-face_skin=mat("Portrait / cheeks, sideburn and beard shadow","ffffff",.73,image=tex("Portrait skin",384,320,complexion))
-upper.surface(88,64,face,face_skin)
-
-def facial_point(x,y,offset=0):
-    lo,hi=0,1
-    for _ in range(13):
-        mid=(lo+hi)/2
-        if interp(facekeys,mid)[0]<y:lo=mid
-        else:hi=mid
-    v=(lo+hi)/2
-    w=interp(facekeys,v)[2]
-    a=pi-asin(max(-.999,min(.999,x/w)))
-    xx,yy,z=face((a/tau+.5)%1,v)
-    return (xx,yy,z-offset)
-upper_lip=mat("Upper lip / muted burnt umber","925a50",.63)
-lower_lip=mat("Lower lip / reflected warmth","b87968",.58)
-mouth_line=mat("Lip separation and nostrils","663e39",.81)
-def lips(u,v,upper_half):
-    x=(u-.5)*.056
-    env=max(.001,1-(x/.028)**2)
-    line=1.428+.002*(x/.028)**2
-    bow=exp(-((abs(x)-.006)/.004)**2)
-    y=line+env*((.004+.0028*bow)*v if upper_half else -.0055*v)
-    return facial_point(x,y,.0008+env*sin(pi*v)*.0008)
-upper.surface(26,3,lambda u,v:lips(u,v,True),upper_lip,flip=True)
-upper.surface(26,3,lambda u,v:lips(u,v,False),lower_lip)
-tube(upper,[lips(i/18,0,True) for i in range(19)],.00085,mouth_line)
+def eye_colour(x,y,u,v):
+    polar=pi*(1-v)
+    angle=tau*u
+    radial=sin(polar)/.49
+    if polar<.520:
+        rays=.5+.3*sin(47*angle+sin(7*angle)+radial*6)+.17*sin(79*angle-radial*11)
+        flecks=max(0,sin(23*angle+8*radial))**6
+        if radial<.43: colour=(23,24,24)
+        elif radial>.94: colour=(59,66,54)
+        else:colour=tuple(c+k*rays+h*flecks for c,k,h in ((66,46,16),(70,44,6),(44,23,2)))
+        glint=exp(-((radial*cos(angle)+.26)/.095)**2-((radial*sin(angle)-.29)/.125)**2)
+        return tuple(int(c+(235-c)*glint*.77) for c in colour)
+    shade=max(0,sin(angle))*max(0,cos(polar))*.10
+    return tuple(int(c*(1-shade)) for c in (214,204,192))
+eye_map=tex("Hazel iris and sclera",256,256,eye_colour)
+eye_mat=mat("Eye / wet cornea","ffffff",.22,.025,image=eye_map)
+# Thin individual hair ribbons sit on the brow ridge and soften into the temples.
+def brow_hairs(x,y,u,v):
+    envelope=max(.001,sin(pi*u)**.38)*(1-.55*u)
+    centre=.51+.025*sin(9*u)
+    dist=abs(v-centre)/(envelope*.43)
+    direction=x-9*v-16*v*u+sin(11*u+v)*1.6
+    fibers=.5+.5*sin(direction*1.65+sin(direction*.55))
+    edge=.22*sin(direction*.78)+.12*sin(direction*1.72)
+    alpha=max(0,min(1,(.94-dist+edge)/.54))*(.63+.32*fibers)
+    colour=(74+20*fibers,54+18*fibers,46+14*fibers)
+    return (*[int(c) for c in colour],int(233*alpha))
+brow_mat=mat("Brows / tapered ash-brown hairs","ffffff",.86,image=tex("Brow fibres",256,64,brow_hairs,True))
+doc["materials"][brow_mat]["alphaMode"]="BLEND"
 for s in (-1,1):
-    tube(upper,[facial_point(s*x,y,.0011) for x,y in [(.008,1.449),(.011,1.4505),(.015,1.451),(.017,1.45)]],.00115,mouth_line)
+    def globe(u,v):
+        a=tau*u;p=pi*v
+        dx=.138*sin(p)*cos(a)
+        dz=.153*cos(p)
+        toe=s*.072
+        x=s*.308+dx*cos(toe)+dz*sin(toe)
+        y=7.284+.136*sin(p)*sin(a)+.003*cos(p)
+        z=1.2455+dz*cos(toe)-dx*sin(toe)
+        return fit((x,y,z))
+    eyes.surface(52,42,globe,eye_mat,flip=True)
+    def brow(u,v):
+        x=s*(.11+.455*u)
+        y=7.420+.053*sin(pi*u*.88)-.028*u+.005*s*sin(pi*u)+(v-.5)*.100
+        return fit((x,y,skin_surface.front(x,y)+.0065))
+    head.surface(32,8,brow,brow_mat,flip=s<0)
+head.build("Portrait")
+eyes.build("Eyes")
+jaw=SkinSurface([(y,z,x) for x,y,z in head_points],head_faces,min_depth=.22)
+under_jaw=SkinSurface([(x,z,-y) for x,y,z in head_points],head_faces,min_depth=-6.85)
+webbing=mat("Helmet / woven chin strap","30343b",.85)
 for s in (-1,1):
-    ear=[(s*.073,1.433,-.283,.005,.008),(s*.08,1.443,-.282,.009,.014),
-         (s*.083,1.463,-.282,.011,.016),(s*.080,1.477,-.281,.009,.014),(s*.075,1.482,-.28,.004,.007)]
-    sweep(upper,ear,skin,16,2)
-    tube(upper,[(s*.09,1.449,-.29),(s*.092,1.467,-.287),(s*.088,1.472,-.278)],.0024,warm)
-    def concha(u,v):
-        a=tau*u
-        return (s*(.092+.0015*(1-v)),1.459+.011*v*cos(a),-.283+.006*v*sin(a))
-    upper.surface(20,5,concha,warm,flip=s>0)
-    tube(upper,[(s*.093,1.450,-.287),(s*.095,1.458,-.290),(s*.094,1.463,-.286)],.0019,skin)
-    tube(upper,[(s*.079,1.508,-.31),(s*.078,1.468,-.309),(s*.065,1.415,-.297),(s*.036,1.398,-.305)],.0046,ink)
-    tube(upper,[(s*.074,1.50,-.245),(s*.073,1.452,-.263),(s*.065,1.415,-.297)],.0045,ink)
-tube(upper,[(-.037,1.398,-.305),(-.022,1.395,-.315),(0,1.394,-.323),
-            (.022,1.395,-.315),(.037,1.398,-.305)],.0038,ink)
+    for path in ([(7.98,.78),(7.65,.78),(7.44,.78),(7.17,.77),(6.94,.72),(6.70,.69),
+                  (6.59,.77),(6.49,.89),(6.43,1.015),(6.405,1.084)],
+                 [(7.95,-.025),(7.58,-.025),(7.34,.041),(7.09,.14),(6.94,.23),(6.80,.43),(6.70,.69)]):
+        def sidetape(u,v):
+            y,z=interp(path,v)
+            z+=(u-.5)*.064
+            x=jaw.front(y,z,.47)+.009
+            return fit((s*x,y,z))
+        upper.surface(3,30,sidetape,webbing,flip=s<0)
+def chintape(u,v):
+    z=1.084+(u-.5)*.064
+    xmax=jaw.front(6.405,z,.438)+.009
+    x=(2*v-1)*xmax
+    y=-under_jaw.front(x,z,-6.41)-.007
+    endpoint=-under_jaw.front(xmax,z,-6.41)-.007
+    y+=(6.405-endpoint)*abs(2*v-1)**6
+    return fit((x,y,z))
+upper.surface(3,36,chintape,webbing)
 
 def lens_paint(x,y,u,v):
     optics=[(37,39,68),(70,83,145),(41,157,174),(188,158,103),(152,90,128)]
@@ -366,19 +390,23 @@ def lens_paint(x,y,u,v):
     return tuple(int(min(255,n+refl)) for n in color)
 lens_map=tex("Spectral lens coating",128,64,lens_paint)
 optic=mat("Curved panoramic shield","ffffff",.22,.31,image=lens_map)
+doc["materials"][optic].update(alphaMode="BLEND")
+doc["materials"][optic]["pbrMetallicRoughness"]["baseColorFactor"][3]=.095
 def visor(u,v):
     a=(u-.5)*3.53
     notch=exp(-(a/.20)**2)
     temple=max(0,(abs(a)-.98)/.80)
-    bottom=1.450-.004*sin(abs(a)*2)+.022*temple**1.5+.020*notch
-    top=1.504-.010*abs(sin(a))
+    bottom=1.459-.004*sin(abs(a)*2)+.022*temple**1.5+.017*notch
+    top=1.508-.010*abs(sin(a))
     f=.97+.03*sin(pi*v)
     return (sin(a)*.094*f,bottom+(top-bottom)*v,-.312-cos(a)*.113*f)
-upper.surface(48,9,visor,optic,flip=True)
-tube(upper,[visor(i/40,1) for i in range(41)],.0035,ink)
-tube(upper,[visor(i/48,0) for i in range(49)],.00145,optic_edge)
+eyewear.surface(48,9,visor,optic,flip=True)
+tube(eyewear,[visor(i/48,0) for i in range(49)],.00052,optic_edge)
 for s in (-1,1):
-    tube(upper,[(s*.087,1.492,-.288),(s*.083,1.49,-.261),(s*.08,1.482,-.246)],.004,ink)
+    tip=0 if s<0 else 1
+    tube(eyewear,[visor(tip-s*i/64,1) for i in range(15)],.0017,ink)
+    tube(eyewear,[visor(tip,1),(s*.087,1.492,-.278),(s*.084,1.489,-.271),(s*.083,1.482,-.260)],.0026,ink)
+eyewear.build("Eyewear")
 
 # Aerodynamic shell lofted from nape to brow. Open longitudinal channels reveal EPS.
 helmet_rows=[(-.134,.003,.022,1.495),(-.109,.061,.071,1.504),(-.074,.095,.089,1.510),
@@ -386,7 +414,7 @@ helmet_rows=[(-.134,.003,.022,1.495),(-.109,.061,.071,1.504),(-.074,.095,.089,1.
     (.113,.083,.079,1.484),(.145,.055,.049,1.481),(.166,.015,.020,1.486),(.17,.002,.006,1.489)]
 def helmet(x,t,foam=False):
     dz,w,h,base=interp(helmet_rows,t);angle=x*pi/2
-    return (w*sin(angle)*(.98 if foam else 1),base+h*cos(angle)-(.008 if foam else 0),-.303+dz)
+    return (w*.96*sin(angle)*(.98 if foam else 1),base+h*cos(angle)-(.008 if foam else 0)+.005+.018*(1-t),-.303+dz)
 upper.surface(42,32,lambda u,v:helmet(2*u-1,v,True),ink,flip=True)
 centres=[-.72,-.36,0,.36,.72]
 def channel(i,t):
@@ -417,7 +445,7 @@ for s in (-1,1):
 # Rear lens/light set into helmet tail; visible to the following camera.
 def rear_lamp(u,v):
     x=(u-.5)*.068
-    return (x,1.497+.009*v,-.143-.019*(x/.034)**2)
+    return (x,1.503+.009*v,-.143-.019*(x/.034)**2)
 upper.surface(12,2,rear_lamp,mat("Tail reflector amber","fe7543",.29,.15,(.64,.13,.025)))
 upper.build("RoadUpper")
 
@@ -587,5 +615,6 @@ js+=b" "*(-len(js)%4)
 payload=struct.pack("<I4s",len(js),b"JSON")+js+struct.pack("<I4s",len(data),b"BIN\0")+data
 TARGET.parent.mkdir(parents=True,exist_ok=True)
 TARGET.write_bytes(struct.pack("<4sII",b"glTF",2,12+len(payload))+payload)
-print("Baked",TARGET.name, "triangles", sum(len(g[1])//3 for mesh in (upper,arms,lower) for g in mesh.groups.values()),
-      "surfaces",sum(len(mesh.groups) for mesh in (upper,arms,lower)),"bytes",TARGET.stat().st_size)
+render_meshes=(upper,arms,lower,head,eyes,eyewear)
+print("Baked",TARGET.name, "triangles", sum(len(g[1])//3 for mesh in render_meshes for g in mesh.groups.values()),
+      "surfaces",sum(len(mesh.groups) for mesh in render_meshes),"bytes",TARGET.stat().st_size)
