@@ -110,6 +110,29 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
         get_tree().quit(21)
         return
     intensity.pressed.emit()
+    var rider := get_tree().root.find_child("Rider", true, false)
+    var scene_camera := rider.get_viewport().get_camera_3d()
+    var stage := rider.get_viewport().get_parent().get_parent()
+    var rear := scene_camera.position
+    var drag := InputEventMouseMotion.new()
+    drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+    drag.relative = Vector2(-175, 0)
+    stage.gui_input.emit(drag)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if scene_camera.position.is_equal_approx(rear):
+        get_tree().quit(25)
+        return
+    var centre := InputEventMouseButton.new()
+    centre.button_index = MOUSE_BUTTON_LEFT
+    centre.pressed = true
+    centre.double_click = true
+    stage.gui_input.emit(centre)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if not scene_camera.position.is_equal_approx(rear):
+        get_tree().quit(26)
+        return
     button_with_text("Vue guidon").button_pressed = true
     finish.pressed.emit()
     await get_tree().create_timer(0.6).timeout

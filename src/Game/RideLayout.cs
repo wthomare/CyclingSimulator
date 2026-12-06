@@ -205,7 +205,18 @@ public partial class RideScreen
         camera.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         camera.OffsetLeft=-150;camera.OffsetRight=-20;camera.OffsetTop=20;camera.OffsetBottom=57;
         camera.AddThemeStyleboxOverride("normal",Box(new("#161b26ce"),14));
-        camera.Toggled+=on=>{circuit.FirstPerson=on;camera.Text=on ? "Vue arrière" : "Vue guidon";};
+        camera.Toggled += on => {
+            circuit.FirstPerson = on;
+            camera.Text = on ? "Vue arrière" : "Vue guidon";
+            stage.TooltipText = on ? "" : "Glisser pour tourner autour du vélo. Double-cliquer pour recentrer.";
+        };
+        stage.TooltipText = "Glisser pour tourner autour du vélo. Double-cliquer pour recentrer.";
+        stage.GuiInput += input => {
+            if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
+                circuit.RotateView(-motion.Relative.X * .008f);
+            if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, DoubleClick: true })
+                circuit.CentreView();
+        };
         Format(lap,21,Paper,Digits);
         stage.AddChild(lap);
         lap.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);

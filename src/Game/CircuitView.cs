@@ -3,13 +3,21 @@ using Godot;
 
 public partial class CircuitView : SubViewportContainer
 {
+    private static readonly StringName SetMotion = new("set_motion");
+    private static readonly StringName SetFirstPerson = new("set_first_person");
     private readonly Node3D rider = new();
     private readonly Camera3D camera = new();
-    private readonly Node3D bike = new();
+    private readonly Node3D assembly = new() { Name = "Assembly" };
+    private Node3D bike = null!;
+    private readonly RiderLighting lighting = new() { Name = "SubjectLighting" };
     private double displayed, goal, from, phase;
+    private double lastPosition = double.NaN, lastAnimatedDistance = double.NaN, lastCrank = double.NaN;
     private double rpm;
-    private readonly RoadCyclist avatar=new();
-    private readonly Node3D cockpitBar=new();
+    private readonly PelotonRider avatar = new();
+    private const float RearAzimuth = .63f;
+    private float azimuth = RearAzimuth;
+    private bool? cameraMode;
+    private bool cameraMoved;
     private readonly MeshInstance3D roadMesh=new();
     private readonly List<int> shoulders=[];
     private readonly StandardMaterial3D zone=new();
@@ -25,6 +33,17 @@ public partial class CircuitView : SubViewportContainer
         foreach (int i in shoulders) roadMesh.SetSurfaceOverrideMaterial(i,next.HasValue ? zone : null);
     }
     public bool FirstPerson { get; set; }
+    public void RotateView(float radians)
+    {
+        if (FirstPerson) return;
+        azimuth = Mathf.Wrap(azimuth + radians, -Mathf.Pi, Mathf.Pi);
+        cameraMoved = true;
+    }
+    public void CentreView()
+    {
+        azimuth = RearAzimuth;
+        cameraMoved = true;
+    }
     public override void _Ready()
     {
         Stretch = true;
@@ -33,14 +52,16 @@ public partial class CircuitView : SubViewportContainer
         var viewport = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenParentVisible };
         viewport.Msaa3D=Viewport.Msaa.Msaa2X;
         AddChild(viewport);
-        var world = new Node3D();
+        var world = new Node3D { Name = "Circuit" };
         viewport.AddChild(world);
         world.AddChild(new WorldEnvironment { Environment = new Godot.Environment {
             BackgroundMode=Godot.Environment.BGMode.Sky,
             Sky=new Sky { SkyMaterial=new ShaderMaterial {Shader=GD.Load<Shader>("res://horizon.gdshader")} },
             AmbientLightSource=Godot.Environment.AmbientSource.Color, AmbientLightColor=new Color("#e1e0f6"),
-            AmbientLightEnergy=0.76f, ReflectedLightSource=Godot.Environment.ReflectionSource.Disabled } });
-        world.AddChild(new DirectionalLight3D {RotationDegrees=new(-32,-58,0),LightColor=new Color("#ffe4c5"),LightEnergy=1.5f});
+            AmbientLightEnergy=.47f, ReflectedLightSource=Godot.Environment.ReflectionSource.Sky,
+            GlowEnabled=true, GlowBlendMode=Godot.Environment.GlowBlendModeEnum.Additive,
+            GlowIntensity=.37f, GlowHdrThreshold=1.35f } });
+        world.AddChild(new DirectionalLight3D {RotationDegrees=new(-32,-58,0),LightColor=new Color("#ffe4c5"),LightEnergy=1.5f,LightCullMask=1});
         var route=GD.Load<ArrayMesh>("res://anneau.obj");
         roadMesh.Mesh=route;
         for (int i=0;i<route.GetSurfaceCount();i++)
@@ -50,37 +71,29 @@ public partial class CircuitView : SubViewportContainer
             if (surface=="bitume") roadMesh.SetSurfaceOverrideMaterial(i,new ShaderMaterial {Shader=GD.Load<Shader>("res://asphalt.gdshader")});
         }
         world.AddChild(roadMesh);
-        world.AddChild(GD.Load<PackedScene>("res://Portiques.tscn").Instantiate());
+        var gates = GD.Load<PackedScene>("res://Portiques.tscn").Instantiate<Node3D>();
+        world.AddChild(gates);
+        rider.Name = "Rider";
         world.AddChild(rider);
         rider.AddChild(new MeshInstance3D {
-            Mesh=new PlaneMesh { Size=new(.98f,1.98f) },
-            MaterialOverride=new ShaderMaterial { Shader=GD.Load<Shader>("res://contact.gdshader") },
-            Position=new(.03f,.025f,.03f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
-        rider.AddChild(bike);
-        bike.AddChild(avatar);
+            Mesh = new PlaneMesh { Size = new(.85f, 1.65f) },
+            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://contact.gdshader") },
+            Position = new(0,.019f,0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        rider.AddChild(assembly);
+        bike = GD.Load<PackedScene>("res://bike/AeroBike.tscn").Instantiate<Node3D>();
+        assembly.AddChild(bike);
+        assembly.AddChild(avatar);
+        foreach (var mesh in assembly.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
+            mesh.Layers = RiderLighting.SubjectLayer;
+        rider.AddChild(lighting);
+        lighting.Configure(gates);
         rider.AddChild(camera);
-        camera.AddChild(cockpitBar);
-        var tape=new StandardMaterial3D { AlbedoColor=new("#2c2936"),Roughness=.9f };
-        void Bar(Vector3 a,Vector3 b,float radius)
-        {
-            var segment=new MeshInstance3D {Mesh=new CylinderMesh {TopRadius=radius,BottomRadius=radius,
-                Height=a.DistanceTo(b),RadialSegments=12},MaterialOverride=tape,
-                Position=(a+b)*.5f,Quaternion=new Quaternion(Vector3.Up,(b-a).Normalized())};
-            cockpitBar.AddChild(segment);
-        }
-        Bar(new(-.31f,-.265f,-.415f),new(.31f,-.265f,-.415f),.016f);
-        Bar(new(0,-.335f,-.32f),new(0,-.263f,-.418f),.022f);
-        foreach (int side in new[]{-1,1})
-        {
-            Bar(new(side*.31f,-.265f,-.415f),new(side*.34f,-.25f,-.49f),.016f);
-            Bar(new(side*.34f,-.25f,-.49f),new(side*.34f,-.226f,-.54f),.022f);
-        }
         camera.Current = true;
         SetPose();
     }
-    public void Observe(double metres,double? cadence, bool riding)
+    public void Observe(double metres, double cadence, bool riding)
     {
-        rpm = riding ? cadence ?? 0 : 0;
+        rpm = riding ? cadence : 0;
         if (goal == metres) return;
         if (Math.Abs(metres - displayed) > 40 || metres < goal) displayed = metres;
         from = displayed;
@@ -93,19 +106,43 @@ public partial class CircuitView : SubViewportContainer
         phase = Math.Min(1,phase + delta);
         displayed = from + (goal - from) * phase;
         crank += rpm * Math.Tau / 60 * delta;
-        if (rpm>0) avatar.Pedal(crank);
+        if (lastCrank != crank) avatar.Pedal(crank);
+        if (lastCrank != crank || lastAnimatedDistance != displayed)
+            bike.Call(SetMotion, displayed, crank);
+        lastCrank = crank;
+        lastAnimatedDistance = displayed;
         SetPose();
     }
     private void SetPose()
     {
-        double a=displayed/CircuitPosition.Radius;
-        rider.Position = new((float)(CircuitPosition.Radius*Math.Sin(a)),(float)CircuitPosition.Elevation(displayed),
-            (float)(CircuitPosition.Radius*Math.Cos(a)));
-        var heading = new Vector3((float)Math.Cos(a),(float)CircuitPosition.Grade(displayed)/100,-(float)Math.Sin(a)).Normalized();
-        rider.LookAt(rider.GlobalPosition+heading);
-        bike.Visible = !FirstPerson;
-        cockpitBar.Visible=FirstPerson;
-        camera.Position = FirstPerson ? new(0,1.48f,-.12f) : new(.85f,1.50f,3.30f);
-        camera.RotationDegrees = FirstPerson ? new(-4,0,0) : new(-6,11,0);
+        if (lastPosition != displayed)
+        {
+            double a = displayed / CircuitPosition.Radius;
+            const double laneRadius = CircuitPosition.Radius + .92;
+            rider.Position = new((float)(laneRadius*Math.Sin(a)), (float)CircuitPosition.Elevation(displayed),
+                (float)(laneRadius*Math.Cos(a)));
+            var heading = new Vector3((float)Math.Cos(a), (float)CircuitPosition.Grade(displayed)/100, -(float)Math.Sin(a));
+            rider.LookAt(rider.GlobalPosition + heading.Normalized());
+            lighting.Travel(displayed);
+            lastPosition = displayed;
+        }
+        if (cameraMode == FirstPerson && !cameraMoved) return;
+        if (cameraMode != FirstPerson)
+        {
+            avatar.SetFirstPerson(FirstPerson);
+            bike.Call(SetFirstPerson, FirstPerson);
+            cameraMode = FirstPerson;
+        }
+        cameraMoved = false;
+        // Clip behind the forearms in the cockpit, where the virtual eye sits behind the shoulders.
+        camera.Near = FirstPerson ? .415f : .05f;
+        float side = Mathf.SmoothStep(0, 1, (Mathf.Abs(azimuth) - RearAzimuth) / 1.25f);
+        float radiusFromRider = Mathf.Lerp(3.66f, 2.92f, side);
+        var eye = FirstPerson ? new Vector3(0, 1.53f, .05f) : new Vector3(radiusFromRider * Mathf.Sin(azimuth),
+            Mathf.Lerp(1.47f, 1.12f, side), radiusFromRider * Mathf.Cos(azimuth));
+        var target = FirstPerson ? new Vector3(0, .68f, -2.35f) : new Vector3(0, .83f, Mathf.Lerp(-.24f, -.08f, side));
+        camera.Position = eye;
+        camera.Fov = FirstPerson ? 70 : Mathf.Lerp(46, 40, side);
+        camera.Basis = Basis.LookingAt(target - eye, Vector3.Up);
     }
 }

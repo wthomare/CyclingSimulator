@@ -271,7 +271,7 @@ public partial class RideScreen : MarginContainer
         training.ShowRide(view);
         circuit.ShowZone(view.WorkoutErg && view.Plan is {} active && view.Training.Target(active) is int watts
             ? watts/(double)active.Ftp : null);
-        circuit.Observe(view.Circuit.Metres,view.Trainer?.CadenceRpm,view.Riding);
+        circuit.Observe(view.Circuit.Metres,view.Trainer?.CadenceRpm ?? 0,view.Riding);
         UpdateDashboard(view);
         adjustments.Visible=view.Plan is not null;
         if (!loadedPair)

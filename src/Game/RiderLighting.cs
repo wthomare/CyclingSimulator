@@ -1,0 +1,77 @@
+using CyclingSimulator.Core;
+using Godot;
+
+internal partial class RiderLighting : Node3D
+{
+    internal const uint SubjectLayer = 2;
+    private readonly SpotLight3D portal = new();
+    private readonly SpotLight3D key = new();
+    // Same horizontal bearing as the sun in horizon.gdshader.
+    private static readonly Vector3 SunOffset = new(3.0f, 3.9f, -1.86f);
+    private double[] portalAngles = [];
+
+    public void Configure(Node3D gates)
+    {
+        portalAngles = gates.GetChildren().OfType<Node3D>()
+            .Select(gate => Math.Atan2(gate.Position.X, gate.Position.Z)).ToArray();
+
+        // A single short-range shadow map grounds both tyres on the road.
+        key.Name = "Sunlight";
+        key.LightColor = new("#ffd2ad");
+        key.LightEnergy = 4.25f;
+        key.SpotRange = 8;
+        key.SpotAngle = 46;
+        key.SpotAttenuation = .95f;
+        key.LightCullMask = 3;
+        key.ShadowEnabled = true;
+        key.ShadowBias = .018f;
+        key.ShadowNormalBias = .5f;
+        AddChild(key);
+
+        var edge = new SpotLight3D {
+            Name = "CoolEdge", Position = new(1.4f, 1.8f, .95f), LightColor = new("#9ddaff"),
+            LightEnergy = 1.6f, SpotRange = 5, SpotAngle = 53, LightCullMask = SubjectLayer
+        };
+        Aim(edge, new(0, .85f, 0));
+        AddChild(edge);
+
+        portal.Name = "PortalReflection";
+        portal.LightColor = new("#8de8ff");
+        portal.SpotRange = 7;
+        portal.SpotAngle = 55;
+        portal.LightCullMask = SubjectLayer;
+        AddChild(portal);
+        Travel(0);
+    }
+
+    private static void Aim(SpotLight3D light, Vector3 target) =>
+        light.Basis = Basis.LookingAt(target - light.Position, Vector3.Up);
+
+    public void Travel(double metres)
+    {
+        key.Position = GlobalBasis.Inverse() * SunOffset;
+        Aim(key, new(0, .5f, 0));
+        double angle = metres / CircuitPosition.Radius;
+        double weightedDistance = 0;
+        float weightSum = 0, unlit = 1;
+        foreach (double gate in portalAngles)
+        {
+            double ahead = Math.IEEERemainder(gate - angle, Math.Tau) * CircuitPosition.Radius;
+            if (Math.Abs(ahead) >= 6) continue;
+            float weight = 1 - Mathf.SmoothStep(0, 6, (float)Math.Abs(ahead));
+            weightedDistance += ahead * weight;
+            weightSum += weight;
+            unlit *= 1 - weight;
+        }
+        // Soft overlapping pools. The highlight travels from the visor to the rear pockets.
+        float influence = 1 - unlit;
+        portal.LightEnergy = 5.3f * influence;
+        portal.Visible = influence > .002f;
+        if (portal.Visible)
+        {
+            float distance = (float)(weightedDistance / weightSum);
+            portal.Position = new(-.75f, 2.9f, -distance * .55f);
+            Aim(portal, new(0, .85f, 0));
+        }
+    }
+}

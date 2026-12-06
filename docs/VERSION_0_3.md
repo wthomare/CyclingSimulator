@@ -1,5 +1,26 @@
 # Version 0.3.0 • Entraînement et circuit
 
+## Cycliste, vélo et lumière en 0.3.2
+
+Sur le PC du vélo, installer **CyclingSimulator-0.3.2-win-x64.exe** par-dessus la version précédente et ouvrir le raccourci Bureau. Dans **Préparation**, choisir **Home trainer simulé**, puis **Démarrer**. Le cycliste et son vélo apparaissent dès le départ. On peut aussi rouler avec son profil et ses capteurs habituels.
+
+Dans **Cockpit**, garder le bouton gauche de la souris enfoncé sur la route et glisser horizontalement pour examiner la tenue, les pédales ou l’autre côté du vélo. Double-cliquer sur la route pour retrouver le cadrage arrière. **Vue guidon** place les mains sur les cocottes. **Vue arrière** ramène à la vue extérieure. Les premiers portiques arrivent dès les premiers mètres. [Passage filmé dans Godot](apercus/passage-0.3.2.mp4) · [Cycliste vu de côté](apercus/cycliste-0.3.2.jpg) · [Cockpit en séance](apercus/sortie-0.3.2.jpg)
+
+Les modèles et leurs textures sont originaux. Le cadre et la fourche utilisent des profils aéro, les jantes des bandes lumineuses interrompues, et le cintre des cartes de relief pour le tissage du carbone et la guidoline. Le maillot porte un dossard, le casque est ventilé et les verres ont un revêtement irisé. Les pieds et les manivelles partagent un angle de pédalage. La distance parcourue entraîne les roues en roue libre.
+
+Le circuit garde sa géométrie. Le cadrage arrière ouvre un angle sur la transmission et le vélo roule à côté du marquage central. Une lumière chaude projette l’ombre dans la direction opposée au soleil. Une lumière froide suit progressivement le passage sous chaque portique. Les reflets du ciel dessinent les courbures du cadre et de la visière. Une seule lumière locale projette des ombres. Les modèles et le cycle de pédalage sont préparés hors ligne et livrés avec l’application.
+
+Les références visuelles ont servi à étudier les aplats du paysage et le contraste entre les surfaces sombres et les filets lumineux. Les maillages, dessins de tenue et textures ont été créés dans le dépôt. [Climb Portal, présentation officielle](https://news.zwift.com/en-WW/227365-riding-through-zwift-s-new-climb-portals-takes-cyclists-to-a-uniquely-vibrant-new-environment-that-mimics-real-world-climbs/) · [TRON: Legacy, Digital Domain](https://digitaldomain.com/work/tron-legacy/)
+
+### Critères vérifiés pour le rendu 0.3.2
+
+| Vérification | Résultat observé |
+|---|---|
+| Pieds et pédales | Les cales suivent les pédales sur 97 positions par pied. Écart maximal de 1,699 mm pour un seuil de 2 mm. |
+| Roue libre | À phase de pédalage constante, les deux roues avancent avec la distance et les pédales gardent leur position. |
+| Présentation en mouvement | Capture en 1920 × 1080, passage sous les portiques, caméra extérieure orientable, retour à l’angle arrière et mains visibles en vue guidon. |
+| Fluidité | Sortie simulée, Godot Mobile/Vulkan, i5-14600KF et RTX 4060 Ti, affichage limité à 60 images/s. Sur 600 intervalles entre images, médiane de 16,67 ms et 95e centile de 16,68 ms. La scène affichait 144 appels de dessin à la fin de l’échantillon. La performance de cette révision sur l’Arc A380 reste à confirmer en utilisation normale. |
+
 ## Interface 0.3.1
 
 **Cockpit** rassemble le circuit, les watts, la cadence, le cardio et le profil altimétrique. Le point sur le profil indique la position dans le tour. **Vue guidon** et **Vue arrière** changent la perspective. Pendant une séance, la cible, le temps restant et l’intervalle suivant sont à droite. Les boutons de pause et de fin sont accessibles au bas des trois écrans.

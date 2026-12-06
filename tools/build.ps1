@@ -28,6 +28,9 @@ try {
     $stage = Join-Path $root ('artifacts\stage-' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     Run $Godot @('--headless','--path','src/Game','--import')
+    foreach ($assetTest in @('tools/art/rider/verify_rider.gd','tools/art/bike/verify-bike.gd')) {
+        Run $Godot @('--headless','--path','src/Game','--script',(Resolve-Path $assetTest).Path)
+    }
     Run $Godot @('--headless','--path','src/Game','--quit-after','100','--','--bench')
     Run $Godot @('--headless','--path','src/Game','--export-release','Windows Desktop',"$stage\CyclingSimulator.exe")
     foreach ($probe in @('BleProbe','TredictProbe')) {
@@ -36,6 +39,7 @@ try {
     Copy-Item -LiteralPath 'docs/LOT_0_VALIDATION.md' -Destination "$stage\VALIDATION.md"
     Copy-Item -LiteralPath 'docs/LOT_1.md' -Destination "$stage\SORTIE-SIMULEE.md"
     Copy-Item -LiteralPath 'docs/VERSION_0_3.md' -Destination "$stage\ENTRAINEMENT.md"
+    Copy-Item -LiteralPath 'docs/apercus' -Destination "$stage\apercus" -Recurse
     Copy-Item -LiteralPath 'tools/compare-renderers.ps1' -Destination $stage
     Copy-Item -LiteralPath 'tools/CyclingSimulator.ico' -Destination $stage
     Copy-Item -LiteralPath 'tools/licenses' -Destination $stage -Recurse
@@ -43,5 +47,5 @@ try {
     Copy-Item -LiteralPath (Join-Path $packageCache 'garmin.fit.sdk\21.222.0\LICENSE.txt') -Destination "$stage\Garmin-FIT-LICENSE.txt"
     Run $Iscc @('/Q',"/DStageDir=$stage",'tools/installer.iss')
     Write-Output "Export autonome : $stage"
-    Get-FileHash 'artifacts/CyclingSimulator-0.3.1-win-x64.exe'
+    Get-FileHash 'artifacts/CyclingSimulator-0.3.2-win-x64.exe'
 } finally { Pop-Location }

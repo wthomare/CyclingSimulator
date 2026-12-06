@@ -4,7 +4,11 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
-## Version 0.3.0
+## Version 0.3.2
+
+Le cycliste porte le dossard 07 sur un vélo de route aéro. Depuis la caméra arrière, glisser horizontalement sur le circuit permet de voir le pédalage de côté et les reflets sous les portiques. Un double-clic recentre la caméra. [Aperçu en mouvement](docs/apercus/passage-0.3.2.mp4) · [Guide du PC vélo](docs/VERSION_0_3.md)
+
+Les 67 tests .NET et les contrôles Godot du vélo et du cycliste passent. L’installateur 0.3.2 a repris une sortie ouverte avec la 0.3.1. Le test installé a vérifié la rotation de la caméra à la souris, son recentrage, la vue guidon et l’enregistrement d’une séance simulée. Les 57 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. SHA-256 de l’installateur Windows x64 `50D1EC6EAFD864EA865999D35A2D22BDE0B91DB5A2642B897A426C07F25DE81C`.
 
 La révision 0.3.1 introduit le cockpit 1080p, la préparation des capteurs et des séances, et l’historique sous forme de tableau. [Guide du cockpit](docs/VERSION_0_3.md)
 

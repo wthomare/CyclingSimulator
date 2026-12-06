@@ -29,4 +29,10 @@ void sky() {
     col+=vec3(.085,.045,.093)*contours;
     // sRGB palette, converted once for the linear sky output.
     COLOR=pow(clamp(col,vec3(0.0),vec3(1.0)),vec3(2.2));
+    if (AT_CUBEMAP_PASS) {
+        // Broad sky strips give curved carbon, lacquer and lenses readable reflections.
+        float cool = smoothstep(.67,.89, dot(dir,normalize(vec3(.4,.7,-.5)))) * (1.0-smoothstep(.04,.31,abs(y-.55)));
+        float warm = smoothstep(.73,.97, dot(dir,normalize(vec3(-.6,.25,.6))));
+        COLOR += vec3(.90,1.36,1.75)*cool + vec3(1.05,.44,.28)*warm;
+    }
 }
