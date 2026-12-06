@@ -1,0 +1,26 @@
+newmtl bitume
+Kd .09 .15 .23
+
+newmtl flanc
+Kd .14 .24 .38
+
+newmtl montee_forte
+Kd 1.0 .75 .14
+
+newmtl montee
+Kd .21 .84 .42
+
+newmtl plat
+Kd .62 .68 .71
+
+newmtl descente
+Kd .31 .74 .99
+
+newmtl descente_forte
+Kd .12 .35 .80
+
+newmtl argent
+Kd .68 .79 .85
+
+newmtl balise
+Kd .36 .94 .77

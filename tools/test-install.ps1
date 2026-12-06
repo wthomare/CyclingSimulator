@@ -24,13 +24,14 @@ function Invoke-Smoke([string]$program, [string[]]$options) {
     if ($run.ExitCode -ne 0) { throw "Smoke test failed ($($run.ExitCode))." }
 }
 $flags = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',('/DIR="' + $targetDir + '"'))
-$installer = Join-Path $parentDir 'CyclingSimulator-lot1-win-x64.exe'
+$installer = Join-Path $parentDir 'CyclingSimulator-0.3.0-win-x64.exe'
 $app = Join-Path $targetDir 'CyclingSimulator.exe'
 $upgradeData = $null
 if ($PreviousInstaller) {
     Invoke-Smoke (Resolve-Path -LiteralPath $PreviousInstaller).Path $flags
     Verify-Witnesses
-    if ((Get-Item -LiteralPath $PreviousInstaller).VersionInfo.ProductVersion.Trim() -eq '0.1.0') {
+    $previousVersion = (Get-Item -LiteralPath $PreviousInstaller).VersionInfo.ProductVersion.Trim()
+    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1')) {
         $upgradeData = Join-Path $parentDir ('migration-smoke-' + [guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $upgradeData
         $null = New-Item -ItemType File -Path (Join-Path $upgradeData 'isolated-ui-test')
@@ -58,7 +59,8 @@ if ($upgradeData) {
         $env:CYCLINGSIMULATOR_DATA_DIR = $upgradeData
         Invoke-Smoke $app @('--headless','--quit-after','1500','--','--ride-smoke','--recover')
         if (!(Test-Path -LiteralPath (Join-Path $upgradeData 'ride-finished'))) { throw 'Previous activity recovery failed.' }
-        $backup = @(Get-ChildItem -LiteralPath $upgradeData -File -Filter 'activities-before-v2-*.sqlite3')
+        $backupFilter = if ($previousVersion -eq '0.1.0') { 'activities-before-v2-*.sqlite3' } else { 'activities-before-v3-*.sqlite3' }
+        $backup = @(Get-ChildItem -LiteralPath $upgradeData -File -Filter $backupFilter)
         if ($backup.Count -ne 1) { throw 'Missing migration backup.' }
         $witnesses += Get-FileHash -LiteralPath $backup[0].FullName
         $witnesses += Get-FileHash -LiteralPath (Join-Path $upgradeData 'activities.sqlite3')
@@ -112,6 +114,9 @@ try {
     if (!(Test-Path -LiteralPath (Join-Path $rideData 'ride-finished'))) { throw 'Ride recovery did not finish.' }
     Invoke-Smoke $app @('--headless','--quit-after','1800','--','--ble-scan-smoke')
     if (!(Test-Path -LiteralPath (Join-Path $rideData 'scan-finished'))) { throw 'Installed Bluetooth discovery failed.' }
+    Invoke-Smoke $app @('--headless','--quit-after','1800','--','--training-smoke')
+    if (!(Test-Path -LiteralPath (Join-Path $rideData 'training-finished'))) { throw 'Installed workout and offline queue failed.' }
+    Write-Output 'Installed workout, intensity control, camera switch and offline transfer queue passed.'
     Write-Output ("BLE devices discovered from the installed ride screen: " + (Get-Content -LiteralPath (Join-Path $rideData 'scan-finished')))
     $witnesses += Get-FileHash -LiteralPath (Join-Path $rideData 'activities.sqlite3')
 } finally { $env:CYCLINGSIMULATOR_DATA_DIR = $oldData }

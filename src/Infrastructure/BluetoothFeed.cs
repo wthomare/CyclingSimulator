@@ -14,7 +14,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
     private (int Value, TimeSpan At)? heart;
     private TimeSpan? lastBike;
     private long generation;
-    private bool recording, blocked;
+    private bool recording, blocked, grade;
     private TimeSpan heartbeat;
     private CancellationTokenSource? active;
     private int requested;
@@ -26,7 +26,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
     private Task cancellation = Task.CompletedTask;
     private string stopReason = "";
 
-    public ErgFeedback Erg { get { lock (gate) return new(blocked ? null : limits, active is not null, applied, message); } }
+    public ErgFeedback Erg { get { lock (gate) return new(blocked ? null : limits, active is not null, applied, message, active is not null && grade); } }
     public int Requested { get { lock (gate) return requested; } }
     public void Applied(int watts) { lock (gate) applied = watts; }
 
@@ -49,13 +49,15 @@ public sealed class BluetoothFeed(TimeProvider clock)
     private bool Safe => recording && Now - heartbeat <= SensorSafety.MaximumAge &&
         cadence is {} c && c.Value is >= 50 and <= 250 && Now - c.At <= SensorSafety.MaximumAge;
 
-    public bool EnableErg(int watts)
+    public bool EnableErg(int watts, bool circuitGrade = false)
     {
         lock (gate)
         {
-            if (blocked || active is not null || limits is not {} range || run is not {} transport || !Safe) return false;
+            if (blocked || active is not null || limits is not {} range || run is not {} transport || !Safe ||
+                circuitGrade && !range.SupportsGrade) return false;
             var cts = active = new CancellationTokenSource();
-            requested = range.Quantize(watts);
+            grade = circuitGrade;
+            requested = grade ? 0 : range.Quantize(watts);
             message = "Prise de contrôle…";
             stopReason = "";
             cancellation = Task.CompletedTask;
@@ -86,7 +88,8 @@ public sealed class BluetoothFeed(TimeProvider clock)
         }
     }
 
-    public void SetPower(int watts) { lock (gate) if (limits is {} range) requested = range.Quantize(watts); }
+    public void SetPower(int watts) { lock (gate) if (!grade && limits is {} range) requested = range.Quantize(watts); }
+    public void SetGrade(double percent) { lock (gate) if (active is not null && grade) requested = (int)Math.Round(Math.Clamp(percent,-2,2)*100); }
     public void CancelErg(string reason = "")
     {
         lock (gate) if (active is { IsCancellationRequested: false } cts)

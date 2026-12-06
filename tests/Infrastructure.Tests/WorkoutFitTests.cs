@@ -7,7 +7,7 @@ namespace CyclingSimulator.Tests;
 public class WorkoutFitTests
 {
     internal static byte[] Fixture(Sport sport = Sport.Cycling, ushort count = 2,
-        ushort secondIndex = 1, uint repeatStart = 0, bool activity = false)
+        ushort secondIndex = 1, uint repeatStart = 0, bool activity = false, uint? low = null, uint? high = null)
     {
         using var stream = new MemoryStream();
         var writer = new Encode(ProtocolVersion.V20);
@@ -25,7 +25,13 @@ public class WorkoutFitTests
         timed.SetMessageIndex(0);
         timed.SetDurationType(WktStepDuration.Time);
         timed.SetDurationValue(60000);
-        timed.SetTargetType(WktStepTarget.Open);
+        timed.SetTargetType(low.HasValue ? WktStepTarget.Power : WktStepTarget.Open);
+        if (low.HasValue)
+        {
+            timed.SetTargetValue(0);
+            timed.SetCustomTargetValueLow(low);
+            timed.SetCustomTargetValueHigh(high);
+        }
         writer.Write(timed);
         var repeat = new WorkoutStepMesg();
         repeat.SetMessageIndex(secondIndex);

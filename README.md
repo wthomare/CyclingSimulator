@@ -4,6 +4,10 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
+## Version 0.3.0
+
+Préparer une séance Tredict ou le 3 × 10 min local, la rouler avec le Tacx ou le simulateur sur un premier circuit 3D, puis retrouver sa sortie et son ressenti. [Guide d’entraînement, de synchronisation et du circuit](docs/VERSION_0_3.md)
+
 ## Sorties du lot 1
 
 L’installateur 0.2.1 crée par défaut un raccourci Bureau avec l’icône du cycliste. Il peut être installé directement par-dessus la 0.2.0.

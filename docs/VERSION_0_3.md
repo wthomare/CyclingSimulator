@@ -1,0 +1,31 @@
+# Version 0.3.0 • Entraînement et circuit
+
+## Sur le PC du vélo
+
+1. Installer la mise à jour par-dessus la 0.2.1, puis ouvrir le raccourci Bureau. Dans **Profil cycliste**, enregistrer la FTP et la masse. Le schéma SQLite 3 sauvegarde la base de la 0.2.1 avant la migration.
+2. Pour un essai hors ligne, choisir **Home trainer simulé**, puis **Séance locale · 3 × 10 min** et **Préparer la séance**. Les trois efforts durent chacun dix minutes à 85 % de la FTP, avec deux minutes de récupération entre les efforts. Le graphique et la liste affichent le déroulé avant le départ.
+3. Pour une séance personnelle, ouvrir **Calendrier Tredict**, saisir sur ce PC un jeton personnel avec accès au calendrier (`activityRead`), puis cliquer sur **Enregistrer le jeton**. Choisir la date de départ, **Charger 3 semaines**, sélectionner une séance et cliquer sur **Préparer la séance**. Une séance préparée porte la mention **hors ligne** et reste disponible après redémarrage. Le jeton est chiffré par Windows pour cet utilisateur.
+4. Choisir le Tacx et la ceinture ou le simulateur. Cliquer sur **Démarrer**. Le circuit présente une boucle d’environ 691 m, avec un relief de −3,6 % à +3,6 %. Le bouton de caméra alterne vue guidon et vue arrière. Les km/h du circuit et les km/h du capteur ont des sources différentes.
+5. Pour laisser le Tacx suivre les intervalles en watts, pédaler régulièrement et cliquer sur **Activer la puissance ERG**. Les boutons **−1 %** et **+1 %** ajustent la cible de la séance entre 75 et 125 %. L’affichage donne le temps ou la distance restante et l’étape suivante. **Arrêter l’ERG** permet de continuer la séance avec la main sur l’effort. Après une coupure, cliquer sur **Reprendre**, puis réactiver l’ERG si souhaité. Quand le dernier intervalle est terminé, on peut continuer en sortie libre ou terminer.
+6. Pour tester la pente du Tacx, préparer **Sortie libre**, démarrer puis cliquer sur **Suivre la pente du circuit**. Cette commande apparaît si le trainer annonce les capacités requises. La pente physique est bornée à ±2 % et évolue de 0,10 point par seconde. La pente virtuelle du circuit reste entière en ERG et en sortie libre. **Arrêter la pente**, **Pause** et **Terminer** demandent l’arrêt. En cas d’arrêt non confirmé, cesser de pédaler et vérifier le frein sur place.
+7. Après **Terminer**, sélectionner la sortie au bas de l’écran, choisir un ressenti de 1 à 10 et cliquer sur **Enregistrer le ressenti** ou directement **Synchroniser cette sortie**. L’envoi utilise le droit d’upload du jeton. L’application conserve le FIT en local et réessaie pendant qu’elle est ouverte si Internet revient. **Synchronisée** signifie que Tredict a retourné un identifiant. En cas de refus d’autorisation, corriger le jeton, puis cliquer à nouveau sur la synchronisation.
+
+## Décisions et critères
+
+| Fonction | Critère |
+|---|---|
+| Séance | La FTP est figée à la préparation. Les répétitions par nombre se développent en étapes temporelles ou de distance. Les cibles prises en charge comprennent plages de watts, % FTP, cadence et cible libre. Une zone numérotée sans bornes, une durée ouverte ou un type inconnu sont signalés avant le départ. |
+| Progression | La base enregistre ensemble la mesure, la position et la progression. La pause suspend l’intervalle. La réouverture retrouve l’activité en pause. Le bilan compte les intervalles à cible de puissance avec au moins 80 % des secondes dans la plage ±10 %. |
+| Envoi | Le bouton met un FIT immuable dans une file SQLite durable. Une réponse ambiguë de transport relance le même fichier avec temporisation. Une réponse `FILE_EXISTS` avec identifiant confirme la réception. Le ressenti est stocké localement et joint aux notes du fichier envoyé. Le contrat d’écriture consulté documente les notes. [API officielle Tredict](https://www.tredict.com/blog/oauth_docs/) |
+| Circuit | Maillage original précalculé, boucle continue et deux caméras. La simulation intègre à pas de 1/30 s à chaque seconde enregistrée. Le rendu interpole la position. La gravité, le roulement et la traînée agissent en roue libre. La masse par défaut est 75 kg avant saisie du profil. |
+| Commande physique | ERG et pente partagent le même canal FTMS et le même surveillant. Le premier ordre de pente est neutre. Le frein ne se réarme jamais à la reconnexion. La version propose la pente sur les trainers qui exposent à la fois le contrôle ERG compatible et la simulation FTMS. |
+
+Sur le vélo, vérifier la réaction du frein pendant un changement d’étape, l’arrêt de la pente, les deux caméras et l’arrivée d’une seule activité dans le calendrier après une synchronisation hors ligne. Ces essais physiques et la fluidité sur le N100 sont à valider sur la cible.
+
+## Vérifications du 6 décembre 2026
+
+Compilation Windows et export Godot réussis, avec 67 tests xUnit réussis. Le 3 × 10 min simulé a été interrompu pendant le deuxième effort, rouvert à la même seconde et terminé. Le décodage du FIT retrouve 2 340 mesures, quatre événements de minuterie et une session. Les tests de transport couvrent les refus d’autorisation, le quota, une indisponibilité, un délai ambigu, le doublon reconnu par Tredict et les réponses inattendues.
+
+Sur le poste de développement, une séance FIT en cache s’est ouverte sans jeton ni réseau requis et a affiché 160 W pour une plage de 75–85 % d’une FTP de 200 W. La saisie d’un jeton synthétique dans l’interface a produit un fichier chiffré par Windows. Les deux caméras ont été affichées en 1920 × 1080. Aucun envoi vers un compte Tredict réel ni pilotage du frein physique n’a été exécuté pour cette validation.
+
+L’essai de l’installateur final a migré la sortie ouverte d’une 0.2.1 installée, vérifié la sauvegarde, repris et terminé la sortie, lancé un entraînement depuis l’écran installé et mis son FIT en file hors ligne. Après réinstallation et désinstallation, les 50 fichiers témoins avaient la même empreinte. L’installateur et la copie sur clé ont pour SHA-256 `17E7304F7CE4DC5EE906EE693B8327CA95F4BDAF58BA2666FEBA602598B3EA6C`.

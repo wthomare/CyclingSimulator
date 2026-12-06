@@ -16,19 +16,32 @@ public sealed class TredictReadProbe(HttpClient client)
     public async Task<TredictProbeResult> CheckAsync(string token, DateTimeOffset from, DateTimeOffset until,
         CancellationToken cancellation)
     {
-        if (string.IsNullOrWhiteSpace(token) || until <= from) throw new ArgumentException("Paramètres du diagnostic.");
+        var calendar = await Calendar(token, from, until, cancellation);
+        if (calendar.Length == 0) return new(0, null);
+        return new(calendar.Length, WorkoutFit.Inspect(await Download(token, calendar[0].Id, cancellation), cancellation));
+    }
+
+    public sealed record Entry(string Id, DateTimeOffset Date, string Name, string? Revision = null);
+
+    public async Task<Entry[]> Calendar(string token, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellation)
+    {
+        if (string.IsNullOrWhiteSpace(token) || until <= from) throw new ArgumentException("Paramètres du calendrier.");
         string Utc(DateTimeOffset t) => Uri.EscapeDataString(t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture));
         using var list = await Get($"plannedTrainingList?sportType=cycling&startDate={Utc(from)}&endDate={Utc(until)}", token, cancellation);
         using var json = JsonDocument.Parse(await ReadBounded(list.Content, cancellation));
-        var ids = json.RootElement.GetProperty("_embedded").GetProperty("plannedWorkoutList").EnumerateArray()
+        return json.RootElement.GetProperty("_embedded").GetProperty("plannedWorkoutList").EnumerateArray()
             .Where(item => item.GetProperty("sportType").GetString() == "cycling")
-            .Select(item => item.GetProperty("id").GetString()).ToArray();
-        if (ids.Length == 0) return new(0, null);
-        if (ids[0] is not { Length: > 0 } id || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            .Select(item => new Entry(item.GetProperty("id").GetString() ?? "", item.GetProperty("date").GetDateTimeOffset(),
+                item.TryGetProperty("title", out var title) ? title.GetString() ?? "Cyclisme" : "Cyclisme",
+                item.TryGetProperty("updatedAt", out var revision) ? revision.GetString() : null)).OrderBy(e => e.Date).ToArray();
+    }
+
+    public async Task<byte[]> Download(string token, string id, CancellationToken cancellation)
+    {
+        if (id.Length is 0 or > 200 || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
             throw new InvalidDataException("Identifiant de séance non pris en charge.");
         using var fit = await Get($"plannedTraining/file/fit/{Uri.EscapeDataString(id)}", token, cancellation);
-        var bytes = await ReadBounded(fit.Content, cancellation);
-        return new(ids.Length, WorkoutFit.Inspect(bytes, cancellation));
+        return await ReadBounded(fit.Content, cancellation);
     }
 
     private static async Task<byte[]> ReadBounded(HttpContent content, CancellationToken token)

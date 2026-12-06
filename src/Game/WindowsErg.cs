@@ -100,7 +100,7 @@ internal static class WindowsErg
             {
                 await Subscribe(control, GattClientCharacteristicConfigurationDescriptorValue.Indicate);
                 await Subscribe(status, GattClientCharacteristicConfigurationDescriptorValue.Notify);
-                await LiveErg.Run(offered, () => feed.Requested, feed.Applied, Send, ct => Task.Delay(1000, ct), token);
+                await LiveErg.Run(offered, () => feed.Requested, feed.Applied, Send, ct => Task.Delay(1000, ct), token, feed.Erg.Grade);
             }
             finally
             {

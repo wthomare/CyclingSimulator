@@ -15,6 +15,9 @@ func exercise() -> void:
     if not start or not pause or not finish:
         get_tree().quit(3)
         return
+    if OS.get_cmdline_user_args().has("--training-smoke"):
+        await exercise_training(folder, start, finish)
+        return
     if OS.get_cmdline_user_args().has("--ble-scan-smoke"):
         var scan := get_parent().find_child("Scan", true, false) as Button
         var list := get_parent().find_child("TrainerList", true, false) as OptionButton
@@ -72,4 +75,48 @@ func exercise() -> void:
         return
     result.store_line("finished")
     result.close()
+    get_tree().quit()
+
+func button_with_text(caption: String) -> Button:
+    for button in get_parent().find_children("*", "Button", true, false):
+        if button.text == caption:
+            return button
+    return null
+
+func exercise_training(folder: String, start: Button, finish: Button) -> void:
+    await get_tree().create_timer(0.7).timeout
+    var save := button_with_text("Enregistrer le profil")
+    var values := [175, 70, 200, 50, 180]
+    var fields := save.get_parent().find_children("*", "SpinBox", true, false)
+    for i in range(values.size()):
+        fields[i].value = values[i]
+    save.pressed.emit()
+    await get_tree().create_timer(0.6).timeout
+    var prepare := button_with_text("Préparer la séance")
+    var plans := prepare.get_parent().get_child(0) as OptionButton
+    plans.select(1)
+    prepare.pressed.emit()
+    await get_tree().create_timer(0.6).timeout
+    start.pressed.emit()
+    await get_tree().create_timer(2.6).timeout
+    var intensity := button_with_text("+1 %")
+    if not intensity.is_visible_in_tree() or finish.disabled:
+        get_tree().quit(21)
+        return
+    intensity.pressed.emit()
+    button_with_text("Vue guidon").button_pressed = true
+    finish.pressed.emit()
+    await get_tree().create_timer(0.6).timeout
+    var upload := button_with_text("Synchroniser cette sortie")
+    if upload.disabled:
+        get_tree().quit(22)
+        return
+    upload.pressed.emit()
+    await get_tree().create_timer(0.6).timeout
+    if not upload.disabled:
+        get_tree().quit(23)
+        return
+    var done := FileAccess.open(folder.path_join("training-finished"), FileAccess.WRITE)
+    done.store_line("finished offline")
+    done.close()
     get_tree().quit()

@@ -3,7 +3,8 @@ using CyclingSimulator.Core;
 namespace CyclingSimulator.Infrastructure;
 
 public sealed record RideView(string Status, bool HasRide, bool Riding, long Seconds,
-    TrainerSample? Trainer, int? Bpm, MeasurementSource Source, bool CanStart, ErgFeedback? Erg);
+    TrainerSample? Trainer, int? Bpm, MeasurementSource Source, bool CanStart, ErgFeedback? Erg,
+    TrainingPlan? Plan, TrainingProgress Training, CircuitPosition Circuit, bool WorkoutErg);
 
 // Used from one worker. UI only submits commands and reads immutable snapshots.
 public class RideSession
@@ -22,6 +23,12 @@ public class RideSession
     private long liveGeneration;
     private LiveReadings live = new(null, null, 0);
     private MeasurementSource source;
+    private TrainingPlan? plan;
+    private TrainingProgress training = new();
+    private CircuitPosition circuit = new();
+    private AthleteProfile? athlete;
+    private bool workoutErg;
+    private long? stoppedPedalling;
 
     public RideSession(RideStore store, TimeProvider clock, MeasurementSource preferred)
     {
@@ -31,20 +38,53 @@ public class RideSession
         heart = new(clock);
         trainer.Connect();
         ride = store.OpenRide();
+        if (ride is not null) (plan,training,circuit) = store.LoadTraining(ride.Id);
+        athlete = store.LoadProfile();
         source = ride?.Source ?? preferred;
         status = ride is null ? "Prêt" : "Sortie retrouvée · en pause";
     }
 
     public RideView View => new(status, ride is not null, IsLive ? liveRunning : trainer.State == ControlState.Active,
         ride?.Samples ?? finishedSeconds, IsLive ? live.Trainer : trainer.Latest, IsLive ? live.Bpm : heart.Latest?.Bpm,
-        source, IsLive ? live.Trainer is not null : trainer.Latest is not null, IsLive ? feed?.Erg : null);
+        source, IsLive ? live.Trainer is not null : trainer.Latest is not null, IsLive ? feed?.Erg : null,
+        plan,training,circuit,workoutErg);
     private bool IsLive => source == MeasurementSource.Bluetooth;
+
+    public void Choose(TrainingPlan? next)
+    {
+        if (ride is not null) return;
+        plan = next;
+        training = new();
+        workoutErg = !IsLive && next is not null;
+    }
+
+    public void Intensity(int delta)
+    {
+        if (plan is null || Math.Abs(delta) != 1) return;
+        training = training with { Intensity = Math.Clamp(training.Intensity + delta,75,125) };
+        if (ride is not null) store.SaveProgress(ride.Id,training);
+        FollowTarget();
+    }
+
+    private void FollowTarget()
+    {
+        if (!workoutErg || plan is null) return;
+        if (training.Target(plan) is not int watts) { StopErg(); return; }
+        if (IsLive) feed?.SetPower(watts);
+        else SetTarget(TrainerMode.ErgWatts,watts);
+    }
+
+    public void StartGrade()
+    {
+        if ((plan is null || training.Index>=plan.Steps.Length) && liveRunning) feed?.EnableErg(0,true);
+    }
 
     public void Select(MeasurementSource next, BluetoothFeed? input)
     {
         if (ride is not null && next != ride.Source) return;
         Pause();
         source = next;
+        if (ride is null) workoutErg = !IsLive && plan is not null;
         feed = input;
         live = new(null, null, 0);
         status = ride is not null ? "En pause" : IsLive ? "En attente du home trainer" : "Prêt";
@@ -58,7 +98,15 @@ public class RideSession
             liveGeneration = current.LinkGeneration;
         }
         else if (!trainer.TryResume()) return;
-        try { ride ??= store.Start(clock.GetUtcNow(), source); }
+        try {
+            if (ride is null)
+            {
+                circuit = new();
+                athlete = store.LoadProfile();
+                ride = store.Start(clock.GetUtcNow(), source, plan);
+            }
+            FollowTarget();
+        }
         catch { trainer.Pause(); throw; }
         resumedAt = clock.GetTimestamp();
         initialSlot = ride.LastSlot;
@@ -78,17 +126,27 @@ public class RideSession
     public void Pause()
     {
         trainer.Pause();
+        stoppedPedalling = null;
+        circuit = circuit with { Speed=0 };
         feed?.Recording(false);
+        if (IsLive) workoutErg = false;
         liveRunning = false;
         if (ride is not null) status = "En pause";
     }
 
     public void StartErg(int watts)
     {
-        if (liveRunning && feed?.EnableErg(watts) != true) status = "ERG indisponible · vérifie la cadence et la connexion";
+        if (plan is not null)
+        {
+            if (training.Target(plan) is not int goal) return;
+            watts = goal;
+            if (!IsLive) { workoutErg = true; FollowTarget(); return; }
+        }
+        if (liveRunning && feed?.EnableErg(watts) == true) workoutErg = plan is not null;
+        else status = "ERG indisponible · vérifie la cadence et la connexion";
     }
-    public void StopErg() => feed?.CancelErg();
-    public void AdjustErg(int watts) => feed?.SetPower(watts);
+    public void StopErg() { workoutErg = false; feed?.CancelErg(); if (!IsLive && plan is not null) SetTarget(TrainerMode.ResistancePercent,0); }
+    public void AdjustErg(int watts) { if (plan is null) feed?.SetPower(watts); }
     public Task StandDown() => feed?.StandDown() ?? Task.CompletedTask;
 
     public void Finish()
@@ -98,6 +156,9 @@ public class RideSession
         store.Finish(ride.Id, clock.GetUtcNow());
         finishedSeconds = ride.Samples;
         ride = null;
+        plan = null;
+        training = new();
+        workoutErg = false;
         status = "Sortie enregistrée";
     }
 
@@ -112,6 +173,16 @@ public class RideSession
                 Pause();
                 status = "En pause · liaison trainer interrompue";
             }
+            if (liveRunning && plan is not null && training.Index<plan.Steps.Length && live.Trainer?.CadenceRpm==0)
+            {
+                stoppedPedalling ??= clock.GetTimestamp();
+                if (clock.GetElapsedTime(stoppedPedalling.Value)>=TimeSpan.FromSeconds(2))
+                {
+                    Pause();
+                    status="En pause · pédalage interrompu";
+                }
+            }
+            else stoppedPedalling=null;
         }
         else
         {
@@ -124,9 +195,20 @@ public class RideSession
         if (ride is null || !view.Riding || view.Trainer is not {} sample) return;
         long slot = initialSlot + (long)clock.GetElapsedTime(resumedAt).TotalSeconds;
         if (slot <= ride.LastSlot) return;
+        var next = circuit.Advance(sample.Watts ?? 0,athlete?.MassKg ?? 75,athlete?.HeightCm ?? 175);
+        var progress = plan == null ? training : training.Advance(plan,next.Metres - circuit.Metres,sample.Watts);
+        var erg = view.Erg;
         if (store.Append(ride.Id, slot, clock.GetUtcNow(), sample, view.Bpm,
-            IsLive ? (view.Erg?.Applied is null ? null : TrainerMode.ErgWatts) : mode, IsLive ? view.Erg?.Applied : target))
+            IsLive ? (erg?.Applied is null ? null : erg.Grade ? TrainerMode.GradePercent : TrainerMode.ErgWatts) : mode,
+            IsLive ? (erg?.Grade == true ? erg.Applied / 100.0 : erg?.Applied) : target,progress,next))
+        {
             ride = ride with { LastSlot = slot, Samples = ride.Samples + 1 };
+            training = progress;
+            circuit = next;
+            if (IsLive && erg?.Busy != true) workoutErg = false;
+            FollowTarget();
+            if (erg?.Grade == true) feed?.SetGrade(CircuitPosition.Grade(circuit.Metres));
+        }
     }
 }
 

@@ -8,7 +8,7 @@ public sealed record RideSummary(DateTimeOffset Started, MeasurementSource Sourc
     double? AverageWatts, double? PeakWatts, double? AverageBpm, double? DistanceKm);
 public sealed record PairedSensors(string TrainerId, string TrainerName, string? HeartId, string? HeartName);
 
-public sealed class RideStore : IDisposable
+public sealed partial class RideStore : IDisposable
 {
     private static readonly Lazy<bool> Provider = new(() =>
     {
@@ -34,7 +34,7 @@ public sealed class RideStore : IDisposable
             db.Open();
             using var version = Command("PRAGMA user_version");
             var schema = Convert.ToInt32(version.ExecuteScalar());
-            if (schema is < 0 or > 2) throw new InvalidDataException("Version de la base non prise en charge.");
+            if (schema is < 0 or > 3) throw new InvalidDataException("Version de la base non prise en charge.");
             using var settings = Command("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
             settings.ExecuteNonQuery();
             if (schema == 0)
@@ -89,6 +89,7 @@ public sealed class RideStore : IDisposable
                     trainer_id TEXT NOT NULL, trainer_name TEXT NOT NULL, heart_id TEXT, heart_name TEXT)
                 """);
             preferences.ExecuteNonQuery();
+            if (schema < 3) UpgradeTraining(folder, schema);
         }
         catch { Dispose(); throw; }
     }
@@ -149,17 +150,24 @@ public sealed class RideStore : IDisposable
             Enum.Parse<MeasurementSource>(reader.GetString(3))) : null;
     }
 
-    public SavedRide Start(DateTimeOffset utc, MeasurementSource source = MeasurementSource.Virtual)
+    public SavedRide Start(DateTimeOffset utc, MeasurementSource source = MeasurementSource.Virtual, TrainingPlan? plan = null)
     {
         var ride = new SavedRide(Guid.NewGuid().ToString("N"), 0, 0, source);
         using var cmd = Command("INSERT INTO ride(id,started_utc,source) VALUES ($id,$utc,$source)",
             ("$id", ride.Id), ("$utc", utc.ToUnixTimeMilliseconds()), ("$source",source.ToString()));
+        using var tx = db.BeginTransaction();
+        cmd.Transaction = tx;
         cmd.ExecuteNonQuery();
+        using var training = Command("INSERT INTO training(ride_id,plan) VALUES ($id,$plan)", ("$id",ride.Id),
+            ("$plan",plan == null ? null : System.Text.Json.JsonSerializer.Serialize(plan)));
+        training.Transaction = tx;
+        training.ExecuteNonQuery();
+        tx.Commit();
         return ride;
     }
 
     public bool Append(string id, long slot, DateTimeOffset utc, TrainerSample sample, int? bpm,
-        TrainerMode? mode, double? target)
+        TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null)
     {
         using var cmd = Command("""
             INSERT INTO sample(ride_id,slot,utc_ms,watts,cadence,speed_kph,bpm,source,mode,target)
@@ -168,7 +176,24 @@ public sealed class RideStore : IDisposable
             """, ("$id",id), ("$slot",slot), ("$utc",utc.ToUnixTimeMilliseconds()), ("$watts",sample.Watts),
             ("$cadence",sample.CadenceRpm), ("$speed",sample.SpeedKph), ("$bpm",bpm),
             ("$source",sample.Source.ToString()), ("$mode",mode?.ToString() ?? "FreeRide"), ("$target",target));
-        return cmd.ExecuteNonQuery() == 1;
+        using var tx = db.BeginTransaction();
+        cmd.Transaction = tx;
+        bool inserted = cmd.ExecuteNonQuery() == 1;
+        if (inserted && circuit is not null)
+        {
+            using var checkpoint = Command("""
+                INSERT INTO training(ride_id,progress,position) VALUES($id,$p,$c)
+                ON CONFLICT(ride_id) DO UPDATE SET progress=$p,position=$c
+                """, ("$id",id), ("$p",System.Text.Json.JsonSerializer.Serialize(progress)), ("$c",System.Text.Json.JsonSerializer.Serialize(circuit)));
+            checkpoint.Transaction = tx;
+            checkpoint.ExecuteNonQuery();
+            using var point = Command("INSERT INTO circuit_sample VALUES($id,$slot,$m,$v,$z)",
+                ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",CircuitPosition.Elevation(circuit.Metres)));
+            point.Transaction = tx;
+            point.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return inserted;
     }
 
     public void Finish(string id, DateTimeOffset utc)

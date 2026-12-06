@@ -4,13 +4,15 @@ namespace CyclingSimulator.Infrastructure;
 
 public sealed record ErgLimits(int Minimum, int Maximum, int Increment)
 {
+    public bool SupportsGrade { get; init; }
     public static ErgLimits? Read(byte[] features, byte[] range)
     {
         if (FtmsBench.FromFeatures(false, features, range) is null) return null;
         int min = BinaryPrimitives.ReadInt16LittleEndian(range);
         int step = BinaryPrimitives.ReadUInt16LittleEndian(range.AsSpan(4));
         int max = Math.Min(350, (int)BinaryPrimitives.ReadInt16LittleEndian(range.AsSpan(2)));
-        return new(min, min + ((max - min) / step) * step, step);
+        return new(min, min + ((max - min) / step) * step, step) {
+            SupportsGrade = FtmsBench.FromFeatures(true, features, []) is not null };
     }
 
     public int Quantize(int watts) => Minimum + (Math.Clamp(watts, Minimum, Maximum) - Minimum) / Increment * Increment;
@@ -21,30 +23,32 @@ public sealed record ErgLimits(int Minimum, int Maximum, int Increment)
     }
 }
 
-public sealed record ErgFeedback(ErgLimits? Limits, bool Busy, int? Applied, string Message);
+public sealed record ErgFeedback(ErgLimits? Limits, bool Busy, int? Applied, string Message, bool Grade = false);
 public delegate Task RunErg(BluetoothFeed feed, ErgLimits limits, CancellationToken token);
 
 public static class LiveErg
 {
     // Each send completes only after a matching, successful FTMS indication.
     public static async Task Run(ErgLimits limits, Func<int> requested, Action<int> applied,
-        Func<byte[], CancellationToken, Task> send, Func<CancellationToken, Task> interval, CancellationToken token)
+        Func<byte[], CancellationToken, Task> send, Func<CancellationToken, Task> interval, CancellationToken token, bool grade = false)
     {
         static byte[] Power(int watts) => [5, (byte)(watts & 255), (byte)(watts >> 8)];
+        byte[] Command(int n) => grade ? [0x11, 0, 0, (byte)(n & 255), (byte)(n >> 8), 35, 0] : Power(n);
+        if (grade && !limits.SupportsGrade) throw new InvalidOperationException("Pente FTMS indisponible.");
         await send([0], token);
         try
         {
-            int current = limits.Minimum;
-            await send(Power(current), token);
+            int current = grade ? 0 : limits.Minimum;
+            await send(Command(current), token);
             applied(current);
             await send([7], token);
             while (true)
             {
                 await interval(token);
                 token.ThrowIfCancellationRequested();
-                int next = limits.Next(current, requested());
+                int next = grade ? current + Math.Clamp(Math.Clamp(requested(), -200, 200) - current,-10,10) : limits.Next(current, requested());
                 if (next == current) continue;
-                await send(Power(next), token);
+                await send(Command(next), token);
                 current = next;
                 applied(current);
             }
