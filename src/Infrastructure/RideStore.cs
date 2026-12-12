@@ -150,7 +150,7 @@ public sealed partial class RideStore : IDisposable
             Enum.Parse<MeasurementSource>(reader.GetString(3))) : null;
     }
 
-    public SavedRide Start(DateTimeOffset utc, MeasurementSource source = MeasurementSource.Virtual, TrainingPlan? plan = null)
+    public SavedRide Start(DateTimeOffset utc, MeasurementSource source = MeasurementSource.Virtual, TrainingPlan? plan = null, CircuitPosition? initial = null)
     {
         var ride = new SavedRide(Guid.NewGuid().ToString("N"), 0, 0, source);
         using var cmd = Command("INSERT INTO ride(id,started_utc,source) VALUES ($id,$utc,$source)",
@@ -158,7 +158,8 @@ public sealed partial class RideStore : IDisposable
         using var tx = db.BeginTransaction();
         cmd.Transaction = tx;
         cmd.ExecuteNonQuery();
-        using var training = Command("INSERT INTO training(ride_id,plan) VALUES ($id,$plan)", ("$id",ride.Id),
+        using var training = Command("INSERT INTO training(ride_id,plan,position) VALUES ($id,$plan,$pos)", ("$id",ride.Id),
+            ("$pos",initial is null ? null : System.Text.Json.JsonSerializer.Serialize(initial)),
             ("$plan",plan == null ? null : System.Text.Json.JsonSerializer.Serialize(plan)));
         training.Transaction = tx;
         training.ExecuteNonQuery();
@@ -188,7 +189,7 @@ public sealed partial class RideStore : IDisposable
             checkpoint.Transaction = tx;
             checkpoint.ExecuteNonQuery();
             using var point = Command("INSERT INTO circuit_sample VALUES($id,$slot,$m,$v,$z)",
-                ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",CircuitPosition.Elevation(circuit.Metres)));
+                ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",circuit.Height()));
             point.Transaction = tx;
             point.ExecuteNonQuery();
         }

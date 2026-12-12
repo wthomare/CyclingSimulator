@@ -1,0 +1,9 @@
+© IGN – BD TOPO® 2026. Extrait du 12 décembre 2026.
+Institut national de l’information géographique et forestière
+https://www.data.gouv.fr/datasets/bd-topo-r
+Licence Ouverte / Open Licence 2.0
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Tronçons de route des D211, D974, D918 et D902 issus du service WFS de la Géoplateforme.
+Extraction, assemblage, rotation, lissage et intégration dans un monde virtuel par CyclingSimulator.
+Les liaisons et les boucles centrales sont fictives. Les données adaptées ne conviennent pas à la navigation sur route.

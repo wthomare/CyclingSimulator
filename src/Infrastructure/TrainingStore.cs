@@ -40,6 +40,12 @@ public sealed partial class RideStore
         return (Read<TrainingPlan>(0),Read<TrainingProgress>(1) ?? new(),Read<CircuitPosition>(2) ?? new());
     }
 
+    public void SavePosition(string id, CircuitPosition position)
+    {
+        using var cmd=Command("UPDATE training SET position=$pos WHERE ride_id=$id",("$id",id),("$pos",JsonSerializer.Serialize(position)));
+        cmd.ExecuteNonQuery();
+    }
+
     public void SaveProgress(string id, TrainingProgress progress)
     {
         using var cmd = Command("UPDATE training SET progress=$p WHERE ride_id=$id", ("$id",id), ("$p",JsonSerializer.Serialize(progress)));
@@ -59,7 +65,7 @@ public sealed partial class RideStore
         {
             string caption=$"{DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(1)).LocalDateTime:dd/MM/yyyy HH:mm} · {r.GetString(2)}";
             if (!r.IsDBNull(7) && JsonSerializer.Deserialize<CircuitPosition>(r.GetString(7)) is {} circuit)
-                caption+=$" · {circuit.Metres/1000:F2} km circuit · D+ {circuit.Ascent:F0} m";
+                caption+=$" · {(circuit.Path is {} nav ? RoadBook.Routes[nav.Route].Name : "Anneau")} · {circuit.Metres/1000:F2} km · D+ {circuit.Ascent:F0} m";
             if (!r.IsDBNull(5) && !r.IsDBNull(6) && JsonSerializer.Deserialize<TrainingProgress>(r.GetString(6)) is {} p)
                 caption+=$" · {p.Passed}/{p.Scored} intervalles réussis";
             rows.Add(new(r.GetString(0),caption,r.GetString(3),r.IsDBNull(4) ? null : r.GetInt32(4)));

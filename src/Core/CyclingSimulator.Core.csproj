@@ -2,4 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="atlas-v1.bin" LogicalName="atlas-v1" />
+  </ItemGroup>
 </Project>

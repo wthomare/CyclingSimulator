@@ -1,0 +1,146 @@
+using CyclingSimulator.Core;
+using Godot;
+
+// Only upload the baked strips once. Frustum culling works per tile, even on a long climb.
+internal partial class AtlasView : Node3D
+{
+    private readonly ShaderMaterial[] surfaces=new ShaderMaterial[RoadBook.Roads.Count];
+    private readonly List<ShaderMaterial> nodes=[];
+    private Way? marked;
+    private Way? current;
+    private static Vector3 V(System.Numerics.Vector3 p) => new(p.X,p.Y,p.Z);
+    public override void _Ready()
+    {
+        var shader=GD.Load<Shader>("res://atlas.gdshader");
+        var portal=GD.Load<ArrayMesh>("res://portal.obj");
+        for(int i=0;i<surfaces.Length;i++)
+        {
+            var road=RoadBook.Roads[i];
+            var surface=surfaces[i]=new ShaderMaterial {Shader=shader};
+            int trim=(int)Math.Ceiling(16/road.Spacing);
+            int end=road.IsClimb ? road.Steps : road.Steps-trim;
+            for(int a=trim;a<end;a+=150)
+                Tile(road,a,Math.Min(a+150,end),surface);
+            for(double s=GateStart(road);s<road.Length-28;s+=250)
+            {
+                var station=road.At(s);
+                var gate=new MeshInstance3D {Mesh=portal,Position=V(station.Centre),VisibilityRangeEnd=730,
+                    CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+                gate.Basis=Basis.LookingAt(Vector3.Up.Cross(V(station.Right)),Vector3.Up);
+                AddChild(gate);
+            }
+            if(i<4) Platform(road.At(0),19,0);
+            if(road.IsClimb)
+            {
+                Platform(road.At(road.Length),5,road.GradeAt(road.Length));
+                for(int km=1;km*1000<road.Length-road.Base-40;km++)
+                    Sign(road.At(road.Base+km*1000),$"{km} KM");
+                Sign(road.At(road.Length-2),$"{road.Name.ToUpperInvariant()}   /   {road.Datum+road.At(road.Length).Centre.Y:F0} M",true);
+            }
+        }
+    }
+
+    private void Sign(Station p,string text,bool summit=false)
+    {
+        var label=new Label3D { Text=text, Font=RideStyle.Digits,FontSize=64,OutlineSize=12,
+            PixelSize=summit ? .014f : .011f, Modulate=RideStyle.Lime,OutlineModulate=RideStyle.Ink,
+            Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,VisibilityRangeEnd=95,
+            Position=V(p.Centre)+Vector3.Up*(summit ? 3.5f : 1.4f)+V(p.Right)*(summit ? 0 : 3.4f) };
+        AddChild(label);
+    }
+
+    private void Platform(Station p,float radius,double grade)
+    {
+        var material=new ShaderMaterial {Shader=GD.Load<Shader>("res://junction.gdshader")};
+        if(radius>10) nodes.Add(material);
+        var pad=new CylinderMesh {TopRadius=radius,BottomRadius=radius-.6f,Height=.72f,RadialSegments=48};
+        var basis=Basis.LookingAt(Vector3.Up.Cross(V(p.Right))+Vector3.Up*(float)(grade/100));
+        AddChild(new MeshInstance3D { Mesh=pad,MaterialOverride=material,Basis=basis,Position=V(p.Centre)-basis.Y*.365f });
+        var ring=new TorusMesh {InnerRadius=radius-.28f,OuterRadius=radius-.10f,RingSegments=8,Rings=64};
+        var light=new StandardMaterial3D { AlbedoColor=RideStyle.Lime,EmissionEnabled=true,Emission=new("#90d9cf") };
+        AddChild(new MeshInstance3D {Mesh=ring,MaterialOverride=light,Basis=basis,Position=V(p.Centre)-basis.Y*.065f});
+    }
+
+    private void Tile(Road road,int a,int b,Material surface)
+    {
+        int n=(b-a+1)*2;
+        var vertices=new Vector3[n];
+        var normals=new Vector3[n];
+        var uv=new Vector2[n];
+        var aux=new Vector2[n];
+        var index=new int[6*(b-a)];
+        for(int j=a;j<=b;j++)
+        {
+            var p=road[j];
+            double s=j*road.Spacing;
+            int k=(j-a)*2;
+            float grade=(float)road.GradeAt(s);
+            var right=V(p.Right);
+            var normal=(Vector3.Up-Vector3.Up.Cross(right)*(grade/100)).Normalized();
+            float junction=(float)(s<road.Length/2 || road.IsClimb ? s : s-road.Length);
+            for(int v=0;v<=1;v++)
+            {
+                float offset=v==0 ? -3.84f : 3.84f;
+                vertices[k+v]=V(p.Centre)+right*offset;
+                normals[k+v]=normal;
+                uv[k+v]=new(offset,(float)(s-12*Math.Floor(a*road.Spacing/12)));
+                aux[k+v]=new(grade,junction);
+            }
+            if(j==b) continue;
+            int h=(j-a)*6;
+            index[h]=k; index[h+1]=k+2; index[h+2]=k+1;
+            index[h+3]=k+1; index[h+4]=k+2; index[h+5]=k+3;
+        }
+        using var arrays=new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex]=vertices;
+        arrays[(int)Mesh.ArrayType.Normal]=normals;
+        arrays[(int)Mesh.ArrayType.TexUV]=uv;
+        arrays[(int)Mesh.ArrayType.TexUV2]=aux;
+        arrays[(int)Mesh.ArrayType.Index]=index;
+        var mesh=new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        AddChild(new MeshInstance3D {Mesh=mesh,MaterialOverride=surface,VisibilityRangeEnd=1450,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+    }
+    private static double GateStart(Road road) => road.IsClimb ? road.Base+35 : 60;
+    public static double GateDistance(Navigation path)
+    {
+        var road=path.Way().Road;
+        double start=GateStart(road);
+        double location=start+250*Math.Round((path.Offset-start)/250);
+        return location>=start && location<road.Length-28 ? path.Sign*(location-path.Offset) : 100;
+    }
+    public void Zone(Color? colour)
+    {
+        foreach(var material in surfaces) material.SetShaderParameter("zone",colour ?? Colors.Transparent);
+    }
+    public void Guide(Navigation path)
+    {
+        var way=path.Way();
+        Way? next=path.Remaining()<=250 && !path.Summit() ? path.Next() : null;
+        if(next==null && marked==way && way.Road.Length-path.Remaining()<24) return;
+        if(current==way && marked==next) return;
+        if(current is {} previous && previous.End<4) nodes[previous.End].SetShaderParameter("towards",Vector2.Zero);
+        if(marked is {} old) surfaces[old.Link].SetShaderParameter("exit_sign",0f);
+        if(next is {} exit)
+        {
+            var target=exit.Road.At(exit.Entry+exit.Sign*18).Centre-exit.Road.At(exit.Entry).Centre;
+            nodes[way.End].SetShaderParameter("towards",new Vector2(target.X,target.Z).Normalized());
+            surfaces[exit.Link].SetShaderParameter("exit_sign",(float)exit.Sign);
+            surfaces[exit.Link].SetShaderParameter("direction",(float)exit.Sign);
+        }
+        surfaces[way.Link].SetShaderParameter("direction",(float)way.Sign);
+        marked=next;
+        current=way;
+    }
+
+    public static Transform3D Pose(Navigation path)
+    {
+        var road=path.Way().Road;
+        var p=road.At(path.Offset);
+        var right=V(p.Right)*path.Sign;
+        var heading=Vector3.Up.Cross(right)+Vector3.Up*(float)(path.Grade()/100);
+        return new(Basis.LookingAt(heading,Vector3.Up),V(p.Centre));
+    }
+}

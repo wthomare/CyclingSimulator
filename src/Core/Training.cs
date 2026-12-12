@@ -38,29 +38,46 @@ public sealed record TrainingProgress(int Index = 0, double Progress = 0, int In
     }
 }
 
-// One closed horizontal circle, with a sinusoidal elevation profile. Distance is horizontal chainage.
-public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double Ascent = 0)
+// A null path preserves the original 0.3.x circle for existing checkpoints.
+public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double Ascent = 0, Navigation? Path = null)
 {
     public const double Radius = 110;
     public const double Length = 2 * Math.PI * Radius;
     public static double Elevation(double metres) => 4 * Math.Sin(metres / Radius);
     public static double Grade(double metres) => 400 / Radius * Math.Cos(metres / Radius);
+    public double Slope() => Path?.Grade() ?? Grade(Metres);
+    public double Height() => Path?.Height() ?? Elevation(Metres);
     public CircuitPosition Advance(double watts, double massKg, double heightCm)
     {
+        var cursor=Path;
         double mass = Math.Clamp(massKg, 25, 300) + 8.5;
         double speed = Speed, metres = Metres, ascent = Ascent;
         double cda = Math.Clamp(0.32 * heightCm / 175 * Math.Sqrt(mass / 83.5), 0.22, 0.55);
         for (int i = 0; i < 30; i++)
         {
-            double grade = Grade(metres) / 100;
+            double grade = (cursor?.Grade() ?? Grade(metres)) / 100;
             double drive = 0.975 * Math.Clamp(watts, 0, 3000) / Math.Max(1, speed);
-            double drag = 0.5 * 1.225 * cda * speed * speed;
-            double next = Math.Max(0, speed + (drive - drag - mass * 9.81 * (grade + 0.0035)) / (30 * mass));
+            double aero=1-0.14*Math.Clamp((-grade-.02)/.04,0,1)*Math.Clamp((speed-8)/5,0,1);
+            double drag = 0.5 * 1.225 * cda * aero * speed * speed;
+            double gravity=mass*9.81*(grade+0.0035)/Math.Sqrt(1+grade*grade);
+            double next = Math.Max(0, speed + (drive - drag - gravity) / (30 * mass));
+            if(cursor is {} road) next=Math.Min(next,road.Limit());
             double end = metres + (speed + next) / 60;
-            ascent += Math.Max(0, Elevation(end) - Elevation(metres));
+            if(cursor is {} before)
+            {
+                var after=before.Travel(end-metres);
+                if(before.Summit() && after.Sign<0)
+                {
+                    ascent+=Math.Max(0,before.Way().Road.At(before.Way().Road.Length).Centre.Y-before.Height());
+                    next=0;
+                }
+                else ascent+=Math.Max(0,after.Height()-before.Height());
+                cursor=after;
+            }
+            else ascent += Math.Max(0, Elevation(end) - Elevation(metres));
             metres = end;
             speed = next;
         }
-        return new(metres, speed, ascent);
+        return new(metres, speed, ascent,cursor);
     }
 }

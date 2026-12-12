@@ -10,6 +10,10 @@ public partial class CircuitView : SubViewportContainer
     private readonly Node3D assembly = new() { Name = "Assembly" };
     private Node3D bike = null!;
     private readonly RiderLighting lighting = new() { Name = "SubjectLighting" };
+    private readonly AtlasView atlas=new() {Visible=false};
+    private Node3D gates=null!;
+    private Navigation? origin, destination;
+    private Way? incoming;
     private double displayed, goal, from, phase;
     private double lastPosition = double.NaN, lastAnimatedDistance = double.NaN, lastCrank = double.NaN;
     private double rpm;
@@ -30,6 +34,7 @@ public partial class CircuitView : SubViewportContainer
             <1.20=>"#ff993e", <1.5=>"#ef554c", _=>"#a87cff" });
         if (next==lastZone) return;
         lastZone=next;
+        atlas.Zone(next);
         if (next.HasValue) zone.AlbedoColor=next.Value;
         foreach (int i in shoulders) roadMesh.SetSurfaceOverrideMaterial(i,next.HasValue ? zone : null);
     }
@@ -79,7 +84,8 @@ public partial class CircuitView : SubViewportContainer
             if (surface=="bitume") roadMesh.SetSurfaceOverrideMaterial(i,new ShaderMaterial {Shader=GD.Load<Shader>("res://asphalt.gdshader")});
         }
         world.AddChild(roadMesh);
-        var gates = GD.Load<PackedScene>("res://Portiques.tscn").Instantiate<Node3D>();
+        world.AddChild(atlas);
+        gates = GD.Load<PackedScene>("res://Portiques.tscn").Instantiate<Node3D>();
         world.AddChild(gates);
         rider.Name = "Rider";
         world.AddChild(rider);
@@ -96,8 +102,49 @@ public partial class CircuitView : SubViewportContainer
         rider.AddChild(lighting);
         lighting.Configure(gates);
         rider.AddChild(camera);
+        camera.Far=1700;
         camera.Current = true;
         SetPose();
+    }
+    internal void Follow(CircuitPosition position, double cadence, bool riding)
+    {
+        if(position.Path is not {} path)
+        {
+            atlas.Visible=false;
+            roadMesh.Visible=gates.Visible=true;
+            origin=destination=null;
+            Observe(position.Metres,cadence,riding);
+            return;
+        }
+        roadMesh.Visible=gates.Visible=false;
+        atlas.Visible=true;
+        atlas.Guide(path);
+        rpm=riding ? cadence : 0;
+        if(destination==path && goal==position.Metres) return;
+        double step=position.Metres-goal;
+        if(destination is {} same && step==0 && path.Route==same.Route && path.Link==same.Link && path.Offset==same.Offset)
+        {
+            if(origin is {} first && first.Way()==path.Way()) origin=first with {Choice=path.Choice};
+            destination=path;
+            return;
+        }
+        if(destination is {} old && step>0 && step<45 && old.Travel(step).Way()==path.Way())
+        {
+            if(old.Way()!=path.Way()) incoming=old.Way();
+            origin=old;
+            from=goal;
+            phase=0;
+        }
+        else
+        {
+            if(destination?.Way()!=path.Way()) incoming=null;
+            origin=path;
+            from=position.Metres;
+            phase=1;
+        }
+        destination=path;
+        goal=position.Metres;
+        lastPosition=double.NaN;
     }
     public void Observe(double metres, double cadence, bool riding)
     {
@@ -119,11 +166,33 @@ public partial class CircuitView : SubViewportContainer
             bike.Call(SetMotion, displayed, crank);
         lastCrank = crank;
         lastAnimatedDistance = displayed;
-        SetPose();
+        SetPose(delta);
     }
-    private void SetPose()
+    private void SetPose(double delta=0)
     {
-        if (lastPosition != displayed)
+        if (origin is {} start && destination is {} end)
+        {
+            Navigation path=phase>=1 ? end : start.Travel(Math.Max(0,displayed-from));
+            var pose=AtlasView.Pose(path);
+            const double arc=12;
+            // Blend headings over the flat junction deck. The simulation owns the actual branch.
+            if(!path.Summit() && path.Remaining()<arc)
+            {
+                var next=path.Next();
+                var exit=AtlasView.Pose(new(path.Route,next.Link,next.Entry,next.Sign));
+                pose.Basis=pose.Basis.Slerp(exit.Basis,(float)((arc-path.Remaining())/(2*arc)));
+            }
+            else if(incoming is {} ahead && ahead.Link!=path.Link && path.Way().Road.Length-path.Remaining()<arc)
+            {
+                var entry=AtlasView.Pose(new(path.Route,ahead.Link,ahead.Reverse.Entry,ahead.Sign));
+                pose.Basis=entry.Basis.Slerp(pose.Basis,(float)(.5+(path.Way().Road.Length-path.Remaining())/(2*arc)));
+            }
+            rider.Basis=rider.Basis.Slerp(pose.Basis,(float)(1-Math.Exp(-delta*12))).Orthonormalized();
+            rider.Position=pose.Origin+rider.Basis.X*.88f;
+            lighting.Travel(0,AtlasView.GateDistance(path));
+            lastPosition=displayed;
+        }
+        else if (lastPosition != displayed)
         {
             double a = displayed / CircuitPosition.Radius;
             const double laneRadius = CircuitPosition.Radius + .92;

@@ -1,0 +1,78 @@
+extends SceneTree
+
+var screen
+var folder := OS.get_environment("CYCLING_ART_OUTPUT")
+
+func _initialize():
+    call_deferred("exercise")
+
+func button(id: String):
+    return screen.find_child(id,true,false)
+
+func shot(id: String):
+    await create_timer(.48).timeout
+    await RenderingServer.frame_post_draw
+    var image := root.get_texture().get_image()
+    if image == null or image.save_jpg(folder.path_join("atlas-"+id+".jpg"),.95) != OK:
+        quit(2)
+
+func exercise():
+    if not OS.get_cmdline_user_args().has("--ride-smoke") or not FileAccess.file_exists(OS.get_environment("CYCLINGSIMULATOR_DATA_DIR").path_join("isolated-ui-test")):
+        quit(3)
+        return
+    screen=load("res://RideScreen.tscn").instantiate()
+    root.add_child(screen)
+    await create_timer(1).timeout
+    await shot("home")
+    button("Depart").pressed.emit()
+    await shot("fork")
+    button("Exit2").pressed.emit()
+    await shot("pick")
+    if not button("Exit2").button_pressed:
+        quit(6)
+        return
+    if OS.get_cmdline_user_args().has("--cross"):
+        button("Cible").value=300
+        var intervals=[]
+        var before=Time.get_ticks_usec()
+        var start=before
+        while before-start<18000000:
+            await process_frame
+            var now=Time.get_ticks_usec()
+            intervals.append(now-before)
+            before=now
+        intervals.sort()
+        print("Cockpit frames ",intervals.size()," p95 ms ",intervals[int(intervals.size()*.95)]/1000.0," RAM MiB ",OS.get_static_memory_usage()/1048576.0)
+        await shot("junction")
+        var deadline=Time.get_ticks_msec()+18000
+        while button("Exit2").is_visible_in_tree() and Time.get_ticks_msec()<deadline:
+            await create_timer(.2).timeout
+        await create_timer(2).timeout
+        await shot("ramp")
+        if button("Exit2").is_visible_in_tree() or button("RoadTitle").text!="ALPE D’HUEZ":
+            quit(7)
+            return
+    button("DemiTour").pressed.emit()
+    await shot("turn")
+    button("Fin").pressed.emit()
+    await create_timer(.65).timeout
+    button("Nav1").pressed.emit()
+    var routes=button("Routes")
+    routes.select(6)
+    routes.item_selected.emit(6)
+    await shot("prep")
+    button("Nav3").pressed.emit()
+    button("Route7").pressed.emit()
+    await shot("catalogue")
+    if routes.selected != 7:
+        quit(5)
+        return
+    button("Route6").pressed.emit()
+    await create_timer(.48).timeout
+    button("Depart").pressed.emit()
+    await shot("climb")
+    if routes.item_count!=10 or not routes.disabled or not button("Pause").visible:
+        quit(4)
+        return
+    print("Atlas UI passed")
+    quit()

@@ -11,7 +11,7 @@ public partial class RideScreen
     private readonly Label intervalLine=new(), nextLine=new(), linkState=new();
     private readonly RouteProfile elevation=new();
     private readonly IntervalChart workoutChart=new();
-    private readonly Button[] navigation=new Button[3];
+    private readonly Button[] navigation=new Button[4];
     private readonly Button camera=new(){Text="Vue guidon",ToggleMode=true};
     private readonly Button setupLink=new(){Text="Choisir les capteurs"};
     private readonly HBoxContainer buttons=new(), sendRow=new();
@@ -26,13 +26,14 @@ public partial class RideScreen
         cockpit.Visible=index==0;
         preparation.Visible=index==1;
         journal.Visible=index==2;
+        catalogue.Visible=index==3;
         for(int i=0;i<navigation.Length;i++)
         {
             var btn=navigation[i];
             btn.SetPressedNoSignal(i==index);
             btn.AddThemeColorOverride("font_pressed_color",Lime);
         }
-        heading.Text=index switch {1=>"Préparation",2=>"Historique",_=>displayed?.Plan?.Name ?? "Sortie libre"};
+        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",_=>displayed?.Plan?.Name ?? "Sortie libre"};
     }
     private static VBoxContainer ScrollPage(ScrollContainer scroll)
     {
@@ -78,7 +79,7 @@ public partial class RideScreen
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         nav.AddChild(Text("CyclingSimulator",26,Paper,Display));
         nav.AddChild(Spacer());
-        string[] names=["Cockpit","Préparation","Historique"];
+        string[] names=["Cockpit","Préparation","Historique","Parcours"];
         var group=new ButtonGroup();
         for(int i=0;i<names.Length;i++)
         {
@@ -106,6 +107,8 @@ public partial class RideScreen
         cockpit.SizeFlagsVertical=SizeFlags.ExpandFill;
         page.AddChild(preparation);
         page.AddChild(journal);
+        page.AddChild(catalogue);
+        BuildCatalogue();
         var body=Strip(cockpit);
         body.SizeFlagsVertical=SizeFlags.ExpandFill;
         body.AddThemeConstantOverride("separation",16);
@@ -131,13 +134,7 @@ public partial class RideScreen
         Card(fields,"Profil cycliste").AddChild(profile);
         var guide=new VBoxContainer {CustomMinimumSize=new(360,0)};
         configRow.AddChild(guide);
-        var map=Card(guide,"L’ANNEAU");
-        map.AddChild(new CircuitMap {CustomMinimumSize=new(0,195)});
-        var details=Strip(map);
-        var length=new Label{Text=$"{CircuitPosition.Length:F0}"};
-        Stat(details,"Un tour",length,"m");
-        var gain=new Label{Text=$"{2*CircuitPosition.Elevation(CircuitPosition.Length/4):F0}"};
-        Stat(details,"Dénivelé par tour",gain,"m");
+        BuildRouteMenu(guide);
         var archive=ScrollPage(journal);
         var recent=Card(archive,"Dernières sorties");
         history.AutowrapMode=TextServer.AutowrapMode.WordSmart;
@@ -155,6 +152,7 @@ public partial class RideScreen
         footer.CustomMinimumSize=new(0,52);
         Format(linkState,16,Muted);
         footer.AddChild(linkState);
+        footer.AddChild(turn);
         footer.AddChild(setupLink);
         setupLink.Pressed+=()=>Navigate(1);
         footer.AddChild(Spacer());
@@ -199,8 +197,7 @@ public partial class RideScreen
         var top=new VBoxContainer {Position=new(25,19),MouseFilter=MouseFilterEnum.Ignore};
         top.AddThemeConstantOverride("separation",0);
         stage.AddChild(top);
-        top.AddChild(Text($"CIRCUIT   /   {CircuitPosition.Length:F0} M",16,new("#ebeddd"),Digits));
-        top.AddChild(Text("L’ANNEAU",53,Paper,Display));
+        BuildGuidance(stage,top);
         stage.AddChild(camera);
         camera.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         camera.OffsetLeft=-150;camera.OffsetRight=-20;camera.OffsetTop=20;camera.OffsetBottom=57;
@@ -236,8 +233,12 @@ public partial class RideScreen
         Stat(row,"Dénivelé",climb,"m");
         var profileBox=new VBoxContainer {SizeFlagsHorizontal=SizeFlags.ExpandFill};
         row.AddChild(profileBox);
-        profileBox.AddChild(Text("Profil du tour",15,Muted));
-        elevation.CustomMinimumSize=new(92,36);
+        var hint=Strip(profileBox);
+        hint.AddChild(Text("Prochain kilomètre",15,Muted));
+        hint.AddChild(Spacer());
+        Format(forecast,15,Paper);
+        hint.AddChild(forecast);
+        elevation.CustomMinimumSize=new(218,42);
         profileBox.AddChild(elevation);
     }
     private void BuildTelemetry(Container parent)
@@ -288,9 +289,7 @@ public partial class RideScreen
         trainerSpeed.Text=Val(view.Trainer?.SpeedKph,"0.0");
         distance.Text=Val(view.Circuit.Metres/1000,"0.00");
         climb.Text=Val(view.Circuit.Ascent);
-        slope.Text=CircuitPosition.Grade(view.Circuit.Metres).ToString("+0.0;−0.0;0");
-        elevation.Observe(view.Circuit.Metres);
-        lap.Text=$"TOUR  {1+(long)(view.Circuit.Metres/CircuitPosition.Length):00}";
+        ShowRoute(view);
         linkState.Text=view.Source==MeasurementSource.Virtual ? "Home trainer simulé" :
             view.Trainer==null ? "Bluetooth · en attente du home trainer" : "Home trainer Bluetooth";
         setupLink.Visible=!view.Riding && pageIndex!=1;

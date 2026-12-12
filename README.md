@@ -4,6 +4,16 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
+## Version 0.4.0
+
+L’onglet **Parcours** rassemble six boucles reliées et quatre ascensions adaptées de la BD TOPO® de l’IGN. Le premier carrefour se présente après 130 m sur les boucles. La souris ou les touches **1 à 4** modifient la direction. La touche **U** permet de faire demi-tour. Le profil anticipe le prochain kilomètre, y compris les changements de direction. La mise à jour inclut le correctif Bluetooth de la 0.3.4.
+
+[Guide, variantes et sources](docs/VERSION_0_4.md) · [Sélection des parcours](docs/apercus/parcours-0.4.0.jpg) · [Choix au carrefour](docs/apercus/bifurcation-0.4.0.jpg)
+
+Le 12 décembre 2026, compilation sans avertissement et 78 tests .NET réussis. Les essais graphiques ont couvert Vulkan Mobile et OpenGL Compatibility sur RTX 4060 Ti. En 1080p sous Vulkan, le scénario de carrefour a produit 1 082 images sur 18 s, avec un 95e centile du temps entre images de 16,72 ms pour une cible de 16,7 ms. La mesure concerne le poste de développement. Le Tacx réel et la configuration N100 avec Arc A380 restent à valider.
+
+L’installation directe depuis la 0.3.3 a repris puis terminé une sortie de test interrompue. Le test installé a sélectionné le Galibier en séance, effectué un demi-tour et vérifié la file d’envoi hors ligne. Les 69 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. Copie USB vérifiée, SHA-256 de l’installateur `17C1A8005D207BED76E13C185802E67B4EE5933166888A6711C66BEF9E7AAC19`.
+
 ## Version 0.3.4
 
 Le suivi de pente et le mode ERG réutilisent la connexion Bluetooth des mesures. Chaque activation vérifie les capacités et les limites du trainer. Le refus simulé d’une seconde découverte FTMS reproduit « Caractéristiques FTMS indisponibles » en 0.3.3. Dans les mêmes conditions, la 0.3.4 passe de la pente à l’ERG puis revient à la pente, avec arrêt entre chaque mode. [Essai à effectuer sur le Tacx Flux 2](docs/VERSION_0_3.md#essai-sur-le-pc-du-vélo)

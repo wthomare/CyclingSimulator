@@ -25,7 +25,7 @@ public class RideSession
     private MeasurementSource source;
     private TrainingPlan? plan;
     private TrainingProgress training = new();
-    private CircuitPosition circuit = new();
+    private CircuitPosition circuit = new(Path:Navigation.Start(0));
     private AthleteProfile? athlete;
     private bool workoutErg;
     private long? stoppedPedalling;
@@ -39,6 +39,7 @@ public class RideSession
         trainer.Connect();
         ride = store.OpenRide();
         if (ride is not null) (plan,training,circuit) = store.LoadTraining(ride.Id);
+        circuit=circuit with { Speed=0 };
         athlete = store.LoadProfile();
         source = ride?.Source ?? preferred;
         status = ride is null ? "Prêt" : "Sortie retrouvée · en pause";
@@ -56,6 +57,29 @@ public class RideSession
         plan = next;
         training = new();
         workoutErg = !IsLive && next is not null;
+    }
+
+    public void SelectRoute(int route)
+    {
+        if(ride is null && (uint)route<RoadBook.Routes.Count)
+            circuit=new(Path:Navigation.Start(route));
+    }
+
+    public void ChooseExit(Way incoming,int choice)
+    {
+        if(ride is null || circuit.Path is not {} path || path.Way()!=incoming) return;
+        var next=path.Select(choice);
+        if(next==path) return;
+        circuit=circuit with { Path=next };
+        store.SavePosition(ride.Id,circuit);
+    }
+
+    public void TurnAround()
+    {
+        if(ride is null || circuit.Path is not {} path) return;
+        circuit=circuit with { Path=path.Turn(), Speed=0 };
+        if(feed?.Erg.Grade==true) feed.SetGrade(0);
+        store.SavePosition(ride.Id,circuit);
     }
 
     public void Intensity(int delta)
@@ -101,9 +125,9 @@ public class RideSession
         try {
             if (ride is null)
             {
-                circuit = new();
+                circuit = new(Path:Navigation.Start(circuit.Path?.Route ?? 0));
                 athlete = store.LoadProfile();
-                ride = store.Start(clock.GetUtcNow(), source, plan);
+                ride = store.Start(clock.GetUtcNow(), source, plan,circuit);
             }
             FollowTarget();
         }
@@ -156,6 +180,7 @@ public class RideSession
         store.Finish(ride.Id, clock.GetUtcNow());
         finishedSeconds = ride.Samples;
         ride = null;
+        circuit=new(Path:Navigation.Start(circuit.Path?.Route ?? 0));
         plan = null;
         training = new();
         workoutErg = false;
@@ -207,7 +232,7 @@ public class RideSession
             circuit = next;
             if (IsLive && erg?.Busy != true) workoutErg = false;
             FollowTarget();
-            if (erg?.Grade == true) feed?.SetGrade(CircuitPosition.Grade(circuit.Metres));
+            if (erg?.Grade == true) feed?.SetGrade(circuit.Slope());
         }
     }
 }

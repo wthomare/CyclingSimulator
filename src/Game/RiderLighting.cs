@@ -47,16 +47,16 @@ internal partial class RiderLighting : Node3D
     private static void Aim(SpotLight3D light, Vector3 target) =>
         light.Basis = Basis.LookingAt(target - light.Position, Vector3.Up);
 
-    public void Travel(double metres)
+    public void Travel(double metres,double? nearby=null)
     {
         key.Position = GlobalBasis.Inverse() * SunOffset;
         Aim(key, new(0, .5f, 0));
         double angle = metres / CircuitPosition.Radius;
         double weightedDistance = 0;
         float weightSum = 0, unlit = 1;
-        foreach (double gate in portalAngles)
+        for (int i=0;i<(nearby.HasValue ? 1 : portalAngles.Length);i++)
         {
-            double ahead = Math.IEEERemainder(gate - angle, Math.Tau) * CircuitPosition.Radius;
+            double ahead = nearby ?? Math.IEEERemainder(portalAngles[i] - angle, Math.Tau) * CircuitPosition.Radius;
             if (Math.Abs(ahead) >= 6) continue;
             float weight = 1 - Mathf.SmoothStep(0, 6, (float)Math.Abs(ahead));
             weightedDistance += ahead * weight;

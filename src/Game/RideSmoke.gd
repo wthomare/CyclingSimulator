@@ -103,6 +103,13 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     plans.select(1)
     prepare.pressed.emit()
     await get_tree().create_timer(0.6).timeout
+    get_parent().find_child("Nav3",true,false).pressed.emit()
+    get_parent().find_child("Route9",true,false).pressed.emit()
+    await get_tree().create_timer(0.6).timeout
+    var routes := get_parent().find_child("Routes",true,false) as OptionButton
+    if routes.item_count != 10 or routes.selected != 9:
+        get_tree().quit(27)
+        return
     start.pressed.emit()
     await get_tree().create_timer(2.6).timeout
     var intensity := button_with_text("+1 %")
@@ -110,6 +117,15 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
         get_tree().quit(21)
         return
     intensity.pressed.emit()
+    var road := get_parent().find_child("RoadTitle",true,false) as Label
+    if not routes.disabled or road.text != "GALIBIER":
+        get_tree().quit(28)
+        return
+    get_parent().find_child("DemiTour",true,false).pressed.emit()
+    await get_tree().create_timer(.6).timeout
+    if finish.disabled or road.text != "GALIBIER":
+        get_tree().quit(29)
+        return
     var rider := get_tree().root.find_child("Rider", true, false)
     var scene_camera := rider.get_viewport().get_camera_3d()
     var stage := rider.get_viewport().get_parent().get_parent()
