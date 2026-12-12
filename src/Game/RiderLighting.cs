@@ -6,7 +6,7 @@ internal partial class RiderLighting : Node3D
     internal const uint SubjectLayer = 2;
     private readonly SpotLight3D portal = new();
     private readonly SpotLight3D key = new();
-    // Same horizontal bearing as the sun in horizon.gdshader.
+    // Keep a fixed key bearing through bends.
     private static readonly Vector3 SunOffset = new(3.0f, 3.9f, -1.86f);
     private double[] portalAngles = [];
 
@@ -17,8 +17,8 @@ internal partial class RiderLighting : Node3D
 
         // A single short-range shadow map grounds both tyres on the road.
         key.Name = "Sunlight";
-        key.LightColor = new("#ffd2ad");
-        key.LightEnergy = 4.25f;
+        key.LightColor = new("#a3ddff");
+        key.LightEnergy = 3.1f;
         key.SpotRange = 8;
         key.SpotAngle = 46;
         key.SpotAttenuation = .95f;
@@ -29,11 +29,17 @@ internal partial class RiderLighting : Node3D
         AddChild(key);
 
         var edge = new SpotLight3D {
-            Name = "CoolEdge", Position = new(1.4f, 1.8f, .95f), LightColor = new("#9ddaff"),
-            LightEnergy = 1.6f, SpotRange = 5, SpotAngle = 53, LightCullMask = SubjectLayer
+            Name = "CoolEdge", Position = new(1.4f, 1.8f, .95f), LightColor = new("#00c9ff"),
+            LightEnergy = 3.35f, SpotRange = 5, SpotAngle = 53, LightCullMask = SubjectLayer
         };
         Aim(edge, new(0, .85f, 0));
         AddChild(edge);
+        var back=new SpotLight3D {
+            Name="AmberRim",Position=new(-1.6f,1.9f,-1.3f),LightColor=new("#ff7026"),
+            LightEnergy=6,SpotRange=4,SpotAngle=52,LightCullMask=SubjectLayer
+        };
+        Aim(back,new(0,.96f,0));
+        AddChild(back);
 
         portal.Name = "PortalReflection";
         portal.LightColor = new("#8de8ff");
@@ -43,6 +49,9 @@ internal partial class RiderLighting : Node3D
         AddChild(portal);
         Travel(0);
     }
+
+    public void Shadows(bool enabled) => key.ShadowEnabled=enabled;
+    public void Tint(Color colour) => portal.LightColor=colour.Lerp(Colors.White,.36f);
 
     private static void Aim(SpotLight3D light, Vector3 target) =>
         light.Basis = Basis.LookingAt(target - light.Position, Vector3.Up);
@@ -65,7 +74,7 @@ internal partial class RiderLighting : Node3D
         }
         // Soft overlapping pools. The highlight travels from the visor to the rear pockets.
         float influence = 1 - unlit;
-        portal.LightEnergy = 5.3f * influence;
+        portal.LightEnergy = 7.5f * influence;
         portal.Visible = influence > .002f;
         if (portal.Visible)
         {

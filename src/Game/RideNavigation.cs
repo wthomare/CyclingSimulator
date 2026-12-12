@@ -92,7 +92,8 @@ public partial class RideScreen
         if(pageIndex!=0 || e is not InputEventKey {Pressed:true,Echo:false} k ||
             k.CtrlPressed || k.AltPressed || k.MetaPressed || GetViewport().GuiGetFocusOwner() is LineEdit) return;
         int choice=(int)k.Keycode-(int)Key.Key1;
-        if(k.Keycode==Key.U) Reverse();
+        if(k.Keycode==Key.F11 || (immersive && k.Keycode==Key.Escape)) SetImmersion(!immersive);
+        else if(k.Keycode==Key.U) Reverse();
         else if(fork.Visible && choice>=0 && choice<exits.Length) Pick(choice);
         else return;
         GetViewport().SetInputAsHandled();

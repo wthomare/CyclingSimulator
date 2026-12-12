@@ -247,6 +247,7 @@ public partial class RideScreen : MarginContainer
         if (closing && worker?.IsCompleted == true) { GetTree().Quit(); return; }
         if (Volatile.Read(ref fault) is {} error)
         {
+            if(immersive) SetImmersion(false);
             status.Text = error;
             start.Disabled = pause.Disabled = finish.Disabled = true;
             source.Disabled = true;
@@ -271,7 +272,7 @@ public partial class RideScreen : MarginContainer
         training.ShowRide(view);
         circuit.ShowZone(view.WorkoutErg && view.Plan is {} active && view.Training.Target(active) is int watts
             ? watts/(double)active.Ftp : null);
-        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding);
+        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding,view.Trainer?.Watts ?? 0);
         UpdateDashboard(view);
         adjustments.Visible=view.Plan is not null;
         if (!loadedPair)
@@ -314,6 +315,7 @@ public partial class RideScreen : MarginContainer
         start.Disabled = view.Riding || busy || !view.CanStart;
         pause.Disabled = !view.Riding;
         finish.Disabled = !view.HasRide;
+        UpdateImmersion();
         var records=Volatile.Read(ref completedRows);
         if (records!=null && !ReferenceEquals(records,shownRows))
         {

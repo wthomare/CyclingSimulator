@@ -10,6 +10,11 @@ public partial class CircuitView : SubViewportContainer
     private readonly Node3D assembly = new() { Name = "Assembly" };
     private Node3D bike = null!;
     private readonly RiderLighting lighting = new() { Name = "SubjectLighting" };
+    private readonly NightBike neon=new();
+    private readonly ShaderMaterial sky=new();
+    private readonly Godot.Environment environment=new();
+    private readonly SubViewport viewport=new() { OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.WhenParentVisible };
+    private NightRegion? region;
     private readonly AtlasView atlas=new() {Visible=false};
     private Node3D gates=null!;
     private Navigation? origin, destination;
@@ -62,19 +67,26 @@ public partial class CircuitView : SubViewportContainer
         Stretch = true;
         CustomMinimumSize = new Vector2(0,120);
         MouseFilter = MouseFilterEnum.Ignore;
-        var viewport = new SubViewport { OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenParentVisible };
-        viewport.Msaa3D=Viewport.Msaa.Msaa2X;
         AddChild(viewport);
         var world = new Node3D { Name = "Circuit" };
         viewport.AddChild(world);
-        world.AddChild(new WorldEnvironment { Environment = new Godot.Environment {
-            BackgroundMode=Godot.Environment.BGMode.Sky,
-            Sky=new Sky { SkyMaterial=new ShaderMaterial {Shader=GD.Load<Shader>("res://horizon.gdshader")} },
-            AmbientLightSource=Godot.Environment.AmbientSource.Color, AmbientLightColor=new Color("#e1e0f6"),
-            AmbientLightEnergy=.47f, ReflectedLightSource=Godot.Environment.ReflectionSource.Sky,
-            GlowEnabled=true, GlowBlendMode=Godot.Environment.GlowBlendModeEnum.Additive,
-            GlowIntensity=.37f, GlowHdrThreshold=1.35f } });
-        world.AddChild(new DirectionalLight3D {RotationDegrees=new(-32,-58,0),LightColor=new Color("#ffe4c5"),LightEnergy=1.5f,LightCullMask=1});
+        sky.Shader=GD.Load<Shader>("res://horizon.gdshader");
+        environment.BackgroundMode=Godot.Environment.BGMode.Sky;
+        environment.Sky=new Sky { SkyMaterial=sky };
+        environment.AmbientLightSource=Godot.Environment.AmbientSource.Color;
+        environment.AmbientLightColor=new("#aecbea");
+        environment.AmbientLightEnergy=.23f;
+        environment.ReflectedLightSource=Godot.Environment.ReflectionSource.Sky;
+        environment.GlowEnabled=true;
+        environment.GlowBlendMode=Godot.Environment.GlowBlendModeEnum.Additive;
+        environment.GlowIntensity=.74f;
+        environment.GlowHdrThreshold=.78f;
+        environment.GlowHdrScale=1.6f;
+        float[] levels=[.41f,.62f,.97f,.58f,.59f];
+        for(int i=0;i<levels.Length;i++) environment.SetGlowLevel(i,levels[i]);
+        world.AddChild(new WorldEnvironment { Environment=environment });
+        world.AddChild(new DirectionalLight3D {RotationDegrees=new(-32,-58,0),LightColor=new Color("#588ecd"),LightEnergy=.45f,LightCullMask=1});
+        NightBike.Portals(GD.Load<ArrayMesh>("res://portal.obj"));
         var route=GD.Load<ArrayMesh>("res://anneau.obj");
         roadMesh.Mesh=route;
         for (int i=0;i<route.GetSurfaceCount();i++)
@@ -97,17 +109,41 @@ public partial class CircuitView : SubViewportContainer
         bike = GD.Load<PackedScene>("res://bike/AeroBike.tscn").Instantiate<Node3D>();
         assembly.AddChild(bike);
         assembly.AddChild(avatar);
-        foreach (var mesh in assembly.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>())
-            mesh.Layers = RiderLighting.SubjectLayer;
+        neon.Fit(assembly);
         rider.AddChild(lighting);
         lighting.Configure(gates);
         rider.AddChild(camera);
         camera.Far=1700;
         camera.Current = true;
+        Quality(1);
         SetPose();
     }
-    internal void Follow(CircuitPosition position, double cadence, bool riding)
+    public void Quality(int level)
     {
+        viewport.Msaa3D=level switch {0=>Viewport.Msaa.Disabled,2=>Viewport.Msaa.Msaa4X,_=>Viewport.Msaa.Msaa2X};
+        viewport.Scaling3DScale=level==0 ? .82f : 1;
+        lighting.Shadows(level>0);
+        neon.Detailed=level>0;
+        atlas.Detail(level>0);
+        environment.GlowIntensity=level==0 ? .50f : .74f;
+        bool advanced=level==2 && RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
+        environment.SsrEnabled=advanced;
+        environment.SsaoEnabled=advanced;
+        environment.FogEnabled=level==2;
+        environment.FogDensity=.00055f;
+        environment.FogSkyAffect=0;
+        environment.FogLightColor=new("#34698c");
+    }
+    internal void Follow(CircuitPosition position, double cadence, bool riding,double watts=0)
+    {
+        neon.Observe(riding,position.Speed,watts,position.Slope());
+        var next=NightRegion.For(position.Path?.Link ?? 0);
+        if(region!=next)
+        {
+            region=next;
+            region.Apply(sky);
+            lighting.Tint(region.Tint);
+        }
         if(position.Path is not {} path)
         {
             atlas.Visible=false;
@@ -160,6 +196,7 @@ public partial class CircuitView : SubViewportContainer
     {
         phase = Math.Min(1,phase + delta);
         displayed = from + (goal - from) * phase;
+        neon.Animate(delta,displayed,FirstPerson);
         crank += rpm * Math.Tau / 60 * delta;
         if (lastCrank != crank) avatar.Pedal(crank);
         if (lastCrank != crank || lastAnimatedDistance != displayed)
@@ -189,6 +226,7 @@ public partial class CircuitView : SubViewportContainer
             }
             rider.Basis=rider.Basis.Slerp(pose.Basis,(float)(1-Math.Exp(-delta*12))).Orthonormalized();
             rider.Position=pose.Origin+rider.Basis.X*.88f;
+            atlas.Illuminate(path.Link,rider.Position,-rider.Basis.Z,neon.Power);
             lighting.Travel(0,AtlasView.GateDistance(path));
             lastPosition=displayed;
         }

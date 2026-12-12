@@ -6,6 +6,22 @@ internal partial class AtlasView : Node3D
 {
     private readonly ShaderMaterial[] surfaces=new ShaderMaterial[RoadBook.Roads.Count];
     private readonly Dictionary<int,ShaderMaterial> nodes=[];
+    private readonly NightStructures monuments = new();
+    private int litRoad=-1;
+    internal void Detail(bool enabled) => monuments.Visible=enabled;
+
+    internal void Illuminate(int link,Vector3 centre,Vector3 heading,float watts)
+    {
+        if(litRoad!=link)
+        {
+            if(litRoad>=0) surfaces[litRoad].SetShaderParameter("bike",new Vector3(0,-5000,0));
+            litRoad=link;
+        }
+        var m=surfaces[link];
+        m.SetShaderParameter("bike",centre);
+        m.SetShaderParameter("forward_dir",heading);
+        m.SetShaderParameter("energy",watts);
+    }
     private Way? marked;
     private Way? current;
     private static Vector3 V(System.Numerics.Vector3 p) => new(p.X,p.Y,p.Z);
@@ -13,10 +29,16 @@ internal partial class AtlasView : Node3D
     {
         var shader=GD.Load<Shader>("res://atlas.gdshader");
         var portal=GD.Load<ArrayMesh>("res://portal.obj");
+        AddChild(monuments);
         for(int i=0;i<surfaces.Length;i++)
         {
             var road=RoadBook.Roads[i];
             var surface=surfaces[i]=new ShaderMaterial {Shader=shader};
+            surface.SetShaderParameter("accent",NightRegion.For(i).Tint);
+            surface.SetShaderParameter("gate_origin",GateStart(road));
+            surface.SetShaderParameter("road_length",road.Length);
+            surface.SetShaderParameter("climb",road.IsClimb);
+            monuments.Build(i,road);
             int trim=(int)Math.Ceiling(16/road.Spacing);
             int end=road.IsClimb ? road.Steps : road.Steps-trim;
             for(int a=trim;a<end;a+=150)
@@ -78,14 +100,13 @@ internal partial class AtlasView : Node3D
             float grade=(float)road.GradeAt(s);
             var right=V(p.Right);
             var normal=(Vector3.Up-Vector3.Up.Cross(right)*(grade/100)).Normalized();
-            float junction=(float)(s<road.Length/2 || road.IsClimb ? s : s-road.Length);
             for(int v=0;v<=1;v++)
             {
                 float offset=v==0 ? -3.84f : 3.84f;
                 vertices[k+v]=V(p.Centre)+right*offset;
                 normals[k+v]=normal;
                 uv[k+v]=new(offset,(float)(s-12*Math.Floor(a*road.Spacing/12)));
-                aux[k+v]=new(grade,junction);
+                aux[k+v]=new(grade,(float)s);
             }
             if(j==b) continue;
             int h=(j-a)*6;

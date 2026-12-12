@@ -13,26 +13,55 @@ vec3 grade_color(float g) {
     col=mix(col,vec3(1.,.05,.10),smoothstep(7.8,8.2,g));
     return mix(col,vec3(.63,.09,1.),smoothstep(11.8,12.2,g));
 }
-void fragment() {
-    float x=abs(UV.x), y=UV.y;
+uniform vec3 bike=vec3(0.,-5000.,0.);
+uniform vec3 accent : source_color = vec3(.005,.62,1.);
+uniform float energy = 0.;
+uniform float gate_origin = 60.;
+uniform float road_length;
+uniform bool climb;
+uniform vec3 forward_dir;
+varying vec3 world;
+void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+float strip(float x,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(x));}
+void fragment(){
+    float x=abs(UV.x),y=UV.y;
     float d=length(VERTEX);
-    float grain=(hash(floor(UV*58.))-.5)*(1.-smoothstep(4.,28.,d));
-    float seams=smoothstep(.016,.038,abs(fract(y/12.+.5)-.5));
-    float fade=1.-smoothstep(30.,180.,d);
-    float w=clamp(fwidth(UV.x),.01,.26);
-    vec3 surface=vec3(.087,.084,.12)*(.89+.11*seams+.17*grain-.16*exp(-abs(x-1.)*2.7));
-    float lane=(1.-smoothstep(.065-w,.065+w,x))*step(.55,fract(y/6.));
-    float line=1.-smoothstep(.037-w,.037+w,abs(x-3.1));
-    float border=smoothstep(3.49-w,3.49+w,x);
-    float ticks=step(.51,fract((y+x*1.35)*1.2))*smoothstep(3.15,3.28,x);
+    float near=1.-smoothstep(8.,42.,d);
+    float fade=1.-smoothstep(26.,135.,d);
+    float aa=clamp(fwidth(UV.x),.007,.3);
+    float ay=clamp(fwidth(y),.009,.8);
+    float grain=(hash(floor(FRAGCOORD.xy))-.5)*near;
+    vec3 ice=accent;
+    vec3 warm=vec3(1.,.19,.013);
     vec3 edge=mix(grade_color(UV2.x*direction),zone.rgb,zone.a);
-    float approach=UV2.y*exit_sign;
+    float junction=(!climb && UV2.y>road_length*.5) ? UV2.y-road_length : UV2.y;
+    float approach=junction*exit_sign;
     float guide=step(18.,approach)*(1.-smoothstep(58.,88.,approach));
     float arrows=guide*(1.-smoothstep(.09,.15,abs(fract((approach+x*.70)/4.)-.5)))*(1.-smoothstep(1.25,1.4,x));
-    edge=mix(edge,vec3(.7,1.,.09),guide);
-    surface+=vec3(.54,.65,.76)*(line+lane*(1.-guide)+ticks*.12)*fade;
-    ALBEDO=mix(surface,edge,border);
-    EMISSION=edge*border*.58+arrows*vec3(.60,.82,.16);
-    ROUGHNESS=.86;
-    SPECULAR=.20;
+    float joint=strip(fract(y/3.+.5)*3.-1.5,.008,ay);
+    float cross=strip(fract(x*.66667+.5)*1.5-.75,.008,aa);
+    float lane=strip(x,.016,aa)+strip(x-.054,.005,aa)*smoothstep(.67,.75,fract(y/3.));
+    float rail=strip(x-3.49,.082,aa)+strip(x-3.72,.016,aa);
+    float rim=strip(x-3.13,.021,aa);
+    float ticks=strip(fract(y*.66667+x*.53)-.5,.092,ay)*strip(x-3.29,.108,aa);
+    float line=strip(x-2.95,.007,aa);
+    vec3 base=vec3(.006,.011,.022)*(1.+grain*.24);
+    vec3 led=ice*(.95*lane+1.9*rim+ticks*.68+.27*line)*fade;
+    led+=edge*(rail*1.16+.11*exp(-5.*abs(x-3.5)));
+    led+=ice*(.002+.023*max(joint,cross)*near+.09*exp(-x*3.)+.085*exp(-abs(x-3.13)*3.3));
+    led+=arrows*vec3(1.,1.5,.22);
+    vec3 delta=world-bike;
+    float z=dot(delta,forward_dir);
+    float t=length(delta-z*forward_dir);
+    float streak=(.72+grain*.42);
+    led+=vec3(.005,.62,1.)*streak*(.56+.36*energy)*exp(-5.3*t-1.6*max(0.,abs(z)-.44));
+    led+=warm*1.1*exp(-24.*t-1.8*abs(z+1.0));
+    led+=ice*(.064*exp(-8.*abs(x-1.94))+.028*exp(-4.*abs(x-2.15)))*streak;
+    float portal=abs(mod(UV2.y-gate_origin+125.,250.)-125.);
+    led+=ice*.34*exp(-.85*portal)*smoothstep(0.,3.8,x)*fade;
+    ALBEDO=base;
+    METALLIC=.70;
+    EMISSION=led*(1.-.11*joint*near);
+    ROUGHNESS=.32+.045*grain+.07*joint;
+    SPECULAR=.39;
 }

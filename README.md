@@ -2,7 +2,23 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation Tredict facultative. CyclingSimulator est le nom de travail du projet.
 
-## Carte du monde · 0.4.1
+## Édition nocturne · 0.5.0
+
+![Les Balcons en immersion, dans le tunnel violet avec le vélo éclairé et les mesures de la sortie](docs/apercus/balcons-0.5.0.jpg)
+
+Le ciel, les lignes de lumière et les structures changent entre les quatre vallées et les quatre grandes ascensions. Le vélo laisse une traînée à mesure qu’il accélère. Les bordures extérieures gardent les couleurs de la pente ou de la cible ERG.
+
+**F11** ouvre le mode immersif. **Échap** revient au cockpit. Pour découvrir le tunnel en quelques coups de pédale, choisis **Les Balcons** dans **Parcours**. Il commence à 168 m du départ. Le menu graphique propose **Performance**, **Élevé** par défaut et **Ultra**. Le raccourci facultatif **CyclingSimulator Ultra** du menu Démarrer lance Forward+.
+
+[Guide et réglages](docs/VERSION_0_5.md) · [Cockpit](docs/apercus/cockpit-0.5.0.jpg) · [Immersion](docs/apercus/immersion-0.5.0.jpg) · [Vue guidon](docs/apercus/guidon-0.5.0.jpg) · [Les Salines](docs/apercus/salines-0.5.0.jpg) · [Cinq Cols](docs/apercus/cinq-cols-0.5.0.jpg)
+
+### Validation de la 0.5.0
+
+Le 12 décembre 2026, compilation sans avertissement et 83 tests .NET réussis. Les essais graphiques ont couvert Vulkan Mobile, Forward+ et OpenGL Compatibility avec le home trainer simulé. La vue immersive 1 920 × 1 080 sur les Salines a produit 1 081 images en 18 s sous Vulkan Mobile, niveau Élevé, sur RTX 4060 Ti. Le 95e centile du temps entre images atteint 16,68 ms. Le passage dans le tunnel des Balcons a été vérifié dans les deux vues. Le plein écran Windows et les performances sur N100 avec Arc A380 et vidéo restent à confirmer sur le PC du vélo. Aucun essai de pilotage sur Tacx physique pour cette version.
+
+La mise à niveau a repris puis terminé une activité interrompue en 0.4.1. Le scénario installé a vérifié la séance ERG simulée, les commandes en immersion, la caméra et la file de synchronisation hors ligne. Les 77 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. Copie USB vérifiée. Le SHA-256 de `CyclingSimulator-0.5.0-win-x64.exe` est `19C12ED8E40882125D5E0DCE5DD2ABC0BF00134D1912E7AE69B1E5C6ED1B4BF9`.
+
+## Carte du monde
 
 **221,85 km de routes distinctes** relient quatre vallées, six boucles centrales et quatre grands cols. Les 15 parcours partagent des tronçons. Chaque route compte une fois, même si on peut la parcourir dans les deux sens.
 

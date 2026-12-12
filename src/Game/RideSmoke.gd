@@ -120,6 +120,18 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
         get_tree().quit(21)
         return
     intensity.pressed.emit()
+    var immersion := get_parent().find_child("Immersion",true,false) as Button
+    var overlay := get_parent().find_child("RideOverlay",true,false)
+    immersion.pressed.emit()
+    await get_tree().create_timer(.4).timeout
+    if not overlay.is_visible_in_tree() or not intensity.is_visible_in_tree() or not finish.is_visible_in_tree() or not button_with_text("Arrêter l’ERG").is_visible_in_tree():
+        get_tree().quit(31)
+        return
+    immersion.pressed.emit()
+    await get_tree().create_timer(.3).timeout
+    if overlay.is_visible_in_tree() or not intensity.is_visible_in_tree() or not finish.is_visible_in_tree():
+        get_tree().quit(32)
+        return
     var road := get_parent().find_child("RoadTitle",true,false) as Label
     if not routes.disabled or road.text != "GALIBIER" or not goal.button_pressed:
         get_tree().quit(28)

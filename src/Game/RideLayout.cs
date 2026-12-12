@@ -12,7 +12,7 @@ public partial class RideScreen
     private readonly RouteProfile elevation=new();
     private readonly IntervalChart workoutChart=new();
     private readonly Button[] navigation=new Button[4];
-    private readonly Button camera=new(){Text="Vue guidon",ToggleMode=true};
+    private readonly Button camera=new(){Name="RideCamera",Text="Vue guidon",ToggleMode=true};
     private readonly Button setupLink=new(){Text="Choisir les capteurs"};
     private readonly HBoxContainer buttons=new(), sendRow=new();
     private readonly VBoxContainer intervalBox=new();
@@ -22,6 +22,7 @@ public partial class RideScreen
 
     private void Navigate(int index)
     {
+        if(index!=0 && immersive) SetImmersion(false);
         pageIndex=index;
         cockpit.Visible=index==0;
         preparation.Visible=index==1;
@@ -62,9 +63,11 @@ public partial class RideScreen
         values.AddChild(number);
         values.AddChild(Text(unit,15,Muted));
     }
-    private static void Separator(Container box)
+    private static Control Separator(Container box)
     {
-        box.AddChild(new ColorRect { Color=Edge,CustomMinimumSize=new(0,1),MouseFilter=Control.MouseFilterEnum.Ignore });
+        var line=new ColorRect { Color=Edge,CustomMinimumSize=new(0,1),MouseFilter=Control.MouseFilterEnum.Ignore };
+        box.AddChild(line);
+        return line;
     }
     private void BuildDashboard()
     {
@@ -95,7 +98,7 @@ public partial class RideScreen
         Format(duration,25,Paper,Digits);
         nav.AddChild(Text("TEMPS ACTIF",14,Muted,Digits));
         nav.AddChild(duration);
-        Separator(page);
+        dashboardParts.Add(Separator(page));
         var title=Strip(page);
         Format(heading,40,Paper,Display);
         heading.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
@@ -147,8 +150,9 @@ public partial class RideScreen
         completed.FitToLongestItem=false;
         export.AddChild(sendRow);
         export.AddChild(transferMessage);
-        Separator(page);
+        dashboardParts.Add(Separator(page));
         var footer=Strip(page);
+        dashboardParts.AddRange([nav,title,controls,footer]);
         footer.CustomMinimumSize=new(0,52);
         Format(linkState,16,Muted);
         footer.AddChild(linkState);
@@ -199,6 +203,7 @@ public partial class RideScreen
         stage.AddChild(top);
         BuildGuidance(stage,top);
         stage.AddChild(camera);
+        BuildImmersion(stage);
         camera.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         camera.OffsetLeft=-150;camera.OffsetRight=-20;camera.OffsetTop=20;camera.OffsetBottom=57;
         camera.AddThemeStyleboxOverride("normal",Box(new("#161b26ce"),14));
@@ -227,6 +232,7 @@ public partial class RideScreen
         foot.AddThemeConstantOverride("margin_top",10);
         foot.AddThemeConstantOverride("margin_bottom",12);
         col.AddChild(foot);
+        dashboardParts.Add(foot);
         var row=Strip(foot);
         Stat(row,"Distance",distance,"km");
         Stat(row,"Pente",slope,"%");
@@ -244,6 +250,7 @@ public partial class RideScreen
     private void BuildTelemetry(Container parent)
     {
         var side=new VBoxContainer {CustomMinimumSize=new(336,0)};
+        dashboardParts.Add(side);
         parent.AddChild(side);
         var telemetry=Card(side,"TÉLÉMÉTRIE");
         var main=Strip(telemetry);

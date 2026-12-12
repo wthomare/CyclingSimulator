@@ -1,0 +1,28 @@
+using Godot;
+
+// Palette of the scenery. The outer strips of the road keep the independent training colours.
+internal sealed record NightRegion(int Id, Color Tint, Color Halo, float Relief)
+{
+    private static readonly NightRegion[] Regions=[
+        new(0,new("#10cfff"),new("#ff852e"),1),    // Central
+        new(1,new("#00ffe3"),new("#57baff"),.12f), // Salines
+        new(2,new("#36ee9b"),new("#d4ff76"),.76f), // Vallons
+        new(3,new("#ff6927"),new("#ff2341"),1.38f),// Cinq Cols
+        new(4,new("#b480ff"),new("#ff409b"),.88f), // Balcons
+        new(5,new("#31aeff"),new("#98faff"),1.57f),// Alpe
+        new(6,new("#ffd184"),new("#fffbe1"),.56f), // Ventoux
+        new(7,new("#93fbff"),new("#819bff"),1.9f), // Tourmalet
+        new(8,new("#907cff"),new("#62f6ff"),1.65f) // Galibier
+    ];
+    public static NightRegion For(int link) => Regions[link switch {
+        <8=>0, <12=>link-3, _=>1+(link-12)/3
+    }];
+
+    public void Apply(ShaderMaterial sky)
+    {
+        sky.SetShaderParameter("tint",Tint);
+        sky.SetShaderParameter("corona",Halo);
+        sky.SetShaderParameter("relief",Relief);
+        sky.SetShaderParameter("style",Id);
+    }
+}
