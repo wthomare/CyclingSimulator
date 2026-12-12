@@ -1,16 +1,21 @@
-CyclingSimulator — ressources de la tête de l’avatar
+CyclingSimulator — ressources anatomiques de l’avatar
 
 Géométrie
-Le visage et le cou sont adaptés du maillage hm08 de MakeHuman.
+Le visage, le cou et la base du corps sont adaptés du maillage hm08 de MakeHuman.
 © 2020 Data Collection AB, Joel Palmius et Jonas Hauquier.
 Source du fichier base.obj, révision a8bc2d54ff0ac92e78ff71431b1023eda42bf482
 https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj
 Conditions de diffusion des ressources MakeHuman
 https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md
 
+Le corps utilise aussi deux cibles de morphologie CC0 de Manuel Bastioni (2014),
+droits transférés en 2016, mêmes titulaires en 2020 que pour le maillage.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/caucasian-male-young.target
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/macrodetails/universal-male-young-maxmuscle-averageweight.target
+
 Texture
 Light Skin Male Bronze, Margaret Toigo. Collection MakeHuman Community Skins 02.
 https://static.makehumancommunity.org/assets/assetpacks/skins02.html
 
-Les deux ressources sont publiées sous CC0 1.0 Universal.
+Ces ressources sont publiées sous CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/

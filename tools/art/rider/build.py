@@ -9,6 +9,7 @@ import struct
 import zlib
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from athlete import tailor
 from portrait import ASSETS, SkinSurface, fit, read_head
 
 TARGET = Path(__file__).resolve().parents[3] / "src/Game/rider/peloton.glb"
@@ -77,65 +78,15 @@ def mat(name, code, rough=.57, metal=0, glow=None, image=None, normal=None):
     return len(doc["materials"])-1
 
 
-def jersey_paint(x,y,u,v):
-    # Centre back at u=.5. Dye-sublimated yoke swept obliquely to the sleeve.
-    d = abs(2*u-1)
-    seam = .32 + .19*d + .045*sin(u*tau+.4)
-    if d>.69:
-        colour=(19,39,58)
-    elif v<seam:
-        colour=(216,76,45) if d<.57 else (151,53,45)
-    elif v<seam+.012:
-        colour=(238,230,206)
-    else:
-        colour=(29,54,76) if d<.48 else (27,45,65)
-    # Large tapered chevron, centered across shoulder blades; no sponsor marks.
-    if d<.40 and seam+.040 < v-.32*d < seam+.099:
-        colour=(210,235,219)
-    if d<.33 and seam+.110 < v-.32*d < seam+.130:
-        colour=(89,213,206)
-    if .45<d<.49 and .48<v<.89:
-        colour=(217,81,49)
-    if .295<u<.705 and .698<v<.955:
-        # Three assembled pockets share the silhouette and cannot intersect the hem.
-        fold=min(abs(u-cut) for cut in (.295,.432,.568,.705))
-        colour=(42,64,82) if fold>.0035 else (21,40,55)
-        if v<.712:colour=(91,120,134)
-        if .466<u<.534 and v<.716:colour=(172,220,207)
-        if fold>.006:
-            shade=int(5*cos(24*(u-.5)))
-            colour=tuple(n+shade for n in colour)
-    # Fine jacquard and shadow in side-panel perforations.
-    grain=(1 if (x+y)%3==0 else -1)
-    shade=grain+(2 if (x-y//2)%7<2 else 0)
-    return tuple(max(0,min(255,n+shade)) for n in colour)
-
-
-def weave(x,y,u,v):
-    return (int(128+19*sin(x*pi/2)*cos(y*pi/3)), int(128+17*sin(y*pi/2)*cos(x*pi/3)), 251)
-
-
-cloth = tex("Dye sublimation | graphite / vermilion", 512,512,jersey_paint)
-weft = tex("Technical knit | tangent weave", 192,192,weave)
-jersey = mat("Aeroweave / printed panels","ffffff",.72,image=cloth,normal=weft)
 navy = mat("Midnight stretch textile","212f42",.82)
-bib = mat("Graphite bib satin","283442",.66)
-grip = mat("Silicone cuff","172632",.58)
-sleeve = mat("Vermilion shoulder panels","df5b40",.67)
 light = mat("Reflective glacier filament","c3ffea",.36,.18,(.12,.53,.44))
 ivory = mat("Ceramic pearl helmet","e9e9dc",.29,.19)
 ink = mat("Graphite EPS and vent cavities","121c28",.74)
 rubber = mat("Matte elastomer","24303c",.83)
-skin = mat("Warm skin","ac7765",.65)
-warm = mat("Ear and lip","936052",.66)
 carbon = mat("Exposed carbon shoe sole","22303e",.36,.36)
 shoe = mat("Microfibre shoe upper","d2dfdb",.50)
 titanium = mat("Anodised titanium","708188",.29,.67)
-optic = mat("Spectral wrap lens","579e9a",.19,.53)
 optic_edge = mat("Lens bevel","97e1d6",.24,.39,(.035,.13,.11))
-seal = mat("Indigo bonded seam","4c697c",.57)
-sock = mat("Pale compression knit","a8c8c0",.80)
-pocket = mat("Three-pocket woven panel","314a60",.75)
 
 
 def add(a,b): return tuple(x+y for x,y in zip(a,b))
@@ -208,9 +159,13 @@ class Mesh:
         prim=[]
         for material,(vertices,indices) in self.groups.items():
             pos,norm,uv,skin_data=zip(*vertices)
-            attrs={"POSITION":accessor(pos,"f","VEC3",True),"NORMAL":accessor(norm,"f","VEC3"),"TEXCOORD_0":accessor(uv,"f","VEC2")}
+            attrs={"POSITION":accessor(pos,"f","VEC3",True),"NORMAL":accessor(norm,"f","VEC3"),"TEXCOORD_0":accessor([p[:2] for p in uv],"f","VEC2")}
+            if len(uv[0])==4:
+                attrs["TEXCOORD_1"]=accessor([p[2:] for p in uv],"f","VEC2")
             if skin_index is not None:
-                joints,weights=zip(*skin_data)
+                # Rigid accessories ride with the head, gloves stay on the hoods.
+                anchor=6 if name=="RoadArms" else 7
+                joints,weights=zip(*(w or ((anchor,0,0,0),(1,0,0,0)) for w in skin_data))
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
             prim.append({"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material})
         doc["meshes"].append({"name":name,"primitives":prim})
@@ -238,24 +193,8 @@ def tube(mesh,points,r,material,sides=7,skinfn=None):
     sweep(mesh,[(*p,r,r) for p in points],material,sides,1,skinfn=skinfn)
 
 
-def decal(mesh,fn,u0,u1,v0,v1,material,lift=.001):
-    def patch(x,y):
-        u=u0+(u1-u0)*x;v=v0+(v1-v0)*y;h=.0001
-        normal=unit(cross(sub(fn(u+h,v),fn(u-h,v)),sub(fn(u,v+h),fn(u,v-h))))
-        return add(fn(u,v),mul(normal,lift))
-    mesh.surface(12,5,patch,material)
+upper,lower,arms=Mesh(),Mesh(),Mesh()
 
-
-upper=Mesh()
-# Continuous jersey shell over abdomen, rib cage, shoulder blades and trapezius.
-torso_keys=[
- (0,1.006,.115,.134,.106),(0,1.038,.108,.146,.114),(0,1.085,.067,.137,.106),
- (0,1.137,.005,.14,.109),(0,1.196,-.066,.153,.12),(0,1.25,-.126,.165,.128),
- (0,1.292,-.177,.179,.119),(0,1.324,-.206,.184,.098),(0,1.345,-.222,.139,.080),
- (0,1.361,-.233,.08,.063),(0,1.385,-.244,.058,.050)]
-def torso_shape(t,s,c):
-    return (s*(1+.035*c),c*(1+.075*exp(-((t-.66)/.18)**2)*abs(s)))
-torso=sweep(upper,torso_keys,lambda u,v:navy if v>.918 else grip if v<.049 else jersey,48,5,shape=torso_shape)
 def number_plate(x,y,u,v):
     # Screen-printed stencil, with two diagonally cut numerals and registration lines.
     x=u+.07*v-.035
@@ -267,39 +206,33 @@ def number_plate(x,y,u,v):
     if x<.045 or x>.955:c=(101,133,138)
     return tuple(max(0,min(255,n+(1 if (x+y)%3<1 else -1))) for n in c)
 number_ink=tex("Woven dorsal identification 07",192,112,number_plate)
-dorsal=mat("Race identification 07","ffffff",.77,image=number_ink)
-decal(upper,torso,.419,.581,.335,.50,dorsal,.0024)
-decal(upper,torso,.003,.012,.06,.953,seal,.0016)
-# High collar and hem.
-# The collar binding closes around the retained anatomical neck.
-upper.surface(48,4,lambda u,v:mix(torso(u,1),(0,1.372,-.246),v),navy)
-arms=Mesh()
-def arm_paint(x,y,u,v):
+kit=mat("Race cut","ffffff",.78,image=number_ink)
+tailor((upper,lower,arms),kit)
+# Stand collar, cut on a bias along the neck.
+def band(u,v):
     a=tau*u
-    pronator=exp(-((v-.29)/.22)**2)*cos(a-.7)
-    triceps=exp(-((v-.55)/.27)**2)*sin(2*a+.5)
-    elbow=exp(-((v-.455)/.043)**2)*max(0,cos(a))
-    grain=(1 if (x*29+y*17)%19<5 else 0)
-    return tuple(int(max(0,min(255,c+9*pronator+5*triceps-7*elbow+grain))) for c in (174,122,105))
-arm_skin=mat("Arms / warm dermis and tendons","ffffff",.72,image=tex("Arm dermis",192,192,arm_paint))
+    r=1-.12*v
+    return (.072*r*sin(a),1.349+.037*v-.021*cos(a),-.225-.065*r*cos(a)-.023*v)
+upper.surface(48,6,band,navy,flip=True)
 for s in (-1,1):
-    armkeys=[(.141,1.323,-.195,.044,.052),(.165,1.315,-.194,.062,.077),
-        (.184,1.283,-.178,.067,.070),(.193,1.245,-.169,.059,.064),(.197,1.203,-.166,.051,.056),
-        (.204,1.148,-.169,.042,.044),(.209,1.109,-.183,.041,.039),
-        (.209,1.080,-.215,.041,.048),(.208,1.052,-.261,.047,.049),
-        (.207,1.010,-.332,.042,.041),(.205,.974,-.406,.029,.031),(.201,.953,-.451,.025,.025)]
-    arm=sweep(arms,[(s*x,y,z,r,w) for x,y,z,r,w in armkeys],
-        lambda u,v: sleeve if v<.317 else light if v<.329 else navy if v<.371 else arm_skin,32,5)
-    sweep(arms,[(s*.201,.953,-.44,.023,.024),(s*.200,.946,-.455,.029,.028),
-        (s*.202,.943,-.476,.035,.027),(s*.204,.939,-.503,.032,.024),
-        (s*.204,.926,-.516,.03,.021),(s*.202,.914,-.517,.024,.016),(s*.201,.91,-.514,.011,.008)],rubber,22,2)
-    tube(arms,[(s*.198,.965,-.46),(s*.201,.969,-.48),(s*.204,.963,-.498)],.0035,light)
-    sweep(arms,[(s*.181,.946,-.463,.013,.012),(s*.173,.938,-.481,.014,.013),
-        (s*.176,.92,-.49,.011,.01),(s*.180,.917,-.495,.005,.006)],navy,14,2)
-    for knuckle in (-.017,-.005,.007,.018):
-        x=s*(.203+knuckle)
-        tube(arms,[(x,.953,-.497),(x+s*.001,.949,-.509),(x+s*.002,.930,-.521)],.0015,seal,6)
-arms.build("RoadArms")
+    sweep(arms,[(s*.201,.956,-.429,.024,.024),(s*.200,.951,-.45,.028,.027),
+        (s*.202,.949,-.476,.035,.026),(s*.205,.944,-.501,.036,.023),
+        (s*.207,.931,-.51,.031,.018),(s*.204,.924,-.515,.018,.009)],rubber,22,3)
+    tube(arms,[(s*.196,.976,-.451),(s*.201,.975,-.48),(s*.21,.966,-.499)],.002,light)
+    sweep(arms,[(s*.184,.952,-.458,.012,.013),(s*.174,.941,-.48,.014,.013),
+        (s*.17,.922,-.488,.011,.01),(s*.18,.909,-.494,.008,.007),
+        (s*.19,.909,-.497,.003,.004)],navy,14,2)
+    # Index and middle fingers wrap the lever while the two shorter fingers
+    # curl under the hood. Joint creases are modelled in the glove itself.
+    for i in range(4):
+        x=.184+.016*i
+        z=-.536+i*.012
+        h=.891+i*.002
+        finger=[(s*x,.956,-.487,.010,.009),(s*x,.951,z+.012,.0095,.011),
+            (s*(x+.004),.935,z,.009,.009),(s*(x+.005),.92,z-.001,.008,.008),
+            (s*x,h+.006,z+.008,.008,.008),(s*(x-.007),h,z+.023,.007,.007),
+            (s*(x-.012),h+.002,z+.029,.002,.003)]
+        sweep(arms,finger,lambda u,v:navy if .41<v<.48 else rubber,12,3)
 
 # Indexed anatomical head with concentric eyelid, lip and ear topology.
 head=Mesh()
@@ -357,8 +290,31 @@ for s in (-1,1):
         y=7.420+.053*sin(pi*u*.88)-.028*u+.005*s*sin(pi*u)+(v-.5)*.100
         return fit((x,y,skin_surface.front(x,y)+.0065))
     head.surface(32,8,brow,brow_mat,flip=s<0)
-head.build("Portrait")
-eyes.build("Eyes")
+# Clip polygons at the hairline, sharing edge intersections across adjacent faces.
+def hair_edge(p):
+    x,y,z=p
+    u=max(0,min(1,(z+.27)/.77))
+    return min(y-6.835-.73*u*u*(3-2*u)-.007*sin(41*x),.75-z,.79-abs(x))
+
+hair=mat("Short hair / espresso","302524",.94)
+hair_faces=[]
+hair_points=list(head_points)
+cuts={}
+for f in head_faces:
+    if min(head_points[i][1] for i,t in f)>7.91: continue
+    polygon=[]
+    for (i,_),(j,_) in zip(f,f[1:]+f[:1]):
+        a,b=head_points[i],head_points[j]
+        m,n=hair_edge(a),hair_edge(b)
+        if m>=0: polygon.append((i,0))
+        if (m>=0)!=(n>=0):
+            edge=(min(i,j),max(i,j))
+            if edge not in cuts:
+                cuts[edge]=len(hair_points)
+                hair_points.append(mix(a,b,m/(m-n)))
+            polygon.append((cuts[edge],0))
+    if len(polygon)>=3: hair_faces.append(polygon)
+head.indexed([fit((x*1.018,y,(z-.36)*1.019+.36)) for x,y,z in hair_points],[(0,0)],hair_faces,hair)
 jaw=SkinSurface([(y,z,x) for x,y,z in head_points],head_faces,min_depth=.22)
 under_jaw=SkinSurface([(x,z,-y) for x,y,z in head_points],head_faces,min_depth=-6.85)
 webbing=mat("Helmet / woven chin strap","30343b",.85)
@@ -406,7 +362,7 @@ for s in (-1,1):
     tip=0 if s<0 else 1
     tube(eyewear,[visor(tip-s*i/64,1) for i in range(15)],.0017,ink)
     tube(eyewear,[visor(tip,1),(s*.087,1.492,-.278),(s*.084,1.489,-.271),(s*.083,1.482,-.260)],.0026,ink)
-eyewear.build("Eyewear")
+
 
 # Aerodynamic shell lofted from nape to brow. Open longitudinal channels reveal EPS.
 helmet_rows=[(-.134,.003,.022,1.495),(-.109,.061,.071,1.504),(-.074,.095,.089,1.510),
@@ -447,7 +403,7 @@ def rear_lamp(u,v):
     x=(u-.5)*.068
     return (x,1.503+.009*v,-.143-.019*(x/.034)**2)
 upper.surface(12,2,rear_lamp,mat("Tail reflector amber","fe7543",.29,.15,(.64,.13,.025)))
-upper.build("RoadUpper")
+
 
 def rotate_x(p,a):
     x,y,z=p
@@ -478,13 +434,11 @@ def rest_pose(side):
     return hip,knee,ankle,tilt,pedal
 
 
-lower=Mesh()
 rig=len(doc["nodes"])
 doc["nodes"].append({"name":"Rig","children":[]})
 doc["scenes"][0]["nodes"].append(rig)
 joints=[]
 inv_bind=[]
-bone_angles={}
 for s in (-1,1):
     hip,knee,ankle,tilt,pedal=rest_pose(s)
     base=len(joints)
@@ -496,60 +450,13 @@ for s in (-1,1):
         x,y,z=pt
         inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1))
 
-    keys=[]
-    # Section widths follow the gluteal fold, vastus lateralis, patella,
-    # gastrocnemius heads, achilles and lateral malleolus.
-    for t,r,w,offset in [(0,.072,.077,0),(.11,.087,.10,.003),(.25,.088,.102,.008),
-            (.40,.082,.092,.012),(.54,.075,.082,.012),(.68,.065,.069,.009),
-            (.79,.056,.060,.005),(.9,.052,.054,.001),(1,.052,.053,0)]:
-        x,y,z=mix(hip,knee,t);keys.append((x+s*offset,y,z,r,w))
-    for t,r,w,offset in [(.10,.047,.048,.002),(.21,.054,.061,.006),(.32,.058,.068,.008),
-            (.46,.052,.059,.006),(.61,.041,.046,.004),(.75,.031,.034,.002),
-            (.89,.028,.03,0),(1,.030,.029,0)]:
-        x,y,z=mix(knee,ankle,t);keys.append((x+s*offset,y,z,r,w))
-    def smooth(k):
-        k=max(0,min(1,k));return k*k*(3-2*k)
-    def leg_weights(v,u,base=base):
-        k=v*(len(keys)-1)
-        seat=1-smooth((k-.35)/3.65)
-        shin=smooth((k-6.65)/2.70)
-        foot=smooth((k-15)/2)*.46
-        return ((base,base+1,base+2,6),(1-shin-seat,shin-foot,foot,seat))
-    def leg_fabric(u,v,s=s):
-        k=v*(len(keys)-1)
-        if k<5.4:
-            outward=s*sin(tau*(u-.5))
-            if .87<outward<.94 and 1<k<4.8:return seal
-            if outward>.94 and 1<k<4.8:return navy
-            return bib
-        if k<5.9:return grip
-        if k<6.12:return sleeve
-        if k<12.5:return skin
-        if k<12.8:return navy
-        if k<13.2:return light
-        return sock
-    leg=sweep(lower,keys,leg_fabric,draw=False)
-    def bib_surface(u,v):
-        k=v*(len(keys)-1)
-        if k>=3: return leg(u,v)
-        a=tau*(u-.5);sx,front=sin(a),cos(a)
-        # Two half-waists meet along the sagittal plane above the crotch.
-        # The curved gusset opens into the two separate leg loops under the seat.
-        waist_angle=atan2(sx,-front)
-        x,y,z=torso(.5+waist_angle/tau,0)
-        waist=(s*max(0,s*x),y,z)
-        glute=(s*(.053+.106*s*sx),.979-.010*front+.016*abs(sx),.137-.095*front)
-        seat_thigh=leg(u,1.65/(len(keys)-1))
-        seat_thigh=add(seat_thigh,(0,.010,.030*(1-front)/2))
-        return interp([waist,glute,seat_thigh,leg(u,3/(len(keys)-1))],k/3)
-    lower.surface(38,(len(keys)-1)*4,bib_surface,leg_fabric,leg_weights)
     def rigid(v,u,base=base):
         return ((base+2,0,0,0),(1,0,0,0))
     def shoe_world(p):
         return add(pedal,rotate_x(p,tilt))
     solekeys=[(-.108,.008,.023),(-.099,.028,.034),(-.076,.042,.044),(-.043,.05,.05),
               (-.009,.051,.056),(.030,.049,.069),(.068,.044,.086),(.097,.039,.096),
-              (.123,.035,.092),(.149,.034,.078),(.162,.027,.063),(.166,.010,.048)]
+              (.123,.035,.092),(.149,.034,.083),(.162,.027,.063),(.166,.010,.048)]
     def footwear(u,t):
         z,w,h=interp(solekeys,t); a=tau*u
         # Flat medial sole and an arched last over the instep.
@@ -581,8 +488,15 @@ doc["nodes"].append({"name":"Pelvis"})
 doc["nodes"][rig]["children"].append(pelvis_joint)
 joints.append(pelvis_joint)
 inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
-doc["skins"]=[{"name":"Legs","joints":joints,"skeleton":rig,"inverseBindMatrices":accessor(inv_bind,"f","MAT4")}]
-lower.build("RoadLower",0)
+spine=len(doc["nodes"])
+doc["nodes"].append({"name":"Shoulders","translation":[0,1,0]})
+doc["nodes"][rig]["children"].append(spine)
+joints.append(spine)
+inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,-1,0,1))
+doc["skins"]=[{"name":"Rider","joints":joints,"skeleton":rig,"inverseBindMatrices":accessor(inv_bind,"f","MAT4")}]
+for mesh,name in [(lower,"RoadLower"),(arms,"RoadArms"),(upper,"RoadUpper"),
+                  (head,"Portrait"),(eyes,"Eyes"),(eyewear,"Eyewear")]:
+    mesh.build(name,0)
 
 def sagittal(a,b):
     return atan2(b[2]-a[2],b[1]-a[1])
@@ -607,6 +521,10 @@ for si,s in enumerate((-1,1)):
         out=accessor(channel,"f","VEC4")
         anim["channels"].append({"sampler":len(anim["samplers"]),"target":{"node":joints[si*3+k],"path":"rotation"}})
         anim["samplers"].append({"input":time,"output":out,"interpolation":"LINEAR"})
+roll=[.011*sin(tau*i/samples) for i in range(samples+1)]
+out=accessor([(0,0,sin(a),cos(a)) for a in roll],"f","VEC4")
+anim["channels"].append({"sampler":len(anim["samplers"]),"target":{"node":spine,"path":"rotation"}})
+anim["samplers"].append({"input":time,"output":out,"interpolation":"LINEAR"})
 doc["animations"]=[anim]
 while len(data)%4:data.append(0)
 doc["buffers"]=[{"byteLength":len(data)}]

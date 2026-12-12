@@ -29,6 +29,7 @@ internal sealed class NightBike
     public void Fit(Node3D assembly)
     {
         SetRimEnergy();
+        var kit=new ShaderMaterial {Shader=GD.Load<Shader>("res://rider/race.gdshader")};
         var ring=new TorusMesh {InnerRadius=.293f,OuterRadius=.309f,Rings=96,RingSegments=8,Material=rim};
         foreach(var part in assembly.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
@@ -44,7 +45,11 @@ internal sealed class NightBike
                         mat.EmissionEnergyMultiplier=mat.ResourceName=="Indigo bonded seam" ? 2.2f : 4.3f;
                         if(mat.ResourceName=="light" && !strips.Contains(mat)) strips.Add(mat);
                         break;
-                    case "Vermilion shoulder panels" or "Aeroweave / printed panels" or "Midnight stretch textile" or "Ceramic pearl helmet" or "Pale compression knit":
+                    case "Race cut":
+                        kit.SetShaderParameter("number_plate",mat.AlbedoTexture);
+                        part.SetSurfaceOverrideMaterial(i,kit);
+                        break;
+                    case "Ceramic pearl helmet":
                         mat.AlbedoColor=new("#47556a");
                         mat.Roughness=.38f;
                         break;

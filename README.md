@@ -2,6 +2,21 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation Tredict facultative. CyclingSimulator est le nom de travail du projet.
 
+## Le cycliste de nuit · 0.5.1
+
+[![Cycliste en mouvement, vue de trois quarts arrière dans Godot](docs/apercus/cycliste-0.5.1.jpg)](docs/apercus/pedalage-0.5.1.mp4)
+
+[Voir le pédalage en vidéo, 8 s](docs/apercus/pedalage-0.5.1.mp4) · [Vue avant](docs/apercus/pedalage-0.5.1.jpg) · [Guide du PC vélo et résultats](docs/VERSION_0_5_1.md)
+
+Les épaules accompagnent le pédalage et les doigts se replient sur les cocottes. Le maillot épouse les omoplates, se plisse à la taille et porte trois poches en relief. Les coutures cyan soulignent les manches et le cuissard sous la lumière des portiques.
+
+| 0.5.0 | 0.5.1 |
+|---|---|
+| ![Ancien modèle de dos](docs/apercus/dos-0.5.0.jpg) | ![Nouveau modèle au même angle de pédalier](docs/apercus/dos-0.5.1.jpg) |
+
+Le 12 décembre 2026, compilation sans avertissement et 83 tests .NET réussis. Une installation temporaire a repris la sortie de la 0.5.0 et terminé le cycle de réinstallation et de désinstallation avec 81 fichiers témoins inchangés. Empreinte SHA-256 de `CyclingSimulator-0.5.1-win-x64.exe`
+`455E22A2A081633EE8C44F83D3A3EDEAB48FAD8D9E9B186E19BCB452A67095BC`.
+
 ## Édition nocturne · 0.5.0
 
 ![Les Balcons en immersion, dans le tunnel violet avec le vélo éclairé et les mesures de la sortie](docs/apercus/balcons-0.5.0.jpg)
