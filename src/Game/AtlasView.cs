@@ -5,7 +5,7 @@ using Godot;
 internal partial class AtlasView : Node3D
 {
     private readonly ShaderMaterial[] surfaces=new ShaderMaterial[RoadBook.Roads.Count];
-    private readonly List<ShaderMaterial> nodes=[];
+    private readonly Dictionary<int,ShaderMaterial> nodes=[];
     private Way? marked;
     private Way? current;
     private static Vector3 V(System.Numerics.Vector3 p) => new(p.X,p.Y,p.Z);
@@ -29,7 +29,8 @@ internal partial class AtlasView : Node3D
                 gate.Basis=Basis.LookingAt(Vector3.Up.Cross(V(station.Right)),Vector3.Up);
                 AddChild(gate);
             }
-            if(i<4) Platform(road.At(0),19,0);
+            if(i<4) Platform(road.At(0),19,0,i);
+            if(i>=12 && i%3==2) Platform(road.At(0),19,0,8+(i-12)/3);
             if(road.IsClimb)
             {
                 Platform(road.At(road.Length),5,road.GradeAt(road.Length));
@@ -49,10 +50,10 @@ internal partial class AtlasView : Node3D
         AddChild(label);
     }
 
-    private void Platform(Station p,float radius,double grade)
+    private void Platform(Station p,float radius,double grade,int? node=null)
     {
         var material=new ShaderMaterial {Shader=GD.Load<Shader>("res://junction.gdshader")};
-        if(radius>10) nodes.Add(material);
+        if(node is int id) nodes.Add(id,material);
         var pad=new CylinderMesh {TopRadius=radius,BottomRadius=radius-.6f,Height=.72f,RadialSegments=48};
         var basis=Basis.LookingAt(Vector3.Up.Cross(V(p.Right))+Vector3.Up*(float)(grade/100));
         AddChild(new MeshInstance3D { Mesh=pad,MaterialOverride=material,Basis=basis,Position=V(p.Centre)-basis.Y*.365f });
@@ -121,7 +122,7 @@ internal partial class AtlasView : Node3D
         Way? next=path.Remaining()<=250 && !path.Summit() ? path.Next() : null;
         if(next==null && marked==way && way.Road.Length-path.Remaining()<24) return;
         if(current==way && marked==next) return;
-        if(current is {} previous && previous.End<4) nodes[previous.End].SetShaderParameter("towards",Vector2.Zero);
+        if(current is {} previous && nodes.TryGetValue(previous.End,out var pad)) pad.SetShaderParameter("towards",Vector2.Zero);
         if(marked is {} old) surfaces[old.Link].SetShaderParameter("exit_sign",0f);
         if(next is {} exit)
         {

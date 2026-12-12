@@ -124,13 +124,13 @@ public partial class CircuitView : SubViewportContainer
         double step=position.Metres-goal;
         if(destination is {} same && step==0 && path.Route==same.Route && path.Link==same.Link && path.Offset==same.Offset)
         {
-            if(origin is {} first && first.Way()==path.Way()) origin=first with {Choice=path.Choice};
+            if(origin is {} first && first.Way()==path.Way()) origin=first with {Choice=path.Choice,Goal=path.Goal};
             destination=path;
             return;
         }
         if(destination is {} old && step>0 && step<45 && old.Travel(step).Way()==path.Way())
         {
-            if(old.Way()!=path.Way()) incoming=old.Way();
+            if(old.Way()!=path.Way() || old.Remaining()<=step) incoming=old.Way();
             origin=old;
             from=goal;
             phase=0;
@@ -182,7 +182,7 @@ public partial class CircuitView : SubViewportContainer
                 var exit=AtlasView.Pose(new(path.Route,next.Link,next.Entry,next.Sign));
                 pose.Basis=pose.Basis.Slerp(exit.Basis,(float)((arc-path.Remaining())/(2*arc)));
             }
-            else if(incoming is {} ahead && ahead.Link!=path.Link && path.Way().Road.Length-path.Remaining()<arc)
+            else if(incoming is {} ahead && (ahead.Link!=path.Link || ahead.Loop) && path.Way().Road.Length-path.Remaining()<arc)
             {
                 var entry=AtlasView.Pose(new(path.Route,ahead.Link,ahead.Reverse.Entry,ahead.Sign));
                 pose.Basis=entry.Basis.Slerp(pose.Basis,(float)(.5+(path.Way().Road.Length-path.Remaining())/(2*arc)));

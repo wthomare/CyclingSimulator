@@ -61,6 +61,41 @@ public sealed class AtlasRideTests
     }
 
     [Fact]
+    public void ChangedSummitIsSavedImmediatelyAndResumesPaused()
+    {
+        string folder=Directory.CreateTempSubdirectory("atlas-").FullName;
+        try
+        {
+            var clock=new Clock();
+            string id;
+            CircuitPosition position;
+            using(var store=new RideStore(folder))
+            {
+                var ride=new VirtualRide(store,clock);
+                ride.SelectRoute(6);
+                ride.GuideTo(9);
+                ride.Tick();
+                ride.Resume();
+                id=store.OpenRide()!.Id;
+                Assert.Equal(9,store.LoadTraining(id).Position.Path!.Value.Goal);
+                for(int i=0;i<50;i++) { clock.Millis+=200; ride.Tick(); }
+                ride.GuideTo(11);
+                position=ride.View.Circuit;
+                Assert.True(position.Metres>0);
+                Assert.Equal(11,position.Path!.Value.Goal);
+            }
+            using var reopened=new RideStore(folder);
+            var resumed=new VirtualRide(reopened,clock);
+            Assert.False(resumed.View.Riding);
+            Assert.Equal(id,reopened.OpenRide()!.Id);
+            Assert.Equal(position with { Speed=0 },resumed.View.Circuit);
+            resumed.TurnAround();
+            Assert.Null(reopened.LoadTraining(id).Position.Path!.Value.Goal);
+        }
+        finally { Directory.Delete(folder,true); }
+    }
+
+    [Fact]
     public void OldCheckpointRemainsOnLegacyRing()
     {
         var old=System.Text.Json.JsonSerializer.Deserialize<CircuitPosition>("""{"Metres":333,"Speed":2,"Ascent":7}""")!;

@@ -1,8 +1,26 @@
-# CyclingSimulator — spécifications v0.2
+# CyclingSimulator
 
-Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des réponses utilisateur. Le lot 0 ajoute au dossier de spécifications un banc Windows x64, deux sondes et la chaîne de test.
+Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation Tredict facultative. CyclingSimulator est le nom de travail du projet.
 
-Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
+## Carte du monde · 0.4.1
+
+**221,85 km de routes distinctes** relient quatre vallées, six boucles centrales et quatre grands cols. Les 15 parcours partagent des tronçons. Chaque route compte une fois, même si on peut la parcourir dans les deux sens.
+
+[![Carte du monde de CyclingSimulator avec les quatre grands cols, les vallées, les liaisons et les profils de dénivelé](docs/apercus/monde.png)](docs/apercus/monde.svg)
+
+[Carte en grand](docs/apercus/monde.png) · [Guide de la 0.4.1](docs/VERSION_0_4_1.md) · [Choix du deuxième col](docs/apercus/duo-0.4.1.jpg) · [Carte en roulant](docs/apercus/guidage-0.4.1.jpg)
+
+**Pour une sortie plate**, choisis **Les Salines**. La boucle de 28,99 km reste à 0 % et se répète automatiquement. Pour varier les efforts, essaie les huit ondulations des **Vallons**, les cinq montées de 1,8 à 2,3 km de **Cinq Cols** ou le relief mixte des **Balcons**. Le **Tour des piémonts** relie les quatre vallées en 21,40 km sans gravir de grand col.
+
+**Pour enchaîner deux cols**, pars par exemple de **l’Alpe d’Huez**. Dans **Parcours → Enchaîner**, choisis **Mont Ventoux**, avant le départ ou en roulant. Compte **55,5 km jusqu’au deuxième sommet**, avec la descente de l’Alpe et la traversée plate entre les deux massifs. Le guidage choisit les embranchements et conserve une seule activité. Tu peux modifier la destination depuis la carte, ou reprendre la main à chaque carrefour.
+
+La carte est générée à partir des routes embarquées dans le jeu. Les vallées et la disposition des massifs sont imaginaires. Les quatre ascensions sont adaptées des données © IGN, BD TOPO® 2026. [Provenance et méthode](docs/VERSION_0_4.md#provenance-et-fabrication) · [Spécifications](docs/PRODUCT_SPEC.md) · [Contribuer](AGENTS.md)
+
+### Validation de la 0.4.1
+
+Le 12 décembre 2026, compilation sans avertissement, 83 tests .NET réussis et navigation vérifiée sous Vulkan Mobile et OpenGL Compatibility. Les douze duos ont été simulés jusqu’au deuxième sommet. Une installation de test a repris et terminé une activité interrompue en 0.4.0. Les 73 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. Le Tacx réel et la fluidité sur N100 avec Arc A380 restent à vérifier.
+
+Copie USB vérifiée. L’empreinte SHA-256 de `CyclingSimulator-0.4.1-win-x64.exe` est `A516CF0FB380B9B4FE30BAD57C4F5E9CCC52D75ABC9142E64E7CE517818FF0FA`.
 
 ## Version 0.4.0
 

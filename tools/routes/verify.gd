@@ -69,9 +69,23 @@ func exercise():
         return
     button("Route6").pressed.emit()
     await create_timer(.48).timeout
+    button("Goal9").pressed.emit()
+    await shot("chain")
     button("Depart").pressed.emit()
     await shot("climb")
-    if routes.item_count!=10 or not routes.disabled or not button("Pause").visible:
+    button("Nav3").pressed.emit()
+    await shot("world")
+    if not button("Goal9").button_pressed:
+        quit(8)
+        return
+    button("Goal11").pressed.emit()
+    await create_timer(.48).timeout
+    if not button("Goal11").button_pressed:
+        quit(9)
+        return
+    button("ReturnRide").pressed.emit()
+    await shot("next")
+    if routes.item_count!=15 or not routes.disabled or not button("Pause").visible:
         quit(4)
         return
     print("Atlas UI passed")

@@ -35,7 +35,7 @@ public sealed class AtlasTests
     [Fact]
     public void RoutesAreContinuousAcrossEveryExitAndDirection()
     {
-        Assert.Equal(10,RoadBook.Routes.Count);
+        Assert.Equal(15,RoadBook.Routes.Count);
         for(int i=0;i<RoadBook.Roads.Count;i++)
         {
             var road=RoadBook.Roads[i];
@@ -84,6 +84,100 @@ public sealed class AtlasTests
             Assert.Equal(-1,branch.Choice);
             Assert.Equal(15,branch.Offset,6);
         }
+    }
+
+    [Fact]
+    public void EveryPairUsesTheFirstDescentThenOnlyShortConnectors()
+    {
+        for(int first=8;first<12;first++)
+        for(int second=8;second<12;second++)
+        {
+            if(first==second) continue;
+            var p=Navigation.Start(first-2).GuideTo(second);
+            Assert.Equal(second,p.Goal);
+            double distance=p.DistanceToSummit();
+            Assert.Equal(new Way(second,1),p.Travel(distance-.01).Way());
+            Assert.Equal(new Way(second,-1),p.Travel(distance+.01).Way());
+            p=p.Travel(p.Remaining()+1);
+            Assert.Equal(new Way(first,-1),p.Way());
+            int legs=(Math.Abs(second-first)==2 ? 4 : 2);
+            for(int i=0;i<legs;i++)
+            {
+                p=p.Travel(p.Remaining()+1);
+                Assert.InRange(p.Link,12,23);
+                Assert.False(p.Way().Loop);
+                Assert.Equal(second,p.Goal);
+            }
+            p=p.Travel(p.Remaining()+1);
+            Assert.Equal(new Way(second,1),p.Way());
+            Assert.Null(p.Goal);
+        }
+    }
+
+    [Fact]
+    public void AllValleysAreReachableInBothDirectionsAndCanGuideBackOut()
+    {
+        for(int i=0;i<24;i++)
+        foreach(int sign in new[]{1,-1})
+        for(int target=8;target<12;target++)
+        {
+            if(target==i) continue;
+            var p=new Navigation(0,i,100,sign,-1,sign).GuideTo(target);
+            for(int turn=0;turn<12 && p.Goal!=null;turn++)
+                p=p.Travel(p.Remaining()+.05);
+            Assert.Equal(new Way(target,1),p.Way());
+            Assert.Null(p.Goal);
+        }
+    }
+
+    [Fact]
+    public void VisitEachValleyFromCentralLoopAndExitEitherWay()
+    {
+        for(int i=0;i<4;i++)
+        {
+            int link=(i+3)%4;
+            var p=new Navigation(0,link,RoadBook.Roads[link].Length-10);
+            var approach=p.Select(3).Travel(11);
+            Assert.Equal(12+3*i,approach.Link);
+            var fork=approach.Travel(approach.Remaining()-10);
+            var valley=fork.Select(1).Travel(11);
+            Assert.Equal(14+3*i,valley.Link);
+            var end=valley.Travel(valley.Remaining()-10);
+            Assert.Equal(fork.Next(),end.Travel(11).Way());
+            Assert.Equal(fork.Way().Reverse,end.Select(2).Travel(11).Way());
+            Assert.Equal(valley.Way(),end.Select(1).Travel(11).Way());
+        }
+    }
+
+    [Fact]
+    public void NewRoutesRepeatWithDistinctTerrainAndShortPasses()
+    {
+        Assert.InRange(RoadBook.Roads.Sum(r=>r.Length),221850,221853);
+        for(int id=10;id<=14;id++)
+        {
+            var route=RoadBook.Routes[id];
+            var p=Navigation.Start(id);
+            Assert.Equal(route.Links[0],p.Link);
+            foreach(int link in route.Links)
+            {
+                Assert.Equal(link,p.Link);
+                p=p.Travel(p.Remaining()+.02);
+            }
+            Assert.Equal(route.Links[0],p.Link);
+            var q=p.Travel(route.Length*10);
+            Assert.Equal(p.Link,q.Link);
+            Assert.Equal(p.Offset,q.Offset,4);
+        }
+        Assert.Equal(0,RoadBook.Routes[10].Gain);
+        Assert.Equal(0,Navigation.Start(10).Way().Road.PeakGrade);
+        Assert.InRange(Navigation.Start(11).Way().Road.PeakGrade,3,4.2);
+        Assert.InRange(Navigation.Start(12).Way().Road.PeakGrade,6,8);
+        var nav=Navigation.Start(6).GuideTo(11);
+        Assert.Equal(nav,nav.GuideTo(16));
+        Assert.Null(nav.Turn().Goal);
+        var atBase=nav.Travel(nav.Remaining()+nav.Way().Road.Length-90);
+        Assert.Null(atBase.Select(0).Goal);
+        Assert.Equal(11,atBase.Select(atBase.Default()).Goal);
     }
 
     [Fact]

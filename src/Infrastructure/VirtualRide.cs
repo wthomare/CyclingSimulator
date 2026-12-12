@@ -65,6 +65,15 @@ public class RideSession
             circuit=new(Path:Navigation.Start(route));
     }
 
+    public void GuideTo(int? goal)
+    {
+        if(circuit.Path is not {} path) return;
+        var next=path.GuideTo(goal);
+        if(next==path) return;
+        circuit=circuit with { Path=next };
+        if(ride is not null) store.SavePosition(ride.Id,circuit);
+    }
+
     public void ChooseExit(Way incoming,int choice)
     {
         if(ride is null || circuit.Path is not {} path || path.Way()!=incoming) return;
@@ -125,7 +134,7 @@ public class RideSession
         try {
             if (ride is null)
             {
-                circuit = new(Path:Navigation.Start(circuit.Path?.Route ?? 0));
+                circuit = new(Path:circuit.Path ?? Navigation.Start(0));
                 athlete = store.LoadProfile();
                 ride = store.Start(clock.GetUtcNow(), source, plan,circuit);
             }

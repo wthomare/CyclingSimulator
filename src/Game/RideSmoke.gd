@@ -107,9 +107,12 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     get_parent().find_child("Route9",true,false).pressed.emit()
     await get_tree().create_timer(0.6).timeout
     var routes := get_parent().find_child("Routes",true,false) as OptionButton
-    if routes.item_count != 10 or routes.selected != 9:
+    if routes.item_count != 15 or routes.selected != 9:
         get_tree().quit(27)
         return
+    var goal := get_parent().find_child("Goal9",true,false) as Button
+    goal.pressed.emit()
+    await get_tree().create_timer(.6).timeout
     start.pressed.emit()
     await get_tree().create_timer(2.6).timeout
     var intensity := button_with_text("+1 %")
@@ -118,12 +121,12 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
         return
     intensity.pressed.emit()
     var road := get_parent().find_child("RoadTitle",true,false) as Label
-    if not routes.disabled or road.text != "GALIBIER":
+    if not routes.disabled or road.text != "GALIBIER" or not goal.button_pressed:
         get_tree().quit(28)
         return
     get_parent().find_child("DemiTour",true,false).pressed.emit()
     await get_tree().create_timer(.6).timeout
-    if finish.disabled or road.text != "GALIBIER":
+    if finish.disabled or road.text != "GALIBIER" or goal.button_pressed:
         get_tree().quit(29)
         return
     var rider := get_tree().root.find_child("Rider", true, false)

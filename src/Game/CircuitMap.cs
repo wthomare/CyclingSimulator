@@ -29,6 +29,7 @@ public partial class CircuitMap : Control
         var right=new Vector2(here.Right.X,here.Right.Z)*cursor.Sign;
         var back=new Vector2(-right.Y,right.X);
         float zoom=Size.Y/650;
+        if(world) { DrawWorld(here); return; }
         if(Preview)
         {
             var bounds=new Rect2(centre,Vector2.Zero);
@@ -104,5 +105,56 @@ public partial class CircuitMap : Control
         DrawCircle(mark,10,new("#051125"),true,-1,true);
         if(Preview) DrawCircle(mark,6,RideStyle.Lime,true,-1,true);
         else DrawColoredPolygon([mark+new Vector2(0,-9),mark+new Vector2(7,6),mark+new Vector2(0,3),mark+new Vector2(-7,6)],RideStyle.Paper);
+    }
+
+    private bool world;
+    public void ObserveWorld(Navigation next,bool riding)
+    {
+        bool show=riding || next.Goal!=null;
+        if(world==show && cursor==next) return;
+        world=show;
+        cursor=next;
+        QueueRedraw();
+    }
+    private void DrawWorld(Station here)
+    {
+        float scale=Math.Min((Size.X-160)/23600,(Size.Y-52)/25100);
+        Vector2 Project(Station s) => Size/2+(Point(s)-new Vector2(1100,-2400))*scale;
+        Color[] valleys=[new("#6fdff4"),new("#81e2ad"),new("#ffae65"),new("#c29dfb")];
+        for(int i=0;i<RoadBook.Roads.Count;i++)
+        {
+            var road=RoadBook.Roads[i];
+            var points=new List<Vector2>();
+            for(int j=0;j<road.Steps;j+=24) points.Add(Project(road[j]));
+            points.Add(Project(road[road.Steps]));
+            Color color=i>=12 ? valleys[(i-12)/3] : road.IsClimb ? new("#ff7383") : new("#a8b5cb");
+            DrawPolyline(points.ToArray(),color,2,true);
+        }
+        if(cursor.Goal!=null)
+        {
+            var p=cursor;
+            for(int i=0;i<12;i++)
+            {
+                var line=new List<Vector2>();
+                double length=p.Remaining();
+                for(double s=0;s<length;s+=35) line.Add(Project(p.Way().Road.At(p.Offset+p.Sign*s)));
+                line.Add(Project(p.Way().Road.At(p.Way().Reverse.Entry)));
+                if(line.Count>1) DrawPolyline(line.ToArray(),RideStyle.Lime,3.8f,true);
+                if(p.Link==cursor.Goal) break;
+                p=p.Travel(length);
+            }
+        }
+        for(int id=8;id<12;id++)
+        {
+            var road=RoadBook.Roads[id];
+            var point=Project(road[road.Steps]);
+            DrawCircle(point,4,RideStyle.Paper,true,-1,true);
+            var start=point+new Vector2(id==11 ? -76 : 10,5);
+            DrawStringOutline(RideStyle.Digits,start,road.Name,HorizontalAlignment.Left,-1,17,5,RideStyle.Ink);
+            DrawString(RideStyle.Digits,start,road.Name,HorizontalAlignment.Left,-1,17,RideStyle.Paper);
+        }
+        var mark=Project(here);
+        DrawCircle(mark,8,RideStyle.Ink,true,-1,true);
+        DrawCircle(mark,5,RideStyle.Lime,true,-1,true);
     }
 }
