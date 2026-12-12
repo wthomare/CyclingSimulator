@@ -4,6 +4,12 @@ Nom de travail uniquement. Dossier destiné à Codex, consolidé à partir des r
 
 Commencer par AGENTS.md. Les documents distinguent exigences confirmées, choix proposés et points à vérifier. Le MVP privilégie la chaîne capteurs → entraînement → sauvegarde → synchronisation, avant le monde complet. Les dix parcours font partie de la première version complète, pas du premier prototype.
 
+## Version 0.3.4
+
+Le suivi de pente et le mode ERG réutilisent la connexion Bluetooth des mesures. Chaque activation vérifie les capacités et les limites du trainer. Le refus simulé d’une seconde découverte FTMS reproduit « Caractéristiques FTMS indisponibles » en 0.3.3. Dans les mêmes conditions, la 0.3.4 passe de la pente à l’ERG puis revient à la pente, avec arrêt entre chaque mode. [Essai à effectuer sur le Tacx Flux 2](docs/VERSION_0_3.md#essai-sur-le-pc-du-vélo)
+
+Les 69 tests .NET passent. La mise à niveau a repris et terminé une sortie de test de la 0.3.3. Les 65 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation. La copie de l’installateur sur la clé a été vérifiée par SHA-256, `06154363A609F33A45DBBF85664D4F454F83F6AD3BAA24CEDC9ED7DB10D8A50D`.
+
 ## Version 0.3.3
 
 La tête du cycliste a été remodelée et les lunettes laissent voir le regard. Dans le cockpit, tourner autour du vélo avec le bouton gauche, puis avancer la molette pour voir le visage de près. Double-cliquer sur la route pour revenir au cadrage de départ. [Portrait en jeu](docs/apercus/visage-0.3.3.jpg) · [Vidéo du modèle](docs/apercus/visage-0.3.3.mp4)

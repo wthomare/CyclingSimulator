@@ -1,5 +1,25 @@
 # Version 0.3.0 • Entraînement et circuit
 
+## Correctif du pilotage Bluetooth en 0.3.4
+
+La 0.3.3 pouvait afficher « Caractéristiques FTMS indisponibles » au clic sur **Suivre la pente du circuit**. La découverte des commandes avait réussi lors de la connexion. Le clic ouvrait de nouveau le périphérique et demandait une seconde liste complète des caractéristiques du service. L’échec de cette demande précédait toute commande de frein. Le statut précis renvoyé par Windows sur le PC du vélo reste inconnu.
+
+La 0.3.4 utilise les caractéristiques de la connexion qui reçoit les mesures. Elle relit les capacités et les limites sans cache à chaque activation, puis s’abonne aux réponses et aux alertes de la machine. Une déconnexion invalide les commandes de cette liaison. L’application attend la fin de la tentative d’arrêt avant de libérer le service. Le pilote de pente et le mode ERG gardent un seul canal de commande. Les erreurs indiquent maintenant l’opération et le statut Bluetooth lorsque Windows le fournit.
+
+### Essai sur le PC du vélo
+
+1. Installer la 0.3.4 directement par-dessus la 0.3.3, fermer les autres applications qui pilotent le Tacx et choisir **Sortie libre** avec le Tacx connecté.
+2. Démarrer, pédaler régulièrement au-dessus de 50 tr/min et cliquer sur **Suivre la pente du circuit**. La première consigne vaut 0 %. Sur la montée, le pourcentage acquitté doit augmenter progressivement, au maximum de 0,10 point par seconde et jusqu’à 2 %. La pente affichée sous la route indique le relief virtuel intégral.
+3. Cliquer sur **Arrêter la pente** et vérifier le retour à « Pente arrêtée ». En cas d’arrêt non confirmé, cesser de pédaler et vérifier le frein sur place. Si une erreur survient, relever la ligne complète à droite des boutons et le moment où elle apparaît.
+
+### Vérifications du 12 décembre 2026
+
+| Critère | Résultat |
+|---|---|
+| Découverte FTMS | Un essai local des deux versions de l’adaptateur avec des objets Windows simulés a forcé le refus de la deuxième découverte. La 0.3.3 a reproduit le message de la photo, avec deux ouvertures et aucune commande. La 0.3.4 a effectué une ouverture et une découverte pour trois activations successives, avec arrêt entre les modes. |
+| Sécurité | La simulation a refusé la prise de contrôle après une modification des capacités. Les tests couvrent aussi la cadence nulle, la perte de liaison, l’attente de l’arrêt, le maintien des mesures après erreur et la réactivation manuelle. |
+| Matériel | La validation de la pente en sortie libre sur le Tacx Flux 2 du PC vélo reste à faire. |
+
 ## Visage du cycliste en 0.3.3
 
 En vue arrière, maintenir le bouton gauche sur la route et glisser jusqu’à voir le cycliste de trois quarts face. Tourner la molette vers l’avant pour rapprocher la caméra du visage, puis continuer à glisser pour passer au profil. Un double-clic sur la route rétablit le cadrage initial et sa distance. Ces gestes fonctionnent aussi en simulation.

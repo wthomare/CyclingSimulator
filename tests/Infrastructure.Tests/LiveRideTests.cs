@@ -198,6 +198,80 @@ public sealed class LiveRideTests
     }
 
     [Fact]
+    public async Task GradeReusesTheOfferedLinkAndWaitsForStopBeforeReconnection()
+    {
+        var feed = new BluetoothFeed(new Clock());
+        var limits = ErgLimits.Read(Convert.FromHexString("824000000CA00000"),
+            Convert.FromHexString("000020030100"))!;
+        Assert.True(limits.SupportsGrade);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirm = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var packets = new List<byte[]>();
+        Task Send(byte[] packet, CancellationToken token)
+        {
+            packets.Add(packet);
+            if (packet[0] == 7) started.TrySetResult();
+            if (packet[0] != 8) return Task.CompletedTask;
+            stopping.TrySetResult();
+            return confirm.Task;
+        }
+
+        feed.OfferErg(limits, (f, range, ct) => LiveErg.Run(range, () => f.Requested, f.Applied,
+            Send, cancel => Task.Delay(Timeout.Infinite, cancel), ct, f.Erg.Grade));
+        feed.Recording(true);
+        feed.Bike(new(12.2, 0, 0));
+        Assert.False(feed.EnableErg(0, true));
+        feed.Bike(new(18, 75, 120));
+        Assert.True(feed.EnableErg(0, true));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        feed.Disconnected(true);
+        Assert.True(feed.Erg.Grade);
+        Assert.False(feed.EnableErg(150));
+        feed.Disconnected(false);
+        var closing = feed.StandDown();
+        await stopping.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(closing.IsCompleted);
+        Assert.Null(feed.Erg.Limits);
+        confirm.SetResult();
+        await closing.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(new byte[] { 0, 0x11, 7, 8 }, packets.Select(p => p[0]));
+        Assert.Equal(0, BinaryPrimitives.ReadInt16LittleEndian(packets[1].AsSpan(3)));
+        Assert.Equal("Pente arrêtée · liaison perdue", feed.Erg.Message);
+        feed.Recording(true);
+        feed.Bike(new(19, 75, 130));
+        Assert.False(feed.EnableErg(0, true));
+        Assert.False(feed.Erg.Busy);
+    }
+
+    [Fact]
+    public async Task GradeSetupFailureKeepsTelemetryAndRequiresManualRetry()
+    {
+        var feed = new BluetoothFeed(new Clock());
+        var limits = new ErgLimits(0, 350, 1) { SupportsGrade = true };
+        int attempts = 0;
+        feed.OfferErg(limits, (f, range, ct) =>
+        {
+            if (++attempts == 1) throw new IOException("Lecture FTMS 2ACC · Unreachable");
+            return Task.Delay(Timeout.Infinite, ct);
+        });
+        feed.Recording(true);
+        feed.Bike(new(18, 75, 120));
+        Assert.True(feed.EnableErg(0, true));
+        Assert.True(SpinWait.SpinUntil(() => !feed.Erg.Busy, 2000));
+        Assert.Equal("Lecture FTMS 2ACC · Unreachable", feed.Erg.Message);
+        Assert.Null(feed.Erg.Applied);
+        feed.Bike(new(20, 80, 145));
+        Assert.Equal(145, feed.Read().Trainer!.Watts);
+        Assert.Equal(1, attempts);
+        Assert.True(feed.EnableErg(0, true));
+        feed.Bike(new(12.2, 0, 0));
+        await feed.StandDown().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(2, attempts);
+        Assert.StartsWith("Pente arrêtée", feed.Erg.Message);
+    }
+
+    [Fact]
     public async Task UnconfirmedStopBlocksAnotherArm()
     {
         var feed = new BluetoothFeed(TimeProvider.System);

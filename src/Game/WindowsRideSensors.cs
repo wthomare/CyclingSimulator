@@ -34,7 +34,6 @@ internal static class WindowsRideSensors
                 {
                     status(ex is IOException ? ex.Message : "Capteur inaccessible · nouvel essai…");
                 }
-                finally { feed.Disconnected(heart); }
                 await Task.Delay(TimeSpan.FromSeconds(3), token);
             }
         }
@@ -106,16 +105,27 @@ internal static class WindowsRideSensors
                 status("Connecté");
                 if (!heart && ch.Uuid == Sig(0x2ad2))
                 {
-                    // Optional control capability. Telemetry remains usable if the feature read fails.
+                    // Discover control once, on the connection that is already receiving bike data.
                     try
                     {
-                        var ftms = services.Single(s => s.Uuid == Sig(0x1826));
-                        var all = await ftms.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(setup.Token);
-                        if (all.Status == GattCommunicationStatus.Success &&
-                            await WindowsErg.Limits(all.Characteristics.ToDictionary(c => c.Uuid), setup.Token) is {} limits)
-                            lock (gate) if (!closed) feed.OfferErg(limits, (f, range, ct) => WindowsErg.Run(id, f, range, ct));
+                        var service = services.Single(s => s.Uuid == Sig(0x1826));
+                        var all = await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(setup.Token);
+                        if (all.Status != GattCommunicationStatus.Success)
+                            throw new IOException($"Découverte FTMS · {all.Status}");
+                        var ftms = new WindowsErg(all.Characteristics.ToDictionary(c => c.Uuid));
+                        if (await ftms.Limits(setup.Token) is {} limits)
+                        {
+                            lock (gate)
+                            {
+                                if (!closed && !token.IsCancellationRequested) feed.OfferErg(limits, ftms.Run);
+                            }
+                        }
+                        else status("Mesures seules · pilotage FTMS indisponible");
                     }
-                    catch (Exception) when (!token.IsCancellationRequested) { }
+                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    {
+                        status(ex is IOException ? $"Mesures seules · {ex.Message}" : "Mesures seules · vérification FTMS interrompue");
+                    }
                 }
                 while (!ended.Task.IsCompleted)
                 {
@@ -127,6 +137,8 @@ internal static class WindowsRideSensors
             finally
             {
                 Close();
+                // Allow the controller's stop indication to arrive before disposing its GATT service.
+                if (!heart) await feed.StandDown();
                 device.ConnectionStatusChanged -= Connection;
                 ch.ValueChanged -= Received;
             }

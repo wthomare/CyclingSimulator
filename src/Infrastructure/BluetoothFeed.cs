@@ -63,12 +63,14 @@ public sealed class BluetoothFeed(TimeProvider clock)
             cancellation = Task.CompletedTask;
             control = Task.Run(async () =>
             {
-                string result = "ERG arrêté";
+                string? failure = null;
                 bool unknown = false;
                 try { await transport(this, range, cts.Token); }
-                catch (StopUnconfirmedException e) { result = e.Message; unknown = true; }
+                catch (StopUnconfirmedException e) { failure = e.Message; unknown = true; }
                 catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
-                catch (Exception e) { result = e is IOException ? e.Message : "Contrôle ERG interrompu."; }
+                catch (OperationCanceledException) { failure = "Vérification FTMS · délai dépassé"; }
+                catch (IOException e) { failure = e.Message; }
+                catch (Exception) { failure = circuitGrade ? "Suivi de pente interrompu." : "Contrôle ERG interrompu."; }
                 finally
                 {
                     Task callbacks;
@@ -78,7 +80,8 @@ public sealed class BluetoothFeed(TimeProvider clock)
                         active = null;
                         applied = null;
                         blocked |= unknown;
-                        message = result == "ERG arrêté" && stopReason.Length > 0 ? $"ERG arrêté · {stopReason}" : result;
+                        string stopped = circuitGrade ? "Pente arrêtée" : "ERG arrêté";
+                        message = failure ?? (stopReason.Length > 0 ? $"{stopped} · {stopReason}" : stopped);
                     }
                     await callbacks;
                     cts.Dispose();
