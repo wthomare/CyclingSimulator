@@ -31,7 +31,7 @@ if ($PreviousInstaller) {
     Invoke-Smoke (Resolve-Path -LiteralPath $PreviousInstaller).Path $flags
     Verify-Witnesses
     $previousVersion = (Get-Item -LiteralPath $PreviousInstaller).VersionInfo.ProductVersion.Trim()
-    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1','0.3.0','0.3.1','0.3.2','0.3.3','0.3.4','0.4.0','0.4.1','0.5.0','0.5.1','0.8.0','0.9.0','1.0.0')) {
+    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1','0.3.0','0.3.1','0.3.2','0.3.3','0.3.4','0.4.0','0.4.1','0.5.0','0.5.1','0.8.0','0.9.0','1.0.0','1.4.0')) {
         $upgradeData = Join-Path $parentDir ('migration-smoke-' + [guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $upgradeData
         $null = New-Item -ItemType File -Path (Join-Path $upgradeData 'isolated-ui-test')
@@ -63,7 +63,7 @@ if ($upgradeData) {
             elseif ($previousVersion -in @('0.2.0','0.2.1')) { 'activities-before-v3-*.sqlite3' }
             else { 'activities-before-v4-*.sqlite3' }
         $backup = @(Get-ChildItem -LiteralPath $upgradeData -File -Filter $backupFilter)
-        if ($previousVersion -in @('0.9.0','1.0.0')) {
+        if ($previousVersion -in @('0.9.0','1.0.0','1.4.0')) {
             if ($backup.Count -ne 0) { throw 'Unexpected migration of schema v4.' }
         } else {
             if ($backup.Count -ne 1) { throw 'Missing migration backup.' }

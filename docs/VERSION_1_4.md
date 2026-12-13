@@ -2,6 +2,14 @@
 
 Cette version réunit la physique prévue pour la 1.1, le travail graphique de la 1.2 et les analyses de la 1.4. Tu peux l’installer directement. Les 15 parcours et les quatre grands cols restent ceux de la 1.0.
 
+## Révision graphique du vélo · toujours en 1.4.0
+
+Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis le dossier dont le nom se termine par **-VELO**. Le numéro affiché reste identique.
+
+Pour regarder le vélo, une sortie virtuelle suffit. En vue arrière, fais glisser la souris vers le côté transmission et rapproche la caméra avec la molette. Repère la chape ajourée, les deux galets et les maillons. En roue libre, une fois les pédales stabilisées, la chaîne et la cassette doivent s’arrêter tandis que la roue continue de tourner. Un double-clic recentre la caméra.
+
+Le braquet visible reste fixé à 50 × 20. Il ne représente pas le rapport engagé sur ton vélo et n’agit ni sur la résistance ni sur la vitesse calculée.
+
 ## Une seule sortie sur le PC du vélo
 
 1. Ferme le jeu, lance `CyclingSimulator-1.4.0-win-x64.exe` et garde le dossier actuel. L’installeur Windows x64 est non signé. Vérifie ton profil et ton historique. La base SQLite reste en version 4. Aucun nouveau jeton nécessaire.
@@ -17,6 +25,7 @@ En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et v
 
 | Chantier | Décision technique et résultat attendu | Vérification |
 | --- | --- | --- |
+| 1.4.0 · transmission | Deux groupes de maillons réutilisent des positions précalculées. La rotation des pignons et des galets suit le pédalier. Les roues suivent la distance. | Continuité des 128 maillons sur 64 positions, passage par un tour complet, sens des galets, immobilité de la cassette en roue libre et masquage en vue guidon. |
 | 1.1 · déplacement | Intégration au point milieu à 30 Hz, inertie équivalente des roues de 1,2 kg ajoutée uniquement à l’accélération, force motrice bornée au départ à 0,45 fois le poids. Interpolation du carré des vitesses de virage entre stations. | Roue libre ralentie sur le plat, accélération en descente, départ borné, quatre sommets suivis d’une descente, sortie virtuelle de trois heures. |
 | 1.1 · pilotage | Difficulté de 0 à 100 % appliquée avant le plafond. 0 % demande une pente nulle. Le bouton d’arrêt libère le contrôle. Seul le pilote FTMS émet des commandes. | À puissance identique, la distance reste inchangée. Un second clic en cours de pilotage ne change pas le facteur. Les mesures périmées et la pause désarment le contrôle. |
 | 1.1 · ERG | Sous 60 tr/min, baisse progressive depuis le dernier acquittement. Retour progressif à la cible à partir de 65 tr/min. Sous 50 tr/min, arrêt du pilotage. | Plafond de 350 W et limites matérielles conservés. Pas maximal de 5 W ou 0,10 point de pente par cycle d’au moins une seconde. Pas de réarmement automatique après arrêt. |

@@ -470,15 +470,29 @@ for s in (-1,1):
         if v<.23 and c<.21:return rubber
         return shoe
     lower.surface(32,33,footwear,upper_material,rigid,flip=True)
-    for t in (.45,.58):
-        points=[]
-        for i in range(13):
-            k=i/12
-            points.append(add(footwear((k-.5)*.49,t+.032*(k-.5)),(0,.0016,0)))
-        tube(lower,points,.0025,rubber,7,rigid)
+    def panel(u,t):
+        a=tau*u
+        return add(footwear(s*u,t),rotate_x((s*.0017*sin(a),.0016*cos(a),0),tilt))
+    # A bonded heel counter, toe perforations, tension cables and milled dial caps.
+    for u in [.12,.16,.20]:
+        for i in range(7):
+            t=.232+i*.023+u*.16
+            lower.surface(6,1,lambda a,b:panel(u+.0045*b*cos(tau*a),t+.0045*b*sin(tau*a)),navy,rigid)
+    for t in (.438,.566):
+        for sign in (-1,1):
+            tube(lower,[panel(-.15+.32*i/14,t+sign*.044*(1-i/14)) for i in range(15)],.0011,ink,6,rigid)
+        tube(lower,[panel(-.15,t+i*.022) for i in range(-2,3)],.0024,carbon,6,rigid)
         dial=add(footwear(s*.17,t),(s*.002,.002,0))
         rings=[(*add(dial,(s*x,0,0)),r,r) for x,r in [(0,.006),(.002,.011),(.005,.011),(.007,.007),(.0071,.0004)]]
         sweep(lower,rings,ink,18,1,skinfn=rigid)
+        sweep(lower,[(*add(dial,(s*x,0,0)),r,r) for x,r in [(.0054,.0106),(.0066,.0096),(.0077,.0079),(.0077,.006)]],
+              titanium,20,1,skinfn=rigid)
+        tube(lower,[add(dial,(s*.008,.002,0)),add(dial,(s*.008,.006,0))],.00075,light,6,rigid)
+    tube(lower,[panel(.195+.038*sin(i*.27),.61+i*.015) for i in range(18)],.0015,navy,6,rigid)
+    tube(lower,[panel(.244,.68+i*.014) for i in range(16)],.0013,titanium,6,rigid)
+    # The cleat shares the foot joint and leaves the contact point unchanged.
+    sweep(lower,[(*shoe_world((0,.006,z)),w,.0038) for z,w in [(-.03,.013),(-.012,.022),(.028,.021)]],
+          rubber,12,1,skinfn=rigid)
     def heel_flash(u,v):
         return add(footwear((.17+.115*u)*s,.80+.11*v),(s*.0009,0,.001))
     lower.surface(6,5,heel_flash,light,rigid,flip=s>0)

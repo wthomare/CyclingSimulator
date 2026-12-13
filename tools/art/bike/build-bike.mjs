@@ -1,5 +1,6 @@
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {drive,rotor} from './transmission.mjs';
 import {tau,add,sub,mul,unit,dot,cross,mix,spline,part,geometry,ellipse,loft,beam,lathe,sheet,exportGLB} from './glb.mjs';
 
 const output=new URL('../../../src/Game/bike/',import.meta.url);
@@ -9,6 +10,8 @@ function finish(hex,metallicFactor,roughnessFactor,extra={}) {
     return {pbrMetallicRoughness:{baseColorFactor:[...srgb(hex),1],metallicFactor,roughnessFactor,...extra}};
 }
 const mat={
+    titanium:finish('c5d1da',.78,.26), anodized:finish('485869',.58,.29),
+    bronze:finish('e7b07a',.54,.29), recess:finish('121828',.25,.48),
     lacquer:finish('4cc7b1',.58,.24), graphite:finish('29313c',.48,.29),
     carbon:finish('657078',.52,.31,{baseColorTexture:{index:0}}), rubber:finish('24252b',.04,.87),
     sidewall:finish('454445',.1,.64), tape:finish('4b4d51',.08,.75,{baseColorTexture:{index:1}}),
@@ -46,10 +49,6 @@ const tyreProfile=[[.012,.320],[.0148,.326],[.013,.332],[.008,.338],[0,.34],[-.0
 function ring(node,material,c,r1,r2,half,detail=56){
     lathe(node,material,c,[[half,r1],[half,r2],[-half,r2],[-half,r1]],detail);
 }
-function toothed(node,material,c,r,teeth,half,inner){
-    const profile=[[half,inner],[half,r],[-half,r],[-half,inner]];
-    lathe(node,material,c,profile,teeth*4,0,tau,(r0,j,i)=>j===1||j===2?r0+([0,.0018,.0018,0][i%4]):r0);
-}
 function wheel(name,centre,isRear){
     const node=part(name,centre),spokes=isRear?24:20;
     lathe(node,'rubber',centre,tyreProfile,80);
@@ -73,33 +72,21 @@ function wheel(name,centre,isRear){
                 lathe(node,i===0?'light':'pearl',centre,[[s*.0124,.301],[s*.0139,.309],[s*.0135,.309],[s*.012,.301]],2,a,a+.012);
             }
         }
-        ring(node,'darkmetal',add(centre,[s*.034,0,0]),.010,.023,.003,32);
+        const flange=isRear && s>0?.025:s*.032;
+        ring(node,'darkmetal',add(centre,[flange,0,0]),.010,.023,.003,32);
+        ring(node,'alloy',add(centre,[flange+s*.0029,0,0]),.016,.018,.0006,28);
     }
     beam(node,'darkmetal',add(centre,[-.052,0,0]),add(centre,[.052,0,0]),.0105,.0105,16);
     const radial=(x,r,t)=>add(centre,[x,r*Math.cos(t),r*Math.sin(t)]);
     for(let i=0;i<spokes;i++){
         const s=i%2?1:-1, t=i*tau/spokes;
-        const hub=radial(s*.029,.021,t+(i%4<2?.53:-.53));
+        const hub=radial(isRear && s>0?.024:s*.031,.021,t+(i%4<2?.53:-.53));
         const hoop=radial(s*.003,.272,t);
         loft(node,'darkmetal',[[...hub,.00145,.0011],[...hoop,.00135,.00205]],[1,0,0],ellipse(4),1);
         beam(node,'alloy',hoop,radial(s*.004,.280,t),.0025,.0021,6);
     }
     beam(node,'darkmetal',radial(0,.245,0),radial(0,.277,0),.003,.003,8);
-    const rotor=add(centre,[-(isRear?.051:.044),0,0]);
-    ring(node,'alloy',rotor,.064,.076,.00095,64);
-    ring(node,'darkmetal',rotor,.012,.024,.0021,32);
-    for(let i=0;i<7;i++){
-        const t=i*tau/7;
-        const pt=(r,a)=>add(rotor,[0,r*Math.cos(a),r*Math.sin(a)]);
-        sheet(node,'alloy',[pt(.018,t),pt(.065,t+.40),pt(.066,t+.53),pt(.017,t+.23)],true);
-        beam(node,'alloy',add(pt(.017,t),[-.0025,0,0]),add(pt(.017,t),[.0025,0,0]),.0028,.0028,6);
-    }
-    if(isRear) {
-        for(let i=0;i<11;i++){
-            const r=.055-i*.0031;
-            toothed(node,i%3===0?'darkmetal':'alloy',add(centre,[.035+i*.0029,0,0]),r,Math.max(11,28-i*2),.0008,r*.76);
-        }
-    }
+    rotor(node,add(centre,[-(isRear?.051:.044),0,0]));
     return node;
 }
 wheel('FrontWheel',front,false);wheel('RearWheel',rear,true);
@@ -170,10 +157,11 @@ for(const s of [-1,1]){
         [.052,.41,-.487,.010,.016]]),[1,0,0],aero);
     loft(frame,'light',reflected([[.060,.651,-.400,.001,.002],[.071,.600,-.413,.002,.003],
         [.073,.515,-.449,.002,.003],[.069,.495,-.457,.001,.002]]),[1,0,0],ellipse(8));
-    loft(frame,'lacquer',reflected([[.027,.325,.025,.023,.026],[.046,.318,.118,.020,.027],[.063,.318,.245,.016,.025],
-        [.064,.335,.428,.013,.022],[.056,.34,.51,.010,.014]]),[1,0,0],aero);
+    const dropout=s>0?.075:.062;
+    loft(frame,'lacquer',reflected([[.027,.325,.025,.023,.026],[.036,.318,.118,.014,.025],[.055,.318,.245,.014,.020],
+        [dropout,.335,.428,.010,.018],[dropout,.34,.51,.007,.013]]),[1,0,0],aero);
     loft(frame,'graphite',reflected([[.018,.695,.126,.017,.024],[.037,.645,.180,.014,.020],
-        [.052,.531,.293,.012,.017],[.060,.406,.435,.009,.014],[.056,.34,.510,.009,.012]]),[1,0,0],aero);
+        [.052,.531,.293,.012,.017],[.064,.406,.435,.009,.014],[dropout,.34,.510,.007,.012]]),[1,0,0],aero);
     loft(frame,'light',reflected([[.045,.631,.202,.003,.003],[.059,.530,.312,.003,.004],[.065,.421,.434,.0025,.003]]),[1,0,0],ellipse(8));
 }
 beam(frame,'darkmetal',[0,.277,.01],[0,.34,.01],.041,.039,20);
@@ -237,30 +225,61 @@ function buildCockpit(){
 }
 buildCockpit();
 
-// Direct-mount spider and paired arms rotate about the bottom bracket.
-const crank=part('Crank',bb), ringC=[.051,.31,0];
-toothed(crank,'darkmetal',ringC,.098,50,.002,.085);
-toothed(crank,'alloy',[.045,.31,0],.070,34,.0018,.060);
-ring(crank,'alloy',ringC,.015,.028,.004,28);
-for(let i=0;i<5;i++){
-    const a=i*tau/5;
-    const polar=(r,t)=>add(ringC,[.001,r*Math.cos(t),r*Math.sin(t)]);
-    sheet(crank,'darkmetal',[polar(.019,a),polar(.088,a+.22),polar(.089,a+.44),polar(.020,a+.43)],true);
-    beam(crank,'alloy',add(polar(.079,a+.31),[-.004,0,0]),add(polar(.079,a+.31),[.004,0,0]),.004,.004,6);
+// Hydration bottle nests against the inside of the down tube. Distances
+// along the cage and perpendicular to its mounting face are in millimetres.
+function bottle(){
+    const position=(t,n=0,x=0)=>[x*.001,.491+(.8*t-.6*n)*.001,-.017-(.6*t+.8*n)*.001];
+    function shell(material,profile){
+        loft(frame,material,profile.map(([t,r])=>[...position(t),r*.001,r*.001]),[1,0,0],ellipse(24),1);
+    }
+    shell('graphite',[[0,28],[3,34],[7,36],[101,36],[110,35],[114,31],[118,29],
+        [126,29],[133,35],[139,36],[145,36],[156,31],[161,27]]);
+    shell('pearl',[[89,36.4],[101,36.4],[108,35.9]]);
+    shell('light',[[85,36.45],[87,36.45]]);
+    shell('lacquer',[[132,34.9],[139,36.3],[145,36.4],[149,34.9]]);
+    shell('rubber',[[160,27.5],[162,29],[174,29],[177,26],[181,14],[182,9]]);
+    shell('light',[[163,29.3],[165,29.3]]);
+    shell('sidewall',[[181,10],[187,9],[192,11],[195,9]]);
+    shell('rubber',[[195,8],[196,7]]);
+    for(let i=0;i<24;i++){
+        const angle=i*tau/24;
+        const grip=t=>position(t,29*Math.cos(angle),29*Math.sin(angle));
+        beam(frame,'rubber',grip(167),grip(174),.001,.001,5);
+    }
+    loft(frame,'carbon',[[...position(-4,0),.014,.004],[...position(-3,34),.018,.006],
+        [...position(14,42),.016,.008],[...position(128,43),.013,.009]],[1,0,0],ellipse(10),2);
+    for(const side of [-1,1]){
+        const cage=[[10,39,7],[32,24,31],[57,0,39],[92,-25,30],[114,-34,11],[121,-31,5]];
+        loft(frame,'carbon',cage.map(([t,n,x])=>[...position(t,n,side*x),.004,.006]),[1,0,0],ellipse(9),3);
+        const rib=[[42,12,39],[59,0,43],[85,-18,38]];
+        loft(frame,'light',rib.map(([t,n,x])=>[...position(t,n,side*x),.001,.0015]),[1,0,0],ellipse(6),2);
+    }
 }
+bottle();
+
+// Direct-mount spider and paired arms rotate about the bottom bracket.
+const crank=part('Crank',bb);
+drive(frame,crank,bb,rear);
 for(const s of [-1,1]){
     loft(crank,'carbon',[[s*.054,.31,0,.009,.021],[s*.064,.31+s*.044,.003,.008,.016],
         [s*.078,.31+s*.130,.002,.006,.013],[s*.084,.31+s*.17,0,.007,.012]],[1,0,0],ellipse(14,.72));
     beam(crank,'alloy',[s*.079,.31+s*.17,0],[s*.107,.31+s*.17,0],.005,.005,10);
     const ped=part(s===1?'PedalRight':'PedalLeft',[s*.105,.31+s*.17,0]);
     const pc=ped.origin;
-    loft(ped,'darkmetal',[[...add(pc,[0,0,.04]),.020,.006],[...add(pc,[0,0,.022]),.027,.008],
-        [...add(pc,[0,.005,-.022]),.022,.007],[...add(pc,[0,.005,-.038]),.013,.006]],[1,0,0],ellipse(12,.6),2);
+    // Open clipless body, stainless pressure plate, rear retention jaw.
+    for(const edge of [-1,1])
+        loft(ped,'carbon',[[...add(pc,[edge*.012,0,.035]),.007,.004],
+            [...add(pc,[edge*.022,0,.014]),.006,.007],[...add(pc,[edge*.018,0,-.018]),.005,.006],
+            [...add(pc,[edge*.009,.002,-.033]),.005,.005]],[1,0,0],ellipse(8,.72),2);
+    for(const [y,z,w,h,m] of [[0,0,.026,.006,'darkmetal'],[.003,.029,.019,.005,'darkmetal'],
+            [.005,-.032,.013,.004,'alloy'],[.004,.012,.021,.0025,'alloy']])
+        beam(ped,m,add(pc,[-w,y,z]),add(pc,[w,y,z]),h,h,10);
+    beam(ped,'alloy',add(pc,[-.021,.001,.031]),add(pc,[.021,.001,.031]),.002,.002,8);
 }
 for(const s of [-1,1]){
     const x=(s<0?-.065:.067);
     beam(frame,'alloy',[x,.34,-.51],[x+s*.003,.34,-.51],.010,.008,8);
-    beam(frame,'alloy',[x,.34,.51],[x+s*.003,.34,.51],.010,.008,8);
+    if(s<0) beam(frame,'alloy',[x,.34,.51],[x-.006,.34,.51],.010,.008,8);
 }
 function caliper(c){
     loft(frame,'graphite',[[...add(c,[0,-.025,.010]),.009,.012],[...add(c,[0,0,0]),.014,.017],
@@ -268,32 +287,4 @@ function caliper(c){
     beam(frame,'alloy',add(c,[-.014,0,.001]),add(c,[.014,0,.001]),.004,.004,6);
 }
 caliper([-.05,.408,-.478]);caliper([-.052,.371,.449]);
-loft(frame,'darkmetal',[[.064,.34,.506,.010,.012],[.073,.316,.535,.013,.012],
-    [.073,.286,.548,.013,.017],[.065,.254,.529,.009,.014]],[1,0,0],ellipse(12,.8));
-const jockey1=[.064,.259,.528], jockey2=[.060,.214,.467];
-loft(frame,'graphite',[[.068,.274,.536,.007,.012],[.067,.257,.524,.004,.011],[.065,.216,.467,.004,.012]],
-    [1,0,0],ellipse(12,.80));
-for(const c of [jockey1,jockey2]) toothed(frame,'darkmetal',c,.018,11,.0025,.007);
-const chain=[];
-function chainArc(c,r,startDeg,endDeg,steps){
-    for(let i=0;i<=steps;i++){
-        const t=(startDeg+(endDeg-startDeg)*i/steps)*Math.PI/180;
-        chain.push(add(c,[0,r*Math.cos(t),r*Math.sin(t)]));
-    }
-}
-chainArc([.054,.31,0],.098,168,360,29);
-chainArc([.053,.34,.51],.040,0,122,16);
-chainArc(jockey1,.018,-31,128,10);chainArc(jockey2,.019,42,169,12);
-chain.push(chain[0]);
-let length=0;
-for(let i=0;i<chain.length-1;i++){
-    const a=chain[i],b=chain[i+1], d=Math.hypot(...sub(b,a));
-    // Continuous side plates with regularly spaced pins, sampled by arc length.
-    for(const x of [-.0023,.0023]) beam(frame,'darkmetal',add(a,[x,0,0]),add(b,[x,0,0]),.0022,.0022,5);
-    for(let l=Math.ceil((length+1e-8)/.0127)*.0127;l<=length+d;l+=.0127){
-        const p=mix(a,b,(l-length)/d);
-        beam(frame,'alloy',add(p,[-.003,0,0]),add(p,[.003,0,0]),.0021,.0021,6);
-    }
-    length+=d;
-}
 exportGLB(fileURLToPath(new URL('aero_assembly.glb',output)),mat,textures);
