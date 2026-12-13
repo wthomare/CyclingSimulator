@@ -13,7 +13,7 @@ extends Node3D
 
 const PITCH := .0127
 const CRANK_LENGTH := .1725
-const LINKS := 128
+const LINKS := 116
 const SAMPLES := 64
 const TEETH := [50, 20, -12, 16]
 var chain: Array[MultiMesh] = []

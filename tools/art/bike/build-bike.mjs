@@ -1,7 +1,8 @@
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {drive,rotor,crankLengthMm} from './transmission.mjs';
-import {shiftControl} from './controls.mjs';
+import {shiftControl,barEnd} from './controls.mjs';
+import {stem} from './stem.mjs';
 import {saddle} from './saddle.mjs';
 import {tau,add,sub,mul,unit,dot,cross,mix,spline,part,geometry,ellipse,loft,beam,lathe,sheet,exportGLB} from './glb.mjs';
 
@@ -54,7 +55,11 @@ const textures={
 };
 const frame=part('Chassis');
 const cockpit=part('Cockpit');
-const rear=[0,.34,.51],front=[0,.34,-.51],bb=[0,.31,0];
+// Preserve the contact rig in local space. The bike root offsets the
+// assembly for the new axle height when it meets the road.
+const bb=[0,.31,0],drop=.072;
+const axle=length=>[0,bb[1]+drop,Math.sign(length)*Math.sqrt(length*length-drop*drop)];
+const rear=axle(.445),front=axle(-.579);
 const rimProfile=[[.010,.283],[.0125,.306],[.016,.319],[.014,.328],[-.014,.328],[-.016,.319],[-.0125,.306],[-.009,.279],[0,.267]];
 const tyreProfile=[[.012,.320],[.0148,.326],[.013,.332],[.008,.338],[0,.34],[-.008,.338],[-.013,.332],[-.0148,.326],[-.012,.320],[0,.324]];
 function ring(node,material,c,r1,r2,half,detail=56){
@@ -106,10 +111,10 @@ wheel('FrontWheel',front,false);wheel('RearWheel',rear,true);
 // Matched control curves also define the pinstripe position; it cannot float off the paint.
 const contours=[
     // outer Z/Y, inner Z/Y, side half-width
-    [-.381,.844,-.310,.794,.024],[-.396,.819,-.319,.767,.025],[-.400,.724,-.301,.710,.027],
-    [-.353,.658,-.261,.656,.026],[-.221,.504,-.171,.550,.024],[-.087,.357,-.071,.443,.029],
+    [-.381,.844,-.310,.794,.024],[-.396,.819,-.319,.767,.025],[-.427,.724,-.349,.710,.027],
+    [-.352,.673,-.272,.656,.026],[-.214,.510,-.171,.550,.024],[-.087,.357,-.071,.443,.029],
     [-.030,.286,-.015,.399,.037],[.012,.274,.006,.405,.039],[.044,.310,.022,.459,.034],
-    [.076,.452,.067,.570,.023],[.115,.608,.103,.701,.018],[.151,.735,.096,.754,.018],
+    [.094,.452,.067,.570,.023],[.126,.608,.103,.701,.018],[.151,.735,.096,.754,.018],
     [.166,.805,.045,.770,.020],[.142,.819,-.065,.784,.019],[.026,.808,-.177,.796,.015],
     [-.142,.822,-.245,.804,.016],[-.282,.838,-.289,.803,.020]
 ];
@@ -162,18 +167,23 @@ const aero=[[1,0],[.91,.54],[.63,.88],[.26,1],[-.13,.97],[-.52,.78],[-.82,.48],[
     [-.83,-.48],[-.56,-.68],[-.25,-.86],[0,-1],[.30,-.85],[.63,-.69],[.90,-.43]];
 for(const s of [-1,1]){
     const reflected=r=>r.map(([x,y,z,w,d])=>[x*s,y,z,w,d]);
-    loft(frame,'lacquer',reflected([[.012,.72,-.365,.017,.031],[.035,.667,-.382,.015,.030],[.048,.592,-.412,.012,.026],
-        [.054,.435,-.477,.010,.019],[.050,.341,-.510,.010,.014]]),[1,0,0],aero);
-    loft(frame,'graphite',reflected([[.036,.667,-.390,.015,.015],[.049,.59,-.421,.012,.017],[.055,.48,-.463,.010,.014],
-        [.053,.41,-.491,.009,.010]]),[1,0,0],aero);
-    loft(frame,'light',reflected([[.054,.651,-.393,.001,.001],[.061,.600,-.414,.0018,.002],
-        [.065,.515,-.449,.0018,.002],[.065,.495,-.457,.001,.001]]),[1,0,0],ellipse(8));
+    const tip=[.050,front[1],front[2],.010,.014];
+    loft(frame,'lacquer',reflected([[.012,.726,-.387,.017,.031],[.035,.683,-.405,.015,.028],[.048,.603,-.442,.012,.026],
+        [.054,.464,-.511,.010,.019],tip]),[1,0,0],aero);
+    loft(frame,'graphite',reflected([[.036,.683,-.413,.015,.015],[.049,.603,-.451,.012,.017],[.055,.50,-.501,.010,.014],
+        [.053,.426,-.545,.009,.010]]),[1,0,0],aero);
+    loft(frame,'light',reflected([[.052,.665,-.415,.001,.001],[.061,.603,-.444,.0018,.002],
+        [.065,.518,-.484,.0018,.002],[.064,.435,-.531,.001,.001]]),[1,0,0],ellipse(8));
     const dropout=s>0?.075:.062;
-    loft(frame,'lacquer',reflected([[.024,.325,.025,.017,.021],[.036,.318,.118,.012,.019],[.055,.318,.245,.011,.014],
-        [dropout,.335,.428,.008,.012],[dropout,.34,.51,.007,.011]]),[1,0,0],aero);
-    loft(frame,'graphite',reflected([[.011,.703,.117,.012,.017],[.033,.645,.180,.010,.013],
-        [.052,.531,.293,.008,.010],[.064,.406,.435,.007,.009],[dropout,.34,.510,.007,.011]]),[1,0,0],aero);
-    loft(frame,'light',reflected([[.044,.631,.195,.001,.001],[.060,.530,.295,.0017,.002],[.069,.421,.418,.001,.001]]),[1,0,0],ellipse(8));
+    const end=[dropout,rear[1],rear[2],.007,.011];
+    // Keep the inner heel clear through the back stroke. The drive side
+    // only flares out to the hanger after the shoe has passed.
+    loft(frame,'lacquer',reflected([[.021,.319,.025,.015,.021],[.030,.322,.111,.009,.017],[.043,.339,.218,.009,.014],
+        [.052,.357,.319,.008,.012],[dropout-.005,.374,.397,.008,.012],end]),[1,0,0],aero);
+    loft(frame,'graphite',reflected([[.010,.648,.112,.012,.016],[.034,.610,.164,.010,.013],
+        [.050,.541,.249,.008,.010],[.066,.439,.374,.007,.009],end]),[1,0,0],aero);
+    loft(frame,'light',reflected([[.037,.622,.148,.001,.001],[.044,.610,.164,.0016,.002],
+        [.058,.541,.249,.0017,.002],[.074,.439,.374,.001,.001]]),[1,0,0],ellipse(8));
 }
 beam(frame,'darkmetal',[0,.277,.01],[0,.34,.01],.041,.039,20);
 beam(frame,'darkmetal',[-.057,.31,0],[.057,.31,0],.033,.033,24);
@@ -181,26 +191,17 @@ loft(frame,'carbon',[[0,.780,.137,.014,.024],[0,.857,.153,.013,.020],[0,.906,.16
 saddle(frame);
 
 function buildCockpit(){
-    loft(cockpit,'carbon',[[0,.810,-.368,.027,.030],[0,.855,-.384,.026,.025],[0,.875,-.411,.025,.019],
-        [0,.894,-.456,.034,.014]],[1,0,0],ellipse(16,.73));
-    beam(cockpit,'darkmetal',[0,.85,-.380],[0,.871,-.387],.025,.023,16);
-    beam(cockpit,'alloy',[0,.867,-.386],[0,.873,-.388],.006,.006,6);
-    const wing=[[.064,.90,-.450,.030,.010],[.13,.904,-.443,.026,.011],
-        [.165,.907,-.452,.019,.011],[.183,.909,-.474,.014,.012]];
-    const left=wing.map(([x,...rest])=>[-x,...rest]).reverse();
-    loft(cockpit,'carbon',[...left,[0,.895,-.451,.031,.011],...wing],[0,0,1],ellipse(20,.77));
+    stem(cockpit);
     for(const s of [-1,1]){
         const reflect=rows=>rows.map(([x,y,z,u,v])=>[x*s,y,z,u,v]);
         // Compact road bend. Hold the hood position and carry a nearly
         // parallel drop through a progressive radius into the straight tail.
         const bend=reflect([[.155,.905,-.45,.011,.011],[.181,.91,-.474,.013,.013],[.190,.900,-.487,.013,.013],
             [.193,.881,-.498,.013,.013],[.194,.858,-.503,.013,.013],[.195,.835,-.498,.013,.013],
-            [.196,.815,-.484,.013,.013],[.197,.802,-.462,.013,.013],[.198,.796,-.438,.013,.013],
-            [.198,.792,-.410,.013,.013],[.198,.788,-.382,.013,.013]]);
+            [.196,.815,-.484,.013,.013],[.197,.801,-.462,.013,.013],[.198,.793,-.438,.013,.013],
+            [.198,.790,-.423,.013,.013],[.198,barEnd.height*.001,-barEnd.reach*.001,.013,.013]]);
         loft(cockpit,'tape',bend,[1,0,0],ellipse(20),4);
         shiftControl(cockpit,s);
-        loft(cockpit,'light',reflect([[.022,.907,-.453,.0016,.0007],[.069,.910,-.448,.0016,.0011],
-            [.128,.915,-.443,.0016,.0011],[.151,.916,-.450,.0006,.0006]]),[0,0,1],ellipse(8));
     }
 }
 buildCockpit();
@@ -239,7 +240,7 @@ bottle();
 
 // Direct-mount spider and paired arms rotate about the bottom bracket.
 const crank=part('Crank',bb);
-drive(frame,crank,bb,rear);
+drive(frame,crank,bb,rear,front);
 for(const s of [-1,1]){
     const ped=part(s===1?'PedalRight':'PedalLeft',add(bb,[s*.105,s*crankLengthMm*.001,0]));
     const pc=ped.origin;
@@ -255,13 +256,13 @@ for(const s of [-1,1]){
 }
 for(const s of [-1,1]){
     const x=(s<0?-.065:.067);
-    beam(frame,'alloy',[x,.34,-.51],[x+s*.003,.34,-.51],.010,.008,8);
-    if(s<0) beam(frame,'alloy',[x,.34,.51],[x-.006,.34,.51],.010,.008,8);
+    beam(frame,'alloy',add(front,[x,0,0]),add(front,[x+s*.003,0,0]),.010,.008,8);
+    if(s<0) beam(frame,'alloy',add(rear,[x,0,0]),add(rear,[x-.006,0,0]),.010,.008,8);
 }
 function caliper(c){
     loft(frame,'graphite',[[...add(c,[0,-.025,.010]),.009,.012],[...add(c,[0,0,0]),.014,.017],
         [...add(c,[0,.025,-.008]),.012,.012]],[1,0,0],ellipse(12,.65));
     beam(frame,'alloy',add(c,[-.014,0,.001]),add(c,[.014,0,.001]),.004,.004,6);
 }
-caliper([-.05,.408,-.478]);caliper([-.052,.371,.449]);
+caliper(add(front,[-.05,.062,.043]));caliper(add(rear,[-.052,.046,-.057]));
 exportGLB(fileURLToPath(new URL('aero_assembly.glb',output)),mat,textures);

@@ -6,7 +6,7 @@ Le fichier `src/Game/rider/peloton.glb` contient le cycliste, son casque, ses lu
 python tools/art/rider/build.py
 ```
 
-Le modèle utilise le mètre, Y vers le haut et −Z vers l’avant. Le boîtier de pédalier se trouve à 31 cm du sol. Chaque manivelle mesure 172,5 mm. À la phase zéro, la pédale droite se trouve en haut. Le contrôleur reçoit la phase depuis le vélo et échantillonne une animation d’une seconde pour un tour. En vue guidon, il conserve les bras et les gants et masque les cinq autres maillages.
+Le modèle utilise le mètre, Y vers le haut et −Z vers l’avant. Le boîtier de pédalier est à 31 cm dans le repère du squelette. En scène, le cycliste et le vélo sont abaissés ensemble de 42 mm, ce qui le place à 268 mm du sol. Chaque manivelle mesure 172,5 mm. À la phase zéro, la pédale droite se trouve en haut. Le contrôleur reçoit la phase depuis le vélo et échantillonne une animation d’une seconde pour un tour. En vue guidon, il conserve les bras et les gants et masque les cinq autres maillages.
 
 La reconstruction utilise l’extrait local `portrait/head.obj` et son atlas de 768 × 1 056 pixels. Les boucles d’arêtes des paupières, des lèvres, des narines et des oreilles sont conservées et subdivisées. Le générateur ajuste la nuque au col, incline le regard et applique des sourcils sur le relief de l’arcade. Pour refaire l’extraction à partir de la base hm08 et de la peau Bronze d’origine, utiliser `prepare_portrait.py` avec leurs deux chemins en arguments et Pillow dans l’environnement de création.
 

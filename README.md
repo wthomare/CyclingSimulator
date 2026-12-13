@@ -16,6 +16,14 @@ Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel
 
 ![Cadre affiné et transmission, de profil sans perspective](docs/apercus/profil-1.4.0.jpg)
 
+Le cintre et la potence partagent une seule surface en carbone. Les deux retours sont raccourcis de 25 mm. À l’arrière, les bases passent de 511 à 445 mm et les haubans rejoignent le tube de selle 55 mm plus bas.
+
+| Ensemble aéro intégré | Triangle arrière |
+| --- | --- |
+| ![Potence et ailes du cintre](docs/apercus/combo-1.4.0.jpg) | ![Bases et haubans abaissés](docs/apercus/haubans-1.4.0.jpg) |
+
+[Détail du carbone et du cache de direction](docs/apercus/potence-1.4.0.jpg)
+
 | Manettes et palettes | Manivelles de 172,5 mm |
 | --- | --- |
 | ![Levier et cocotte](docs/apercus/manettes-1.4.0.jpg) | ![Étoile et pédalier](docs/apercus/pedalier-1.4.0.jpg) |
@@ -32,17 +40,17 @@ Le bas du cintre passe de 434 à 396 mm d’axe à axe. Les mains restent sur le
 | --- | --- |
 | ![Premier dérailleur](docs/apercus/derailleur-avant-1.4.0.jpg) | ![Chape ajourée, galets et maillons](docs/apercus/derailleur-1.4.0.jpg) |
 
-Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercus/chaussure-1.4.0.jpg) sont des captures Godot avec l’éclairage du circuit. La cassette, les galets et les 128 maillons s’arrêtent avec les manivelles en roue libre. Le braquet visible de 50 × 20 reste indépendant du Tacx. [Construction et tests du modèle](tools/art/bike/README.md).
+Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercus/chaussure-1.4.0.jpg) sont des captures Godot avec l’éclairage du circuit. La cassette, les galets et les 116 maillons s’arrêtent avec les manivelles en roue libre. Le braquet visible de 50 × 20 reste indépendant du Tacx. [Construction et tests du modèle](tools/art/bike/README.md).
 
 ### Contrôles du 13 décembre 2026
 
-Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision avec cintre route a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 110 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision avec cintre intégré a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 114 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
 
-Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 128 maillons sur 64 positions, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité des mains sur 97 poses, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,687 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 244 Mio vidéo et 489 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité des mains sur 97 poses, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,682 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 489 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
 
 Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
 
-Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · cintre route et prise des cocottes · SHA-256 `F084D1C446DC128101C52021DFB688C079257BFD6493D2983AF76FB13035C154`
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · potence intégrée et bases de 445 mm · SHA-256 `43F844EC65F81452B920C3FA2F990D14AA2B17F82F445522FF1D2F4679F3423A`
 
 ## 1.0.0 · La nuit des cols
 

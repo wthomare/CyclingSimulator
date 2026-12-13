@@ -14,14 +14,14 @@ func check(condition: bool, message: String) -> void:
 func verify_drive(bike) -> void:
     check(bike.chain.size() == 2 and bike.motion.size() == 128, "Missing chain samples")
     for links: MultiMesh in bike.chain:
-        check(links.instance_count == 64, "Incorrect link count")
+        check(links.instance_count == 58, "Incorrect link count")
     var gears := [bike.crank, bike.cassette, bike.guide, bike.tension]
     var teeth := [50, 20, -12, 16]
     for frame in 64:
         var first := Vector3.ZERO
         var previous := Vector3.ZERO
         var contact := [false, false, false, false]
-        for i in 128:
+        for i in 116:
             var m: PackedFloat32Array = bike.motion[frame * 2 + i % 2]
             var k := (i >> 1) * 12
             var centre := Vector3(m[k+3], m[k+7], m[k+11])
@@ -82,8 +82,20 @@ func verify_model(assembly: Node3D) -> void:
             check(seat.any(func(v): return v.distance_to(mount)<.005), "Missing saddle rail mount")
     var points := Array(cockpit.mesh.get_faces())
     check(points.all(func(v): return absf(v.x)<.219), "Excessive handlebar flare")
+    # The top of the one-piece wing stays flat through the stem.
+    var crown := points.filter(func(v): return absf(v.x)<.035 and v.z<-.420)
+    check(not crown.is_empty() and crown.all(func(v): return v.y<.911), "Protruding stem clamp")
+    var cap := Vector3(0,.842,-.352) + Vector3(0,1,.275).normalized() * .0558
+    check(points.any(func(v): return v.distance_to(cap)<.003), "Missing steerer cap")
+    check(points.all(func(v): return absf(v.x)<.16 or v.y>.81 or v.z<-.400),
+            "Long drop extends behind the bar-end plugs")
     for sign_x in [-1, 1]:
-        for centre in [Vector3(.198,.788,-.380),Vector3(.195,.835,-.498),Vector3(.194,.858,-.503)]:
+        var wing: Vector3 = Vector3(sign_x*.062,.910,-.450)
+        check(points.any(func(v): return v.distance_to(wing)<.004), "Missing wing shoulder")
+        var stay: Vector3 = Vector3(sign_x*.034,.610,.164)
+        check(Array(chassis.mesh.get_faces()).any(func(v): return v.distance_to(stay)<.014),
+                "Dropped seatstay missing")
+        for centre in [Vector3(.198,.788,-.405),Vector3(.195,.835,-.498),Vector3(.194,.858,-.503)]:
             centre.x *= sign_x
             for dx in [-.013,.013]:
                 var edge: Vector3 = centre + Vector3.RIGHT * dx
@@ -102,9 +114,29 @@ func verify() -> void:
     var left: MeshInstance3D = assembly.get_node("PedalLeft")
     var centre := Vector3(0, 0.31, 0)
     for wheel: MeshInstance3D in [front, rear]:
-        check(absf(wheel.get_aabb().position.y + wheel.position.y) < 0.001, "Tyre misses road")
+        check(absf(wheel.get_aabb().position.y + wheel.global_position.y) < 0.001, "Tyre misses road")
         check(absf(wheel.get_aabb().size.y - 0.68) < 0.001, "Unexpected wheel diameter")
-    check(is_equal_approx(rear.position.z - front.position.z, 1.02), "Unexpected wheelbase")
+        # Sample frame vertices and edge midpoints against a 30 mm tyre envelope.
+        var points: PackedVector3Array = bike.chassis.mesh.get_faces()
+        var gap := INF
+        var nearest := Vector3.ZERO
+        for i in points.size():
+            var next := i+1 if i%3!=2 else i-2
+            for p: Vector3 in [points[i],(points[i]+points[next])*.5]:
+                if absf(p.x)>.04:
+                    continue
+                var radial := Vector2(p.y-wheel.position.y,p.z-wheel.position.z).length()
+                var clear := Vector2(p.x,radial-.325).length()-.015
+                if clear<gap:
+                    gap=clear
+                    nearest=p
+        print(wheel.name," sampled tyre clearance (mm) ", snapped(gap*1000,.01)," at ",nearest)
+        check(gap>.003,"Frame too close to tyre")
+    check(absf(rear.position.distance_to(centre)-.445)<.0001, "Chainstay length")
+    check(absf(front.position.distance_to(centre)-.579)<.0001, "Front centre")
+    check(absf(rear.position.y-centre.y-.072)<.0001, "Bracket drop")
+    check(absf(rear.position.z-front.position.z-1.01364)<.0001, "Unexpected wheelbase")
+    check(rear.position.is_equal_approx(bike.cassette.position), "Cassette off axle")
     verify_model(assembly)
     verify_drive(bike)
     for phase: float in [0.0, PI / 2, PI, TAU, 31.7]:
@@ -129,6 +161,6 @@ func verify() -> void:
             check(component.visible == (not first_person or component.name == &"Cockpit"),
                     "Wrong visibility for " + str(component.name))
     if not failed:
-        print("Bike passed: spindles, frame, saddle, controls, 64 x 128 links, 4 gears, full revolution, contact, wheelbase, coasting, camera visibility.")
+        print("Bike passed: spindles, frame, saddle, stem, drops, controls, 64 x 116 links, 4 gears, full revolution, contact, wheelbase, coasting, camera visibility.")
     bike.free()
     quit(1 if failed else 0)

@@ -101,13 +101,19 @@ public partial class CircuitView : SubViewportContainer
         world.AddChild(gates);
         rider.Name = "Rider";
         world.AddChild(rider);
-        rider.AddChild(new MeshInstance3D {
-            Mesh = new PlaneMesh { Size = new(.85f, 1.65f) },
-            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://contact.gdshader") },
-            Position = new(0,.019f,0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         rider.AddChild(assembly);
         bike = GD.Load<PackedScene>("res://bike/AeroBike.tscn").Instantiate<Node3D>();
         assembly.AddChild(bike);
+        var model = bike.GetNode<Node3D>("Assembly");
+        avatar.Position = model.Position;
+        var frontZ = model.GetNode<Node3D>("FrontWheel").Position.Z;
+        var rearZ = model.GetNode<Node3D>("RearWheel").Position.Z;
+        var contact = new ShaderMaterial { Shader = GD.Load<Shader>("res://contact.gdshader") };
+        contact.SetShaderParameter("wheelbase", rearZ-frontZ);
+        rider.AddChild(new MeshInstance3D {
+            Mesh = new PlaneMesh { Size = new(.85f, 1.65f) },
+            MaterialOverride = contact,
+            Position = new(0,.019f,(frontZ+rearZ)*.5f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         assembly.AddChild(avatar);
         neon.Fit(assembly);
         rider.AddChild(lighting);
@@ -305,7 +311,7 @@ public partial class CircuitView : SubViewportContainer
             eye+=new Vector3(0,-.22f,.33f)*rush;
             target.Z-=.42f*rush;
         }
-        camera.Position = eye;
+        camera.Position = eye + avatar.Position;
         camera.Fov = FirstPerson ? 70 : Mathf.Lerp(Mathf.Lerp(46, 40, side), 36, zoom);
         camera.Fov+=rush*(FirstPerson ? 5 : 6);
         camera.Basis = Basis.LookingAt(target - eye, Vector3.Up)*new Basis(Vector3.Back,(float)chase.Bank*(1-zoom));

@@ -2,6 +2,8 @@
 // Positive reach is forward (-Z). Both controls use the same local templates.
 import {beam,ellipse,geometry,loft,spline} from './glb.mjs';
 
+export const barEnd={reach:407,height:788};
+
 export function shiftControl(node,s){
     const p=(x,y,r)=>[s*x*.001,y*.001,-r*.001];
     const sweep=(mat,rows,ref=[1,0,0],n=12,shape=.68,steps=2)=>
@@ -67,7 +69,7 @@ export function shiftControl(node,s){
     sweep('rubber',[[192,876,535,4,1.2],[192,870,531,6,2.2],[192,863,528,6,2.2]],[1,0,0],10,.48);
     sweep('rubber',[[193,861,528,6,2],[195,854,528,6,1.9],[198,843,530,4,1.1]],[1,0,0],10,.48);
     // Recessed bar-end plug.
-    const tail=r=>p(198,788+(r-382)/7,r);
-    for(const [mat,r,ra,rb,d] of [['graphite',386,13,13.4,5],['titanium',381,13.4,13.3,1.2],['rubber',380,13.3,11,2.6]])
+    const tail=r=>p(198,barEnd.height+r/8,barEnd.reach+r);
+    for(const [mat,r,ra,rb,d] of [['graphite',4,13,13.4,5],['titanium',-1,13.4,13.3,1.2],['rubber',-2,13.3,11,2.6]])
         beam(node,mat,tail(r),tail(r-d),ra*.001,rb*.001,24);
 }

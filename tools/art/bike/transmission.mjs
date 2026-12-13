@@ -59,22 +59,24 @@ function gear(node,c,n,bore,mat,clock=0){
     lathe(node,mat,c,profile,n*6,clock,clock+tau,(radius,j,i)=>
         radius+(j===0||j===5 ? 0 : crest[i%6]*.001));
 }
-function pulley(name,y,z,n,phase){
-    const c=mm(51,y,z), node=part(name,c), outer=12.7*n/tau-7;
+function pulley(name,c,n,phase){
+    const node=part(name,c), outer=12.7*n/tau-7;
     gear(node,c,n,outer,'anodized',phase);
     turn(node,'bronze',c,[[1.5,outer-1.6],[1.5,outer+.65],[-1.5,outer+.65],[-1.5,outer-1.6]],n*3);
     boss(node,'titanium',c,7.8,2.4);
     for(let k=0;k<6;k++)
         blade(node,'anodized',c,k*tau/6,[[5.6,-2],[outer+.5,1.4],[outer,4.2],[6.5,2.4]],1.3);
 }
-function transmissionBody(frame){
+function transmissionBody(frame,rear){
+    // Use the axle as the datum for all original hanger and cage profiles.
+    const mount=(x,y,z)=>add(rear,mm(x,y-340,z-510));
     // Offset hanger and an articulated parallelogram outside the chain line.
-    const inset=(mat,x,outline,w,b)=>plate(frame,mat,mm(x,0,0),outline,w,b);
+    const inset=(mat,x,outline,w,b)=>plate(frame,mat,mount(x,0,0),outline,w,b);
     inset('anodized',76,[[350,504],[350,515],[345,522],[322,545],[311,539],[310,526],[331,503]],5);
-    boss(frame,'recess',mm(81,340,510),11,2.6);
-    bolt(frame,mm(84,340,510),8.6);
-    boss(frame,'graphite',mm(78,313,534),14,11);
-    bolt(frame,mm(90,313,534),9,'anodized');
+    boss(frame,'recess',mount(81,340,510),11,2.6);
+    bolt(frame,mount(84,340,510),8.6);
+    boss(frame,'graphite',mount(78,313,534),14,11);
+    bolt(frame,mount(90,313,534),9,'anodized');
     // Recessed battery shell, split cover, pivot bearings, small alignment marks.
     inset('graphite',75,[[317,536],[323,553],[319,569],[308,575],[281,566],[275,552],[287,535]],12,.21);
     inset('recess',87,[[319,551],[316,568],[308,572],[286,565],[282,555],[294,543]],2);
@@ -90,28 +92,34 @@ function transmissionBody(frame){
     inset('anodized',85,[[293,548],[283,557],[271,549],[253,519],[263,510],[281,536]],4);
     inset('light',89,[[282,549],[280,550],[269,534],[271,534]],.5);
     for(const [y,z,x] of [[285,506,93],[286,549,90],[308,530,93],[265,527,89]]){
-        bolt(frame,mm(x,y,z),4.4);
+        bolt(frame,mount(x,y,z),4.4);
     }
     // Clutch and two cut-out carbon cage plates. Inner faces clear the pin heads.
-    boss(frame,'graphite',mm(72,260,512),19,11,32);
-    boss(frame,'anodized',mm(84,260,512),16.7,2.3,32);
-    boss(frame,'recess',mm(86,260,512),12.8,1.7);
-    bolt(frame,mm(88,260,512),7,'bronze');
+    boss(frame,'graphite',mount(72,260,512),19,11,32);
+    boss(frame,'anodized',mount(84,260,512),16.7,2.3,32);
+    boss(frame,'recess',mount(86,260,512),12.8,1.7);
+    bolt(frame,mount(88,260,512),7,'bronze');
+    // Pivot the cage around its upper pulley. This angle closes the 116
+    // pitches without changing the pulley spacing or stretching the links.
     const lower=473.42555345;
+    const angle=.03554575154,co=Math.cos(angle),si=Math.sin(angle);
+    const swivel=(y,z)=>[255+(y-255)*co-(z-510)*si,510+(y-255)*si+(z-510)*co];
+    const cage=(mat,x,outline,w)=>inset(mat,x,outline.map(p=>swivel(...p)),w);
+    const bottom=swivel(165,lower);
     for(const x of [44,58]){
-        inset('carbon',x,[[264,500],[255,520],[239,515],[228,505],[225,491],[237,483],[250,485]],2.8);
-        inset('anodized',x,[[243,485],[225,485],[198,469],[165,463],[157,469],[161,478],[197,477],[235,495]],2);
-        inset('carbon',x,[[248,505],[238,514],[183,493],[161,482],[166,473],[189,484],[228,497]],2.1);
-        inset('anodized',x,[[234,496],[232,503],[193,478],[191,472]],1.6);
-        boss(frame,'anodized',mm(x,165,lower),10,2.6);
-        boss(frame,'anodized',mm(x,255,510),10,2.6);
+        cage('carbon',x,[[264,500],[255,520],[239,515],[228,505],[225,491],[237,483],[250,485]],2.8);
+        cage('anodized',x,[[243,485],[225,485],[198,469],[165,463],[157,469],[161,478],[197,477],[235,495]],2);
+        cage('carbon',x,[[248,505],[238,514],[183,493],[161,482],[166,473],[189,484],[228,497]],2.1);
+        cage('anodized',x,[[234,496],[232,503],[193,478],[191,472]],1.6);
+        boss(frame,'anodized',mount(x,...bottom),10,2.6);
+        boss(frame,'anodized',mount(x,255,510),10,2.6);
     }
-    inset('titanium',60.2,[[229,504],[227,508],[192,494],[188,490]],.48);
-    bolt(frame,mm(61.5,165,lower),7.6,'bronze');
-    for(const [y,z] of [[165,lower],[255,510]])
-        beam(frame,'recess',mm(39,y,z),mm(61,y,z),.004,.004,12);
-    pulley('GuidePulley',255,510,12,.11505914);
-    pulley('TensionPulley',165,lower,16,-.19174058);
+    cage('titanium',60.2,[[229,504],[227,508],[192,494],[188,490]],.48);
+    bolt(frame,mount(61.5,...bottom),7.6,'bronze');
+    for(const [y,z] of [bottom,[255,510]])
+        beam(frame,'recess',mount(39,y,z),mount(61,y,z),.004,.004,12);
+    pulley('GuidePulley',mount(51,255,510),12,.09741208);
+    pulley('TensionPulley',mount(51,...bottom),16,-.11630022);
 }
 
 function cassette(c){
@@ -121,7 +129,7 @@ function cassette(c){
     for(const [i,n] of teeth.entries()){
         const centre=add(c,mm(51+(i-4)*3.05,0,0));
         const bore=12.7*n/tau-(i<4?11:7);
-        gear(node,centre,n,bore,i%3===0?'anodized':'titanium',i===4?-.1486117:i*.049);
+        gear(node,centre,n,bore,i%3===0?'anodized':'titanium',i===4?-.13802346:i*.049);
         if(i<6){
             for(let s=0;s<6;s++)
                 blade(node,'anodized',centre,s*tau/6+i*.041,[[14,-4],[bore+2,1],[bore+1,7],[15,5]],1.08);
@@ -251,12 +259,12 @@ function arm(node,bb,s){
     }
 }
 
-export function drive(frame,crank,bb,rear){
-    transmissionBody(frame);
+export function drive(frame,crank,bb,rear,front){
+    transmissionBody(frame,rear);
     cassette(rear);
     chainLinks();
     const c=add(bb,mm(51,0,0));
-    gear(crank,c,50,82,'anodized',-.0305356);
+    gear(crank,c,50,82,'anodized',-.10682609);
     gear(crank,add(bb,mm(44,0,0)),34,58,'anodized');
     spider(crank,c);
     for(const s of [-1,1])arm(crank,bb,s);
@@ -269,9 +277,9 @@ export function drive(frame,crank,bb,rear){
     plate(frame,'anodized',mm(51,0,0),[[428,18],[445,26],[443,40],[420,44]],8);
     bolt(frame,mm(60,432,33),5);
     // Captive freehub and axle caps.
-    for(const z of [-510,510]){
-        const x=z<0?-64:-71;
-        boss(frame,'anodized',mm(x,340,z),11,3);
-        bolt(frame,mm(x-4,340,z),7);
+    for(const axle of [front,rear]){
+        const x=axle===front?-64:-71;
+        boss(frame,'anodized',add(axle,mm(x,0,0)),11,3);
+        bolt(frame,add(axle,mm(x-4,0,0)),7);
     }
 }
