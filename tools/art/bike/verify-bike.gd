@@ -81,6 +81,13 @@ func verify_model(assembly: Node3D) -> void:
             mount.x *= sign_x
             check(seat.any(func(v): return v.distance_to(mount)<.005), "Missing saddle rail mount")
     var points := Array(cockpit.mesh.get_faces())
+    var tape=[]
+    for surface in cockpit.mesh.get_surface_count():
+        if cockpit.mesh.surface_get_material(surface).resource_name=="tape":
+            tape=Array(cockpit.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
+    for side in [-1,1]:
+        for contact in [Vector3(side*.111,.915,-.445),Vector3(side*.198,.805,-.438)]:
+            check(tape.any(func(v): return v.distance_to(contact)<.009),"Tape missing from wing or drop")
     check(points.all(func(v): return absf(v.x)<.219), "Excessive handlebar flare")
     # The top of the one-piece wing stays flat through the stem.
     var crown := points.filter(func(v): return absf(v.x)<.035 and v.z<-.420)

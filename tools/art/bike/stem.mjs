@@ -99,13 +99,42 @@ export function stem(node){
             indices.push(...(start===0?[base,base+i,base+i+1]:[base,base+i+1,base+i]));
     }
     geometry(node,'carbon',points,indices,uv);
+    // Mould the tape over the wing itself, including its rounded leading edge.
+    // The overlap ends under each hood, leaving the central aero bridge bare.
+    const covered=half.filter(([x])=>x>=70);
+    for(const side of [-1,1]){
+        function wrap(mat,sections){
+            const pts=[],faces=[],coords=[];
+            for(const [i,[row,thickness]] of sections.entries()){
+                const [x,back,lead]=row;
+                for(let j=0;j<=stride;j++){
+                    const t=.5-.5*Math.cos(Math.PI*j/samples);
+                    const [r,mid,h]=surface(row,t);
+                    const depth=h*(j<=samples?1:-1);
+                    const y=mid+depth*(1+thickness/row[4]);
+                    const reach=r+(2*t-1)*thickness+.24*(h-depth);
+                    pts.push([side*x*.001,y*.001,-reach*.001]);
+                    coords.push([(x-70)/68,2*j/stride]);
+                    if(i && j){
+                        const b=pts.length-1,a=b-stride-1;
+                        faces.push(...(side>0?[a-1,b-1,a,a,b-1,b]:[a-1,a,b-1,a,b,b-1]));
+                    }
+                }
+            }
+            geometry(node,mat,pts,faces,coords);
+        }
+        const base=covered[0],at=d=>[base[0]+d,...base.slice(1)];
+        wrap('tape',covered.map(row=>[row,1.85-1.6*ease((row[0]-172)/11)]));
+        wrap('obsidian',[[at(-6),-.2],[at(-5.4),2],[at(-4.8),2.25],[at(2),2.25],[at(3),1.6]]);
+        wrap('titanium',[[at(-3),2.32],[at(-2),2.32]]);
+    }
     // Inlaid light guides follow the crown instead of floating above it.
     for(const sign of [-1,1]){
         const strip=[],faces=[];
         for(const [k,row] of half.entries()){
             const x=row[0];
-            if(x<21 || x>155)continue;
-            const width=.3+1.5*ease((x-21)/25)*ease((155-x)/24);
+            if(x<21 || x>65)continue;
+            const width=.3+1.5*ease((x-21)/17)*ease((65-x)/12);
             for(const d of [-width,width]){
                 const [r,mid,offset]=surface(row,.52+d/(row[2]-row[1]));
                 const span=x+Math.max(0,k*1.12-x)*ease((r-390)/38);

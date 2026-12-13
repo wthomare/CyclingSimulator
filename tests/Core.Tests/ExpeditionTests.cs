@@ -6,6 +6,36 @@ namespace CyclingSimulator.Tests;
 public class ExpeditionTests
 {
     [Fact]
+    public void HandsFollowSustainedGradesOneAtATime()
+    {
+        var hands=new HandPlacement();
+        void Ride(double grade,int frames,bool standing=false,bool riding=true)
+        {
+            for(int i=0;i<frames;i++)
+            {
+                var previous=(hands.Left,hands.Right);
+                hands.Advance(grade,7,riding,standing,1.0/60);
+                Assert.True(previous.Left==hands.Left || previous.Right==hands.Right);
+                Assert.InRange(Math.Abs(previous.Left-hands.Left)+Math.Abs(previous.Right-hands.Right),0,.03);
+                Assert.True(hands.Left*hands.Right>=0);
+            }
+        }
+        Ride(5,25);
+        Assert.Equal(0,hands.Left);
+        Ride(5,110);
+        Assert.Equal((1d,1d),(hands.Left,hands.Right));
+        Ride(1.3,120);
+        Assert.Equal(1,hands.Left);
+        Ride(7,90,standing:true);
+        Assert.Equal((0d,0d),(hands.Left,hands.Right));
+        Ride(3,120);
+        Ride(-4,210);
+        Assert.Equal((-1d,-1d),(hands.Left,hands.Right));
+        Ride(-5,90,riding:false);
+        Assert.Equal((0d,0d),(hands.Left,hands.Right));
+    }
+
+    [Fact]
     public void LegacyCheckpointCanDisplayAndExtendGuidance()
     {
         const string old="""

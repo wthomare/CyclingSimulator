@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Godot;
+using CyclingSimulator.Core;
 
 /// <summary>Visual road cyclist fitted to the metre-scale contact points of the bicycle.</summary>
 public partial class PelotonRider : Node3D
@@ -12,6 +13,9 @@ public partial class PelotonRider : Node3D
     private Skeleton3D rig=null!;
     private int shoulders,pelvis;
     private readonly int[] legs=new int[6];
+    private readonly HandPlacement hands=new();
+    private readonly int[] arms=new int[6];
+    private double leftGrip,rightGrip;
     private float stand,aero,breath,load;
     internal float Effort {get;set;}
     internal float Bend {get;set;}
@@ -27,6 +31,8 @@ public partial class PelotonRider : Node3D
         pelvis=rig.FindBone("Pelvis");
         string[] names=["L_Thigh","L_Shin","L_Foot","R_Thigh","R_Shin","R_Foot"];
         for(int i=0;i<legs.Length;i++) legs[i]=rig.FindBone(names[i]);
+        string[] anchors=["L_Elbow","L_Cuff","L_Palm","R_Elbow","R_Cuff","R_Palm"];
+        for(int i=0;i<arms.Length;i++) arms[i]=rig.FindBone(anchors[i]);
         _body = new[] { "RoadUpper", "RoadLower", "Portrait", "Eyes", "Eyewear" }
             .Select(name => model.FindChild(name, true, false) as MeshInstance3D
                 ?? throw new InvalidOperationException($"Maillage cycliste absent : {name}."))
@@ -47,6 +53,44 @@ public partial class PelotonRider : Node3D
         _pedalling?.Seek(turns - Math.Floor(turns), update: true);
     }
 
+    public void FollowBars(double grade,double speed,bool riding,bool standing,double delta)
+    {
+        hands.Advance(grade,speed,riding,standing,delta);
+        if(leftGrip!=hands.Left) Reach(0,-1,(float)(leftGrip=hands.Left));
+        if(rightGrip!=hands.Right) Reach(3,1,(float)(rightGrip=hands.Right));
+    }
+
+    private void Reach(int i,int side,float travel)
+    {
+        // Joint transforms are relative to the original hood grip. Lift over
+        // the hoods for the tops and pass outside the brake lever for the drops.
+        float progress=Mathf.Abs(travel);
+        float t=progress*progress*(3-2*progress);
+        float arc=4*t*(1-t);
+        bool high=travel>0;
+        var clear=high ? new Vector3(0,.088f,.024f) : new Vector3(side*.068f,.011f,.040f);
+        var wrist=new Vector3(side*.201f,.953f,-.451f);
+        var pivot=new Vector3(side*.194f,.915f,-.505f);
+        var grip=high ? new Vector3(side*.113f,.902f,-.445f) : new Vector3(side*.201f,.814f,-.484f);
+        var yaw=new Quaternion(Vector3.Up,side*(high ? 1.27f : -.25f)*t);
+        var rotation=yaw*new Quaternion(Vector3.Right,(high ? .03f : .28f)*t);
+        var scale=high ? new Vector3(1+.39f*t,1,1-.10f*t) : Vector3.One;
+        var palm=pivot.Lerp(grip,t)+arc*clear-rotation*(pivot*scale);
+        rig.SetBonePoseScale(arms[i+2],scale);
+        rig.SetBonePoseRotation(arms[i+2],rotation);
+        rig.SetBonePosePosition(arms[i+2],palm);
+
+        var shift=high ? new Vector3(-side*.064f,-.010f,.058f)*t+arc*clear :
+            palm+rotation*wrist-wrist;
+        var turn=high ? new Quaternion(Vector3.Up,side*.33f*t) : rotation;
+        rig.SetBonePoseRotation(arms[i+1],turn);
+        rig.SetBonePosePosition(arms[i+1],shift+wrist-turn*wrist);
+        // Flex the elbow behind the wrist as the reach shortens. The
+        // shoulder retains the independent breathing and steering motion.
+        var elbow=shift*.52f+new Vector3(side*.015f,.005f,.053f)*(high ? t : arc);
+        rig.SetBonePosePosition(arms[i],elbow);
+    }
+
     public void Animate(double phase,double standing,double aerodynamic,double delta)
     {
         float step=(float)delta*.88f;
@@ -62,8 +106,7 @@ public partial class PelotonRider : Node3D
         stand=next;
         aero=tuck;
         Pedal(phase);
-        // Keep the gloves on the independent hood anchor. The shoulder transform
-        // bends the torso around the pelvis, with weighted elbows in the skin.
+        // The shoulder transform bends the torso independently of the grip.
         var shift=new Vector3(0,.069f-.007f*drive*drive,-.104f+.012f*drive*drive)*stand;
         rig.SetBonePosePosition(pelvis,shift);
         // Upper body counterbalances the bike. Transfer weight on each downstroke

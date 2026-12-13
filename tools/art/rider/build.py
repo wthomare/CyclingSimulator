@@ -164,9 +164,16 @@ class Mesh:
             if len(uv[0])==4:
                 attrs["TEXCOORD_1"]=accessor([p[2:] for p in uv],"f","VEC2")
             if skin_index is not None:
-                # Rigid accessories ride with the head, gloves stay on the hoods.
-                anchor=8 if name=="RoadArms" else 7
-                joints,weights=zip(*(w or ((anchor,0,0,0),(1,0,0,0)) for w in skin_data))
+                # The gauntlet follows the wrist. The metacarpals rotate into
+                # the transverse grip, keeping the thumb behind the bar.
+                def accessory(p):
+                    if name!="RoadArms": return ((7,0,0,0),(1,0,0,0))
+                    x,y,z=p
+                    cuff=9 if x<0 else 12
+                    t=max(0,min(1,(-z-.433+max(0,.944-y)*.77)/.057))
+                    t=t*t*(3-2*t)
+                    return ((cuff,cuff+1,0,0),(1-t,t,0,0))
+                joints,weights=zip(*(w or accessory(p) for p,w in zip(pos,skin_data)))
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
             prim.append({"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material})
         doc["meshes"].append({"name":name,"primitives":prim})
@@ -492,11 +499,13 @@ doc["nodes"].append({"name":"Shoulders","translation":[0,1,0]})
 doc["nodes"][rig]["children"].append(spine)
 joints.append(spine)
 inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,-1,0,1))
-anchor=len(doc["nodes"])
-doc["nodes"].append({"name":"Hoods"})
-doc["nodes"][rig]["children"].append(anchor)
-joints.append(anchor)
-inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
+for side in ("L","R"):
+    for joint in ("Elbow","Cuff","Palm"):
+        anchor=len(doc["nodes"])
+        doc["nodes"].append({"name":side+"_"+joint})
+        doc["nodes"][rig]["children"].append(anchor)
+        joints.append(anchor)
+        inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
 doc["skins"]=[{"name":"Rider","joints":joints,"skeleton":rig,"inverseBindMatrices":accessor(inv_bind,"f","MAT4")}]
 for mesh,name in [(lower,"RoadLower"),(arms,"RoadArms"),(upper,"RoadUpper"),
                   (head,"Portrait"),(eyes,"Eyes"),(eyewear,"Eyewear")]:

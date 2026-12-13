@@ -45,14 +45,30 @@ func shoot():
         ["rider",Vector3(2.75,1.14,1.48),Vector3(0,.855,0),37.],
         ["bar",Vector3(.64,.863,-.446),Vector3(.19,.867,-.446),.246],
         ["profile",Vector3(2.4,.532,-.068),Vector3(0,.532,-.068),1.22],
+        ["tops",Vector3(.018,1.306,-.318),Vector3(0,.916,-.45),40.,5],
+        ["topsfront",Vector3(.024,.906,-.763),Vector3(.12,.910,-.445),31.,5],
+        ["topsside",Vector3(.59,1.05,-.24),Vector3(.15,.915,-.428),36.,5],
+        ["topsview",Vector3(0,1.53,.05),Vector3(0,.59,-2.35),70.,5],
+        ["low",Vector3(.54,.835,-.535),Vector3(.19,.835,-.466),35.,-6],
+        ["lowfront",Vector3(.29,.83,-.83),Vector3(.18,.834,-.493),33.,-6],
+        ["lowview",Vector3(0,1.53,.05),Vector3(0,.59,-2.35),70.,-6],
+        ["lowbody",Vector3(2.05,.94,-.621),Vector3(0,.975,-.210),33.,-6],
     ]:
-        assembly.get_child(1).visible=shot[0] in ["rider","shoe","grip","hoods","palm","knuckles","brake"]
+        var rider=assembly.get_child(1)
+        rider.visible=shot.size()>4 or shot[0] in ["rider","shoe","grip","hoods","palm","knuckles","brake"]
+        var eye=shot[0].ends_with("view")
+        if shot.size()>4:
+            view.FirstPerson=eye
+            view._process(.01)
+            for frame in 40:
+                rider.FollowBars(shot[4],12.,true,false,.1)
+                rider.Animate(2.1,0.,.75 if shot[4]<0 else 0.,.1)
         camera.position=shot[1]+assembly.get_child(1).position
         camera.basis=Basis.looking_at(shot[2]-shot[1])
         if shot[0] in ["profile","bar"]:
             camera.set_orthogonal(shot[3],.02,120.)
         else:
-            camera.set_perspective(shot[3],.02,120.)
+            camera.set_perspective(shot[3],.415 if eye else .02,120.)
         await RenderingServer.frame_post_draw
         await RenderingServer.frame_post_draw
         var image:=root.get_texture().get_image()

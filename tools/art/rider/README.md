@@ -12,7 +12,7 @@ La reconstruction utilise l’extrait local `portrait/head.obj` et son atlas de 
 
 ## Appui des mains en 1.4.0
 
-La reconstruction habituelle utilise la bibliothèque standard et le gant droit déjà ajusté dans `glove.obj`. Les coordonnées de cet objet sont en millimètres, avec une profondeur positive vers l’avant. `gloves.py` le convertit, le réfléchit pour la main gauche et dessine le tissu et les renforts dans deux zones de la même texture. Les deux gants partagent une surface et restent attachés à l’os `Hoods`. Le modèle complet compte 110 370 triangles et 25 surfaces.
+La reconstruction habituelle utilise la bibliothèque standard et le gant droit déjà ajusté dans `glove.obj`. Les coordonnées de cet objet sont en millimètres, avec une profondeur positive vers l’avant. `gloves.py` le convertit, le réfléchit pour la main gauche et dessine le tissu et les renforts dans deux zones de la même texture. Les gants partagent une surface. Chaque côté dispose de trois articulations, `Elbow`, `Cuff` et `Palm`. Les poids des sommets relient le poignet à la paume et les bras aux épaules. `HandPlacement` sélectionne la prise selon la pente du circuit. `PelotonRider` fait passer chaque main au-dessus de la cocotte ou à l’extérieur du levier. Les doigts suivent la paume, sans simulation de préhension ni de freinage individuel. Le modèle complet compte 110 370 triangles et 25 surfaces.
 
 Après un changement de géométrie des cocottes ou du cintre, reconstruire le vélo puis recalculer la prise dans un environnement de création dédié (Python 3.13).
 
@@ -23,7 +23,7 @@ python tools/art/rider/prepare_gloves.py
 python tools/art/rider/build.py
 ```
 
-Le générateur fusionne les volumes de la main sur une grille de 0,85 mm, soustrait le volume du cintre et des commandes, puis réduit le gant à 6 800 triangles. Il échantillonne les sommets et les centres des triangles pour détecter les pertes de contact et les pénétrations importantes. Ce contrôle approché se complète par les vues de profil, de face et de dessous de `studio.gd`. Après import, `verify_rider.gd` vérifie les quatre zones d’appui des deux gants et l’immobilité de leur ancrage pendant un tour de pédale.
+Le générateur fusionne les volumes de la main sur une grille de 0,85 mm, soustrait le volume du cintre et des commandes, puis réduit le gant à 6 800 triangles. Il échantillonne les sommets et les centres des triangles pour détecter les pertes de contact et les pénétrations importantes. Ce contrôle approché se complète par les vues de profil, de face et de dessous de `studio.gd`. Après import, `verify_rider.gd` vérifie les quatre zones d’appui des deux gants en position neutre pendant un tour de pédale, puis contrôle la position des paumes sur les trois prises. Ces contrôles ne testent pas toutes les collisions entre doigts et leviers pendant les transitions.
 
 ## Corps et textile en 0.5.1
 

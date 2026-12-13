@@ -37,9 +37,16 @@ func _verify() -> void:
     if not player or not skeleton or not player.has_animation("Pedalling"):
         _fail("Missing rig or pedalling clip")
         return
-    var hoods := skeleton.find_bone("Hoods")
+    var hands := []
+    for side in ["L","R"]:
+        for joint in ["Elbow","Cuff","Palm"]:
+            var bone=skeleton.find_bone(side+"_"+joint)
+            if bone<0:
+                _fail("Missing grip articulation")
+                return
+            hands.append(bone)
     var arms := rider.find_child("RoadArms", true, false) as MeshInstance3D
-    if hoods < 0 or not _check_gloves(arms.mesh, hoods):
+    if not _check_gloves(arms.mesh, hands):
         _fail("Glove contact or hood attachment changed")
         return
     var shoulders := skeleton.find_bone("Shoulders")
@@ -64,7 +71,7 @@ func _verify() -> void:
                 for k in 4:
                     var weight := weights[4*j+k]
                     total+=weight
-                    if pattern[j].y > 1.85 and weight > .001 and bones[4*j+k] != skeleton.find_bone("Hoods"):
+                    if pattern[j].y > 1.85 and weight > .001 and bones[4*j+k] not in [hands[1],hands[4]]:
                         _fail("The cuff must stay fixed on the handlebar")
                         return
                 if absf(total-1.0)>.001:
@@ -83,9 +90,10 @@ func _verify() -> void:
     for i in range(97):
         var turns := float(i) / 96.0
         player.seek(turns, true)
-        if not skeleton.get_bone_global_pose(hoods).is_equal_approx(Transform3D.IDENTITY):
-            _fail("Grip moved during pedalling")
-            return
+        for joint in hands:
+            if not skeleton.get_bone_global_pose(joint).is_equal_approx(Transform3D.IDENTITY):
+                _fail("Grip moved during pedalling")
+                return
         var roll := skeleton.get_bone_pose_rotation(shoulders).get_euler().z
         max_roll=maxf(max_roll,absf(roll))
         if i in [0,96] and absf(roll)>.001:
@@ -106,9 +114,31 @@ func _verify() -> void:
     if max_error > .002:
         _fail("Pedal contact error exceeds 2 mm")
         return
+    if not _check_transfers():
+        _fail("Hands missed the bar")
+        return
     quit(0)
 
-func _check_gloves(mesh: Mesh, hoods: int) -> bool:
+func _check_transfers() -> bool:
+    var avatar=load("res://rider/PelotonRider.cs").new()
+    root.add_child(avatar)
+    var rig=avatar.find_child("Skeleton3D",true,false)
+    # Position of the grip axis inside the palm in the original hood pose.
+    for pose in [[4.,Vector3(.113,.902,-.445)],[-6.,Vector3(.201,.814,-.484)],[0.,Vector3(.194,.915,-.505)]]:
+        for i in 240:
+            avatar.FollowBars(pose[0],12.,true,false,1./60)
+            avatar.Animate(i*.11,0.,.75 if pose[0]<0 else 0.,1./60)
+            if i<210: continue
+            for side in [-1,1]:
+                var name="L_Palm" if side<0 else "R_Palm"
+                var palm=rig.get_bone_global_pose(rig.find_bone(name))
+                var anchor=Vector3(side*.194,.915,-.505)
+                var expected=pose[1]*Vector3(side,1,1)
+                if (palm*anchor).distance_to(expected)>.001: return false
+    print("Both hands settled on tops, drops and hoods.")
+    return true
+
+func _check_gloves(mesh: Mesh, hands: Array) -> bool:
     for surface in mesh.get_surface_count():
         if mesh.surface_get_material(surface).resource_name != "Glove / woven back":
             continue
@@ -117,8 +147,10 @@ func _check_gloves(mesh: Mesh, hoods: int) -> bool:
         var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
         var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
         for i in points.size():
-            if bones[4*i] != hoods or weights[4*i] < .999:
-                return false
+            var start=1 if points[i].x<0 else 4
+            for k in 4:
+                if weights[4*i+k]>.001 and bones[4*i+k] not in [hands[start],hands[start+1]]:
+                    return false
         # Palm saddle, opposed thumb, index on blade, folded fingers.
         for side in [-1,1]:
             for p in [Vector3(.194,.933,-.505), Vector3(.178,.917,-.501),

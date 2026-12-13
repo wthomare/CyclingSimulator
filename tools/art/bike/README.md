@@ -6,7 +6,7 @@ Les bases de 445 mm et l’attache des haubans abaissée de 55 mm donnent la sil
 
 La chape pivote autour du galet supérieur pour fermer la chaîne de 116 pas. Les bases s’écartent vers les pattes après le passage des talons. Après import, `verify-bike.gd` contrôle les entraxes, l’alignement de la cassette, la largeur du cintre et le passage des pneus sur des échantillons de la surface du cadre. La marge calculée est une estimation sur le maillage.
 
-`stem.mjs` construit la potence et les deux ailes en une surface continue. Les bords définissent la courbure du raccord et les filets lumineux suivent la surface supérieure. Le pivot incliné reçoit deux entretoises et un cache. Les retours sont raccourcis de 25 mm à hauteur constante. La guidoline et ses bouchons reprennent le même repère. Recalculer les [gants](../rider/README.md) après toute modification des surfaces d’appui.
+`stem.mjs` construit la potence et les deux ailes en une surface continue. Les bords définissent la courbure du raccord et les filets lumineux suivent la surface supérieure. Le pivot incliné reçoit deux entretoises et un cache. Les retours sont raccourcis de 25 mm à hauteur constante. Le dessus du cintre reçoit une épaisseur de guidoline de 1,85 mm qui s’amincit vers les manettes. Le ruban partage la texture et la carte de relief microperforées des creux du cintre. La bague sombre et le filet métallique bordent la partie centrale en carbone. Recalculer les [gants](../rider/README.md) après toute modification des surfaces d’appui.
 
 ## Reconstruction et contrôles
 
@@ -14,7 +14,7 @@ Le contrôle complémentaire `python tools/art/bike/verify_heels.py` utilise Num
 
 Le cadre, les composants et les textures ont été dessinés pour le projet. `build-bike.mjs` contient les profils du cadre, de la fourche et du cintre, les tracés de peinture, les sections de jante et les paramètres des pièces de transmission. `glb.mjs` construit les surfaces indexées, leurs normales et leurs UV puis écrit un glTF binaire. Les cartes de couleur et de relief du carbone tissé et de la guidoline sont incluses dans le GLB.
 
-Depuis la racine du dépôt, `node tools/art/bike/build-bike.mjs` régénère `src/Game/bike/aero_assembly.glb`. Ce traitement a été exécuté avec Node 24.11.1. Godot importe le modèle avant le lancement de la séance et génère ses niveaux de détail. Les pièces statiques qui partagent un matériau sont regroupées. Le fichier contient 121 368 triangles et 62 surfaces répartis sur douze objets, en comptant chaque modèle de maillon une seule fois.
+Depuis la racine du dépôt, `node tools/art/bike/build-bike.mjs` régénère `src/Game/bike/aero_assembly.glb`. Ce traitement a été exécuté avec Node 24.11.1. Godot importe le modèle avant le lancement de la séance et génère ses niveaux de détail. Les pièces statiques qui partagent un matériau sont regroupées. Le fichier contient 124 864 triangles et 62 surfaces répartis sur douze objets, en comptant chaque modèle de maillon une seule fois.
 
 `controls.mjs` construit les deux cocottes, les leviers et les palettes. Leurs volumes s’inspirent des [leviers de route Shimano](https://bike.shimano.com/fr-CH/products/components/pdp.P-ST-R9270-L.html) et les faces des manivelles du [pédalier FC-R9200](https://bike.shimano.com/en-UK/products/components/pdp.P-FC-R9200.html). Les maillages sont originaux. `saddle.mjs` calcule le canal, la coque, les rails et les fixations de la selle. Deux cartes procédurales de 128 × 128 pixels donnent le relief alvéolé.
 

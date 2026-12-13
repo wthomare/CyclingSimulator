@@ -2,9 +2,11 @@
 
 Cette version réunit la physique prévue pour la 1.1, le travail graphique de la 1.2 et les analyses de la 1.4. Tu peux l’installer directement. Les 15 parcours et les quatre grands cols restent ceux de la 1.0.
 
-## Affichage et pilotage · toujours en 1.4.0
+## Guidoline et prises de main · toujours en 1.4.0
 
-Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis **CyclingSimulator-1.4.0-AFFICHAGE**. Le numéro affiché reste identique.
+Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis **CyclingSimulator-1.4.0-GUIDOLINE**. Le numéro affiché reste identique.
+
+**Pour voir les nouvelles prises**, roule sur Les Vallons, en mode virtuel ou Bluetooth. Observe les gants en vue guidon. Au-delà de +2 % en montée assise ou de −2 % en descente, une main doit bouger puis l’autre. Attends environ deux secondes sur une pente stable. Les mains reviennent sur les cocottes aux environs du plat, en danseuse ou à l’arrêt. La guidoline microperforée va des bouchons aux bagues de finition sur le dessus du cintre. Aucun réglage à activer. Ces gestes suivent le relief même si le suivi de pente du Tacx est coupé.
 
 **Pour choisir ton écran**, ouvre **Affichage**, sélectionne le moniteur et le mode puis valide avec **Appliquer**. Le jeu mémorise ces choix sur ce PC. En mode **Fenêtré**, F11 masque les panneaux sans agrandir la fenêtre. **Plein écran** conserve le plein écran en revenant au cockpit. Le troisième mode réserve le plein écran à l’immersion. Le raccourci **Affichage** sous la mini-carte ramène au menu. La sortie continue si tu n’as pas fait pause.
 
@@ -16,7 +18,7 @@ Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur
 
 En sortie virtuelle, regarde le vélo de profil. La roue arrière est rapprochée du tube de selle, les haubans arrivent 55 mm plus bas et les retours du cintre sont raccourcis de 25 mm. Vérifie le passage des talons au pédalage, puis la jonction continue entre la potence et les deux ailes du cintre en vue guidon. Sur le PC du vélo, vérifie aussi la fluidité en 1080p avec une vidéo sur le second écran.
 
-Le cintre route a une courbe plus ronde et mesure 396 mm d’axe à axe aux extrémités. Regarde les mains de profil, puis en vue guidon. Pendant le pédalage, les paumes doivent rester posées sur les cocottes, les pouces enroulés à l’intérieur et les index au contact des leviers. Les mains gardent cette prise en roue libre. Le freinage des doigts n’est pas animé.
+Le cintre route a une courbe plus ronde et mesure 396 mm d’axe à axe aux extrémités. Regarde les mains de profil, puis en vue guidon. Sur le plat, les paumes reposent sur les cocottes. En montée assise, elles se rapprochent de la potence, sur la guidoline. En danseuse, elles reviennent sur les cocottes. En descente, même en roue libre, elles passent dans les creux du cintre. Le freinage des doigts n’est pas animé.
 
 Le cadre et la fourche ont été affinés. Les deux manivelles mesurent 172,5 mm d’axe à axe. La selle courte présente un canal central et des rails carbone. Passe en vue guidon pour vérifier les appuis des gants sur les cocottes. Les leviers et les palettes sont des détails visuels.
 
@@ -39,6 +41,7 @@ En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et v
 
 | Chantier | Décision technique et résultat attendu | Vérification |
 | --- | --- | --- |
+| 1.4.0 · guidoline et prises | Habillage des ailes du cintre, six articulations indépendantes. Entrée à ±2 % après 0,65 s, retour vers le plat à ±1 %. Aucun changement dans le pilotage. | Vérifier les deux côtés du ruban, les trois positions des paumes, le passage par les cocottes au sommet, la pause et la danseuse. Examiner le mouvement en vue guidon sur la cible. |
 | 1.4.0 · affichage | Choix du moniteur, fenêtre, qualité, halos et portée de la carte dans graphics.cfg. Repli sur le moniteur principal si l’indice enregistré est absent. | Deux écrans sur le poste de développement. Plein écran sur le second, relance, retour sur le principal, immersion fenêtrée. Vérifier la vidéo simultanée sur la cible. |
 | 1.4.0 · guidon | Le masque dépend de la position sur le bras au repos, indépendamment de la cadence. La nouvelle fourche suit un arc continu. | Vérifier le masquage en mouvement et la restitution du corps en vue arrière. Dégagement avant échantillonné de 7,05 mm. |
 | 1.4.0 · pente | Le même bouton passe du cockpit à l’immersion. Les confirmations proviennent du pilote FTMS. | Test simulé avec et sans capacité, à 49 puis 77 tr/min, attente de confirmation et pause. Valider le ressenti sur le Tacx. |
@@ -52,7 +55,7 @@ En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et v
 | 1.2 · immersion | Interpolation cubique entre positions enregistrées, contrepoids du torse, épaules synchronisées aux appuis, pédales horizontales en roue libre au-delà de 2 m/s, coutures et relief du tissu. Faisceau projeté sur route et plateformes dans les matériaux existants. | Distance monotone et extrémités exactes. Deux caméras, écart cale–pédale inférieur à 2 mm. Aucune commande issue du rendu. |
 | 1.4 · analyse | Calcul hors rendu à la lecture des données locales. Simulations séparées. Lecture seule de la FTP, du ressenti et des consignes déjà enregistrées. | Comparaisons sans chevauchement, données manquantes signalées, vérification SQLite et ouverture du détail de sortie. |
 
-Les paramètres d’inertie, de démarrage, de cadence, de difficulté et les seuils statistiques sont des choix provisoires. Les contrôles automatisés ne certifient pas le comportement du matériel physique.
+Les seuils de changement de prise et les paramètres d’inertie, de démarrage, de cadence, de difficulté et les seuils statistiques sont des choix provisoires. Les contrôles automatisés ne certifient pas le comportement du matériel physique.
 
 ## Lire le bilan
 

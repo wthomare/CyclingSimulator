@@ -19,7 +19,7 @@ const mat={
     bronze:finish('e7b07a',.54,.29), recess:finish('121828',.25,.48),
     lacquer:finish('4cc7b1',.58,.24), graphite:finish('29313c',.48,.29),
     carbon:finish('657078',.52,.31,{baseColorTexture:{index:0}}), rubber:finish('24252b',.04,.87),
-    sidewall:finish('454445',.1,.64), tape:finish('4b4d51',.08,.75,{baseColorTexture:{index:1}}),
+    sidewall:finish('454445',.1,.64), tape:finish('7898ab',.05,.63,{baseColorTexture:{index:1}}),
     alloy:finish('a5a9ae',.78,.27), darkmetal:finish('555962',.7,.32), pearl:finish('f5edd6',.4,.24),
     light:{...finish('97ffdd',.22,.31),emissiveFactor:[.14,.86,.54]},
     red:{...finish('ff4a39',.25,.25),emissiveFactor:[1,.075,.025]},
@@ -46,10 +46,21 @@ function cell(x,y){
     const u=(x+256+(Math.floor(y/8)%2)*4)%8-4, v=(y+256)%8-4;
     return Math.max(0,Math.min(1,.72*(Math.max(Math.abs(u),.5*Math.abs(u)+.85*Math.abs(v))-1.8)));
 }
+// Four overlapping turns per tile. The diagonal seam follows the direction
+// of the wrap and the shallow embossing uses the very same pitch.
+function turn(x,y){return (x+y*.25+256)%32;}
+function grip(x,y){
+    const s=turn(x,y);
+    return -dimples(x,y)*.49+(s<3 ? s/3-1 : (s-3)/46);
+}
 const textures={
     'Twill diagonal 2x2':(x,y)=>{const a=126+51*weave(x,y);return [a,a+3,a+7];},
-    'Microperforated tape':(x,y)=>{const a=164-62*dimples(x,y)+7*Math.cos(y*Math.PI/4);return [a,a,a];},
-    'Carbon relief':(x,y)=>normal(weave,x,y,.55),'Tape relief':(x,y)=>normal(dimples,x,y,-.68),
+    'Microperforated tape':(x,y)=>{
+        const s=turn(x,y);
+        const a=(s<3 ? 55+s*15 : s>30 ? 208 : 159)-63*dimples(x,y)+7*Math.cos(y*Math.PI/4);
+        return [a,a,a];
+    },
+    'Carbon relief':(x,y)=>normal(weave,x,y,.55),'Tape relief':(x,y)=>normal(grip,x,y,1.05),
     'Saddle cells':(x,y)=>Array(3).fill(38+114*cell(x,y)),
     'Saddle relief':(x,y)=>normal(cell,x,y,1.18)
 };
@@ -225,7 +236,7 @@ function buildCockpit(){
         const reflect=rows=>rows.map(([x,y,z,u,v])=>[x*s,y,z,u,v]);
         // Compact road bend. Hold the hood position and carry a nearly
         // parallel drop through a progressive radius into the straight tail.
-        const bend=reflect([[.155,.905,-.45,.011,.011],[.181,.91,-.474,.013,.013],[.190,.900,-.487,.013,.013],
+        const bend=reflect([[.181,.91,-.475,.009,.009],[.189,.901,-.487,.011,.011],
             [.193,.881,-.498,.013,.013],[.194,.858,-.503,.013,.013],[.195,.835,-.498,.013,.013],
             [.196,.815,-.484,.013,.013],[.197,.801,-.462,.013,.013],[.198,.793,-.438,.013,.013],
             [.198,.790,-.423,.013,.013],[.198,barEnd.height*.001,-barEnd.reach*.001,.013,.013]]);

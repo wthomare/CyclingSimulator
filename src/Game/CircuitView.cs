@@ -248,6 +248,7 @@ public partial class CircuitView : SubViewportContainer
         avatar.Effort=neon.Power;
         avatar.Bend=(float)chase.Bank;
         avatar.Pedalling=rpm>0;
+        avatar.FollowBars(pitch,velocity,velocity>0,poseGoal.Stand>0,delta);
         avatar.Animate(crank,poseGoal.Stand,poseGoal.Aero,delta);
         if (lastCrank != crank || lastAnimatedDistance != displayed)
             bike.Call(SetMotion, displayed, crank);

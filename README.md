@@ -39,7 +39,14 @@ Le cintre et la potence partagent une seule surface en carbone. Les deux retours
 | --- | --- |
 | ![Index sur le levier, trois doigts sous la cocotte](docs/apercus/prise-1.4.0.jpg) | ![Courbe du cintre de profil](docs/apercus/cintre-1.4.0.jpg) |
 
-Le bas du cintre passe de 434 à 396 mm d’axe à axe. Les mains restent sur les cocottes pendant le pédalage. [Vue au guidon](docs/apercus/cocottes-1.4.0.jpg) · [Largeur du cintre](docs/apercus/courbe-1.4.0.jpg)
+Le bas du cintre mesure 396 mm d’axe à axe. La guidoline microperforée remonte des [creux du cintre](docs/apercus/courbe-1.4.0.jpg) jusqu’aux deux bagues près de la potence. Le cycliste déplace une seule main à la fois. Sur le plat et en danseuse, les mains reviennent sur les [cocottes](docs/apercus/cocottes-1.4.0.jpg).
+
+| Montée assise | Descente |
+| --- | --- |
+| ![Mains sur le dessus du cintre](docs/apercus/montee-1.4.0.jpg) | ![Prise basse près du levier](docs/apercus/descente-1.4.0.jpg) |
+| [Vue guidon en montée](docs/apercus/guidon-montee-1.4.0.jpg) | [Vue guidon en descente](docs/apercus/guidon-descente-1.4.0.jpg) · [Position du cycliste](docs/apercus/aero-descente-1.4.0.jpg) |
+
+Ces gros plans proviennent de Godot avec des pentes simulées pour comparer les poses. Le changement de prise commence à +2 % ou −2 % après 0,65 s. Le retour sur les cocottes intervient à +1 % ou −1 % en revenant vers le plat. Ces seuils visuels sont provisoires. Le pilotage du home trainer reste indépendant.
 
 | Dérailleur initial | Nouvelle transmission |
 | --- | --- |
@@ -49,13 +56,13 @@ Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercu
 
 ### Contrôles du 13 décembre 2026
 
-Compilation sans avertissement, **124 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision Affichage a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 118 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+Compilation sans avertissement, **125 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision Guidoline a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 122 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
 
-Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité des mains sur 97 poses, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,688 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 491 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité sur les cocottes pendant 97 poses, les trois prises et leurs transitions, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,692 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 491 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
 
 Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
 
-Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision Affichage · SHA-256 `61E9ACCE80D1E794C2A18CA9CB0BC42A6CA2B42CB623CAE943C3CF1524B9938F`
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision Guidoline · SHA-256 `D2D6B12B285DA67314E927829C471A7DE18E8C79042D9EB5B2FFBD836208FA19`
 
 Le scénario `tools/art/verify_display.gd` a vérifié le plein écran en 3440 × 1440 sur le second écran, la restauration au lancement suivant et l’immersion en fenêtre 1920 × 1080 sur le premier écran. Pour le rejouer, utiliser le même principe de dossier isolé que pour `verify_ride.gd`, avec `-- --ride-smoke --display-test`, puis ajouter `--restore` au second lancement dans le même dossier. Les préférences du test restent dans ce dossier.
 

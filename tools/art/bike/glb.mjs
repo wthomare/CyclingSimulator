@@ -61,7 +61,8 @@ export function loft(node,mat,stations,ref=[1,0,0],section=ellipse(),subdiv=3) {
         if(i>0)arc+=Math.hypot(...sub(xy,rows[i-1].slice(0,3)));
         for(let j=0;j<section.length;j++){
             const [sx,sy]=section[j];
-            points.push(add(xy,add(mul(u,sx*rows[i][3]),mul(v,sy*rows[i][4]))));uv.push([arc*9,j/section.length*2]);
+            points.push(add(xy,add(mul(u,sx*rows[i][3]),mul(v,sy*rows[i][4]))));
+            uv.push(mat==='tape'?[arc/.068,Math.sign(xy[0])*j/section.length]:[arc*9,j/section.length*2]);
             if (i>0){
                 const m=section.length, a=(i-1)*m+j, b=(i-1)*m+(j+1)%m;
                 indices.push(...ringQuads(a,b,b+m,a+m,false));
