@@ -161,7 +161,7 @@ class Mesh:
         prim=[]
         for material,(vertices,indices) in self.groups.items():
             pos,norm,uv,skin_data=zip(*vertices)
-            attrs={"POSITION":accessor(pos,"f","VEC3",True),"NORMAL":accessor(norm,"f","VEC3"),"TEXCOORD_0":accessor([p[:2] for p in uv],"f","VEC2")}
+            attrs={"NORMAL":accessor(norm,"f","VEC3"),"TEXCOORD_0":accessor([p[:2] for p in uv],"f","VEC2")}
             if len(uv[0])==4:
                 attrs["TEXCOORD_1"]=accessor([p[2:] for p in uv],"f","VEC2")
             if skin_index is not None:
@@ -169,15 +169,23 @@ class Mesh:
                 # the transverse grip, keeping the thumb behind the bar.
                 def accessory(p):
                     x,y,z=p
+                    if name=="Eyes":
+                        return ((28 if x<0 else 29,0,0,0),(1,0,0,0))
                     if name=="Portrait":
                         # Blend only the nape into the cervical chain. The jaw
                         # and face must remain rigid relative to the eyewear.
                         def ramp(t):
                             t=max(0,min(1,t))
                             return t*t*(3-2*t)
-                        skull=max(ramp((y-1.383)/.058),ramp((-z-.285)/.035))
-                        collar=ramp((1.386-y)/.038)*(1-skull)
-                        return ((17,16,7,0),(skull,1-skull-collar,collar,0))
+                        # Overlap the three cervical links, retaining the jaw
+                        # on the rigid cranium and the base inside the collar.
+                        height=y-1.346+.19*(-z-.224)
+                        jaw=ramp((-z-.279)/.030)
+                        mid=ramp((height-.009)/.051)
+                        upper=ramp((height-.040)/.045)
+                        skull=max(jaw,ramp((height-.061)/.038))
+                        return ((16,24,25,17),((1-mid)*(1-skull),(mid-upper)*(1-skull),
+                                              upper*(1-skull),skull))
                     if name!="RoadArms": return ((17,0,0,0),(1,0,0,0))
                     cuff=9 if x<0 else 12
                     t=max(0,min(1,(-z-.427+max(0,.942-y)*1.25)/.04))
@@ -186,7 +194,13 @@ class Mesh:
                     flex=flex*flex*(3-2*flex)
                     return ((cuff,cuff+1,14 if x<0 else 15,0),(1-t,t*(1-flex),t*flex,0))
                 joints,weights=zip(*(w or accessory(p) for p,w in zip(pos,skin_data)))
+                # Centre the skull above the longer cervical curve, including
+                # all the optical parts, straps and helmet in the same frame.
+                lift={17:1.,24:.36,25:.73,28:1.,29:1.}
+                pos=[add(p,mul((0,.019,.016),sum(lift.get(j,0)*w for j,w in zip(js,ws))))
+                     for p,js,ws in zip(pos,joints,weights)]
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
+            attrs["POSITION"]=accessor(pos,"f","VEC3",True)
             primitive={"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material}
             if name=="RoadArms":
                 primitive["targets"]=[]
@@ -501,7 +515,9 @@ for side in ("L","R"):
     doc["nodes"][rig]["children"].append(anchor)
     joints.append(anchor)
     inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
-for name in ("Neck","Head","L_UpperArm","R_UpperArm","L_Clavicle","R_Clavicle"):
+for name in ("Neck","Head","L_UpperArm","R_UpperArm","L_Clavicle","R_Clavicle",
+             "Lumbar","Thoracic","CervicalMid","CervicalUpper","L_Scapula","R_Scapula",
+             "L_Eye","R_Eye"):
     anchor=len(doc["nodes"])
     doc["nodes"].append({"name":name})
     doc["nodes"][rig]["children"].append(anchor)

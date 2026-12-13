@@ -8,6 +8,49 @@ uniform vec3 steel = vec3(.055,.107,.166);
 const vec3 ink = vec3(.009,.016,.034);
 uniform vec3 aqua = vec3(.013,.71,1.0);
 uniform bool handlebar_view = false;
+// x quadriceps, y gluteals, z hamstrings, w calf. Coordinates are
+// anatomical, so the displacement survives both skinning and UV seams.
+uniform vec4 left_leg;
+uniform vec4 right_leg;
+uniform vec4 trunk; // ribs, abdomen, left and right arm support
+
+float belly(float d) {
+    float v=max(0.0,1.0-d*d);
+    return v*v;
+}
+
+void vertex() {
+    float x=abs(UV.x);
+    float y=UV.y;
+    float z=UV2.x;
+    float arm=UV2.y;
+    bool right=UV.x>0.;
+    vec4 load=right ? right_leg : left_leg;
+    float bulge=0.;
+    if (y<1.8) {
+        float front=smoothstep(-.26,.52,z-.18);
+        float outer=smoothstep(.03,.62,x-1.21+.10*y);
+        float thigh=belly((y+.98)*.53);
+        float quad=thigh*(.67*front+.48*outer)+.56*belly((y+2.18)*1.46)*front*(1.-outer);
+        float glute=belly((y-.68)*1.05)*smoothstep(.20,1.02,x)*(1.-front);
+        float ham=thigh*(1.-front)*(.87-.36*outer);
+        float calf=belly((y+4.18+.16*outer)*.81)*(1.-front);
+        bulge=dot(load,vec4(.006*quad,.005*glute,.005*ham,.0055*calf));
+        bulge-=thigh*.0014*(front*load.z+(1.-front)*load.x);
+        bulge-=.0015*load.w*front*belly((y+4.4)*.83);
+    } else {
+        float brace=right ? trunk.w : trunk.z;
+        float ventral=smoothstep(-.73,.79,z);
+        float side=smoothstep(.63,1.35,x);
+        float ribs=belly((y-4.64)*.58)*(.32+.45*ventral+.36*side);
+        float abdomen=belly((y-3.20)*.77)*ventral;
+        float lat=belly((y-4.82)*.81)*side*(1.-ventral);
+        bulge=(.0068*trunk.x*ribs+.007*trunk.y*abdomen+.004*brace*lat)
+            *(1.-smoothstep(-.52,.04,arm));
+        bulge+=brace*(.0038*belly((arm-.49)*2.1)+.0018*belly((arm-1.31)*3.1));
+    }
+    VERTEX+=NORMAL*bulge;
+}
 
 float line(float d,float width) {
     float pixel = max(.001, fwidth(d)*.62);

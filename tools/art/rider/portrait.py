@@ -26,8 +26,16 @@ def fit(point):
         t=max(0,min(1,t))
         return t*t*(3-2*t)
     nape=smooth((.52-z)/.51)*(1-smooth((y-6.78)/.38))*(1-smooth((abs(x)-.39)/.27))
-    back=-.169-.50*(Y-1.355)-.029*(X/.061)**2
-    return X,Y,Z+nape*max(0,back-Z)
+    back=-.167-.55*(Y-1.355)-.029*(X/.061)**2
+    Z+=nape*(back-Z)*smooth((Y-1.33)/.038)
+    # Hollow the throat under the jaw and shape the paired cords that run
+    # obliquely from below the ear towards the sternum.
+    h=smooth((Y-1.342)/.096)
+    throat=smooth((-Z-.229)/.047)*(1-smooth((-Z-.277)/.041))
+    cord=exp(-((Z+.277-.041*h)/.014)**2)*smooth((abs(X)-.013)/.029)
+    mask=4*h*(1-h)*(1-smooth((-Z-.282)/.027))
+    jaw=exp(-((Z+.326)/.045)**2)*(1-smooth((Y-1.355)/.062))
+    return X*(1+mask*(.096*cord-.116)),Y+.006*mask*throat+.022*jaw,Z+.011*mask*throat
 
 
 def read_head():

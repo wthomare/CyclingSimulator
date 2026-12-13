@@ -12,9 +12,9 @@
 
 Le casque possède une coque courte, des prises d’air creusées et un diffuseur à l’arrière. En vue extérieure, observe le mouvement des épaules quand les mains changent de prise. La nuque pivote avec le regard vers la sortie du virage. En montée, la position en danseuse dépend de la pente, de la puissance relative et de la cadence. Ces gestes sont calculés à partir des données de la sortie. Le jeu ne mesure pas ta posture.
 
-Sur la clé de transfert, ouvre **08-Cycliste-60fps.mp4**. Les quatre premières secondes montrent le casque de près. Vers 6 s, les mains passent en haut du cintre. Vers 10 s, le cycliste se lève et reprend les cocottes. À partir de 17 s, il passe en prise basse. La démonstration utilise des commandes virtuelles prédéfinies et ne nécessite aucune connexion.
+Dans le dossier **CyclingSimulator-1.5.0-CORPS** sur la clé, ouvre **01-Cycliste-60fps.mp4**. Les six premières secondes montrent la nuque et le regard de profil. Vers 10 s, le cycliste se lève et reprend les cocottes. À partir de 16 s, il passe en prise basse. Observe les jambes à 20 s et le souffle dans le dos à partir de 24 s, une fois les pédales immobiles. La démonstration utilise des commandes virtuelles prédéfinies et ne nécessite aucune connexion.
 
-Les images **12-Prise-haute.jpg** et **13-Appui-du-pouce.jpg** montrent la position des mains de face puis de dessous. La vidéo montre le passage des cocottes au haut du cintre, une main à la fois, entre 4 et 10 s.
+Le dossier précédent **CyclingSimulator-1.5.0-CHRONO** conserve le premier film et les gros plans des appuis des mains. Le numéro 1.5.0 reste identique. Pour mettre à jour le cycliste, ferme le jeu et lance l’installateur du dossier **CORPS** dans ton répertoire habituel.
 
 ## Jouer à son rythme
 

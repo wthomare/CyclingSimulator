@@ -12,7 +12,9 @@ Les **20 secteurs** comprennent huit sprints, huit secteurs d’un kilomètre et
 
 ### Le cycliste en mouvement
 
-En danseuse, le bassin suit l’appui sur les pédales. Les deux épaules accompagnent le transfert de poids et les coudes absorbent le mouvement. La tête anticipe la courbe. [Voir comment le squelette est animé et testé](tools/art/rider/README.md).
+Le bassin suit les pédales, le dos accompagne l’effort et la nuque laisse la tête s’orienter vers la route. Le thorax continue de se soulever en roue libre pendant que les jambes se relâchent. [Voir les essais du cycliste et les limites du modèle](docs/CORPS_1_5.md).
+
+[![Mouvement du cou et du regard en selle, extrait animé du jeu](docs/apercus/nuque-1.5.0.webp)](docs/CORPS_1_5.md)
 
 | [Coque et aérations](docs/apercus/casque-1.5.0.jpg) | [Diffuseur arrière](docs/apercus/diffuseur-1.5.0.jpg) | [En danseuse](docs/apercus/danseuse-1.5.0.jpg) |
 | --- | --- | --- |

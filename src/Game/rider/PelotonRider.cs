@@ -12,7 +12,13 @@ public partial class PelotonRider : Node3D
     private double _phase;
     private Skeleton3D rig=null!;
     private MeshInstance3D sleeves=null!;
-    private int shoulders,pelvis,neck,head;
+    private int shoulders,pelvis,neck,head,lumbar,thoracic,cervicalMid,cervicalUpper;
+    private readonly int[] blades=new int[2];
+    private readonly int[] eyes=new int[2];
+    internal ShaderMaterial? Fabric {get;set;}
+    private static readonly StringName LeftLeg="left_leg",RightLeg="right_leg",Trunk="trunk";
+    public Vector4 MuscleLoad(bool right)=>torso.Leg(right ? 1 : 0);
+    public Vector4 RespiratoryLoad()=>torso.Breathing;
     private readonly int[] humerus=new int[2];
     private readonly int[] clavicles=new int[2];
     private readonly RiderKinematics torso=new();
@@ -39,6 +45,14 @@ public partial class PelotonRider : Node3D
         pelvis=rig.FindBone("Pelvis");
         neck=rig.FindBone("Neck");
         head=rig.FindBone("Head");
+        lumbar=rig.FindBone("Lumbar");
+        thoracic=rig.FindBone("Thoracic");
+        cervicalMid=rig.FindBone("CervicalMid");
+        cervicalUpper=rig.FindBone("CervicalUpper");
+        blades[0]=rig.FindBone("L_Scapula");
+        blades[1]=rig.FindBone("R_Scapula");
+        eyes[0]=rig.FindBone("L_Eye");
+        eyes[1]=rig.FindBone("R_Eye");
         humerus[0]=rig.FindBone("L_UpperArm");
         humerus[1]=rig.FindBone("R_UpperArm");
         clavicles[0]=rig.FindBone("L_Clavicle");
@@ -125,14 +139,22 @@ public partial class PelotonRider : Node3D
         _phase=phase;
         torso.Advance(phase,standing,aerodynamic,delta,Effort,Bend,Pedalling,(float)leftGrip,(float)rightGrip);
         stand=torso.Stand;
-        var shift=torso.HipShift;
-        rig.SetBonePosePosition(pelvis,shift);
+        Fabric?.SetShaderParameter(LeftLeg,torso.Leg(0));
+        Fabric?.SetShaderParameter(RightLeg,torso.Leg(1));
+        Fabric?.SetShaderParameter(Trunk,torso.Breathing);
+        PlaceBone(pelvis,torso.Pelvis);
+        PlaceBone(lumbar,torso.Lumbar);
+        PlaceBone(thoracic,torso.Thoracic);
         PlaceBone(shoulders,torso.Chest,Vector3.Up);
         PlaceBone(neck,torso.Neck);
+        PlaceBone(cervicalMid,torso.CervicalMid);
+        PlaceBone(cervicalUpper,torso.CervicalUpper);
         PlaceBone(head,torso.Head);
         for(int j=0;j<6;j+=3)
         {
             int side=j==0 ? -1 : 1;
+            PlaceBone(blades[j/3],torso.Blade(j/3));
+            PlaceBone(eyes[j/3],torso.Eye(side));
             var (clavicle,arm,forearm)=torso.Arm(side,wristShift[j/3]);
             PlaceBone(clavicles[j/3],clavicle);
             PlaceBone(humerus[j/3],arm);
@@ -143,7 +165,7 @@ public partial class PelotonRider : Node3D
             var cuff=gripRotation[j/3].Slerp(forearm.Basis.GetRotationQuaternion(),.70f);
             rig.SetBonePoseRotation(arms[j+1],cuff);
             rig.SetBonePosePosition(arms[j+1],wrist+wristShift[j/3]-cuff*wrist);
-            var hip=new Vector3(side*.105f,1.005f,.148f)+shift;
+            var hip=torso.Pelvis*new Vector3(side*.105f,1.005f,.148f);
             rig.SetBonePosePosition(legs[j],hip);
             // Add a small lateral knee excursion around the hip–ankle axis.
             // Undo it at the shoe to keep the cleat fixed on the pedal.

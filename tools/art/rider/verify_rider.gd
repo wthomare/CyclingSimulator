@@ -53,6 +53,25 @@ func _verify() -> void:
     if shoulders < 0:
         _fail("Missing shoulder articulation")
         return
+    # Moving an unused bone is invisible. Check the actual imported skin
+    # bindings, including the portrait, independently of the motion tests.
+    var influences={}
+    for section in ["RoadArms","RoadUpper","RoadLower","Portrait","Eyes"]:
+        var part=rider.find_child(section,true,false) as MeshInstance3D
+        for surface in part.mesh.get_surface_count():
+            var data=part.mesh.surface_get_arrays(surface)
+            for index in data[Mesh.ARRAY_WEIGHTS].size():
+                var weight=data[Mesh.ARRAY_WEIGHTS][index]
+                if weight<0 or not is_finite(weight):
+                    _fail("Invalid skin influence in "+section)
+                    return
+                if weight>.01:
+                    var binding=data[Mesh.ARRAY_BONES][index]
+                    influences[part.skin.get_bind_name(binding)]=true
+    for label in ["Lumbar","Thoracic","Neck","CervicalMid","CervicalUpper","L_Scapula","R_Scapula","L_Eye","R_Eye"]:
+        if not influences.has(label):
+            _fail("No skin influence for "+label)
+            return
     for section in ["RoadArms","RoadUpper","RoadLower"]:
         var mesh := (rider.find_child(section,true,false) as MeshInstance3D).mesh
         var found := false
@@ -123,7 +142,61 @@ func _verify() -> void:
     if not _check_load():
         _fail("Dynamic contact or head stabilisation failed")
         return
+    if not _check_activity():
+        _fail("Missing neck mobility, alternating contraction or respiratory recovery")
+        return
     quit(0)
+
+func _check_activity() -> bool:
+    var rider=load("res://rider/PelotonRider.cs").new()
+    root.add_child(rider)
+    var rig=rider.find_child("Skeleton3D",true,false)
+    var head=rig.find_bone("Head")
+    var chest=rig.find_bone("Shoulders")
+    var eye=rig.find_bone("R_Eye")
+    if eye<0: return false
+    var centre=Vector3(.031724,1.498964,-.3652865)
+    var phase=0.
+    var low=INF
+    var high=-INF
+    var amplitude=[0.,0.,0.]
+    var legs=[Vector4.ZERO,Vector4.ZERO]
+    var drift=0.
+    var delay=0.
+    var peaks=[0,0,0]
+    var last=0.
+    for i in 2400:
+        var stage=0 if i<360 else (1 if i<1200 else 2)
+        rider.Pedalling=stage==1
+        rider.Effort=1. if stage==1 else 0.
+        if stage==1: phase=fmod(phase+TAU/48.,TAU)
+        rider.Animate(phase,0.,0.,1./60.)
+        var skull=rig.get_bone_global_pose(head)
+        var relative=(rig.get_bone_global_pose(chest).basis.inverse()*skull.basis).get_euler().x
+        drift=maxf(drift,(skull*centre).distance_to(rig.get_bone_global_pose(eye)*centre))
+        var breath=rider.RespiratoryLoad()
+        if stage==1:
+            low=minf(low,relative)
+            high=maxf(high,relative)
+        if i<360 or (i>=840 and i<1200) or i>=2040:
+            amplitude[stage]=maxf(amplitude[stage],absf(breath.x))
+            if breath.x>0 and last<=0: peaks[stage]+=1
+        if i>=1200 and i<1320: delay=maxf(delay,absf(breath.x))
+        last=breath.x
+        for j in 2:
+            var load=rider.MuscleLoad(j==1)
+            if not load.is_finite(): return false
+            if i>=1260 and load.length()>.001: return false
+            if i>840 and stage==1:
+                legs[j]=legs[j].max(load)
+                if load.x>.65 and rider.MuscleLoad(j==0).x>.08: return false
+    rider.queue_free()
+    print("2400 poses. Neck pitch span deg ",rad_to_deg(high-low)," eye centre drift mm ",drift*1000,
+          " breaths/6s ",peaks," amplitudes ",amplitude," early recovery ",delay," muscle peaks ",legs)
+    for leg in legs:
+        for i in 4:
+            if leg[i]<.75: return false
+    return drift<.0001 and high-low>deg_to_rad(8.) and high-low<deg_to_rad(30.) and amplitude[0]>.25 and amplitude[1]>.90 and delay>.65 and amplitude[2]<.48 and peaks[1]>peaks[0] and peaks[1]>peaks[2]
 
 func _check_load() -> bool:
     # Swing the entire bicycle about the tyres. Measure relative to the road
@@ -174,7 +247,7 @@ func _check_stability() -> bool:
         rider.Effort=.82
         var rig=rider.find_child("Skeleton3D",true,false)
         var bones={}
-        for label in ["Shoulders","Neck","Head","L_Clavicle","R_Clavicle","L_UpperArm","R_UpperArm","L_Elbow","R_Elbow","L_Cuff","R_Cuff"]:
+        for label in ["Pelvis","Lumbar","Thoracic","Shoulders","Neck","CervicalMid","CervicalUpper","Head","L_Clavicle","R_Clavicle","L_UpperArm","R_UpperArm","L_Elbow","R_Elbow","L_Cuff","R_Cuff"]:
             bones[label]=rig.find_bone(label)
             if bones[label]<0: return false
         var dt=1./hz
@@ -195,9 +268,15 @@ func _check_stability() -> bool:
             var skull=rig.get_bone_global_pose(bones.Head)
             var neck=rig.get_bone_global_pose(bones.Neck)
             var c7=Vector3(0,1.346,-.224)
-            var head=Vector3(0,1.433,-.276)
+            var head=Vector3(0,1.452,-.260)
             max_joint=maxf(max_joint,(chest*c7).distance_to(neck*c7))
-            max_joint=maxf(max_joint,(skull*head).distance_to(neck*head))
+            var chain=[rig.get_bone_global_pose(bones.Pelvis),rig.get_bone_global_pose(bones.Lumbar),
+                rig.get_bone_global_pose(bones.Thoracic),chest,neck,rig.get_bone_global_pose(bones.CervicalMid),
+                rig.get_bone_global_pose(bones.CervicalUpper),skull]
+            var pivots=[Vector3(0,1.076,.101),Vector3(0,1.175,.015),Vector3(0,1.264,-.104),
+                c7,Vector3(0,1.385,-.242),Vector3(0,1.423,-.253),head]
+            for j in pivots.size():
+                max_joint=maxf(max_joint,(chain[j]*pivots[j]).distance_to(chain[j+1]*pivots[j]))
             for side in [-1,1]:
                 var prefix="L_" if side<0 else "R_"
                 var arm=rig.get_bone_global_pose(bones[prefix+"UpperArm"])

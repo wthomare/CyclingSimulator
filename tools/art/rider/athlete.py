@@ -95,7 +95,6 @@ def fit(point):
     foot=.47*smooth((k-.84)/.23)
     bone=0 if s<0 else 3
     if y>1.8:
-        swing=smooth((y-2.)/3.5)*(1-smooth((t_arm-.22)/1.58))
         if t_arm>0:
             # Shoulder, elbow and cuff. Keep shared vertices of the sleeve
             # and torso identical, even when only one arm reaches out.
@@ -110,8 +109,20 @@ def fit(point):
             # lower ribs on the thorax. Arm roots meet this field at weight 1.
             shoulder=max(smooth((x-.65)/1.21)*smooth((y-3.85)/1.4),
                          smooth((t_arm+.54)/.54))
-            weights=((7,6,20 if s<0 else 21,0),
-                     (swing*(1-shoulder),1-swing,swing*shoulder,0))
+            lumbar=smooth((y-1.8)/1.28)
+            ribs=smooth((y-2.85)/1.43)
+            chest=smooth((y-4.1)/1.35)
+            if y<3.85 and t_arm<=-.54:
+                weights=((6,22,23,7),(1-lumbar,lumbar-ribs,ribs-chest,chest))
+            else:
+                blade=smooth((.31-z)/.64)*smooth((-t_arm)/.44)
+                # The back of the shoulder slides over the ribs. The front
+                # follows the collarbone all the way to the arm seam.
+                weights=((22 if y<4.1 else 23,23 if y<4.1 else 7,
+                          20 if s<0 else 21,26 if s<0 else 27),
+                         ((1-shoulder)*(1-ribs if y<4.1 else 1-chest),
+                          (1-shoulder)*(ribs if y<4.1 else chest),
+                          shoulder*(1-blade),shoulder*blade))
     else:
         weights=((bone,bone+1,bone+2,6),(1-seat-knee,knee-foot,foot,seat))
     return (s*X,Y,Z),weights,(-px,y,z,t_arm)

@@ -19,7 +19,8 @@ Le clip GLB sert à vérifier les appuis de base. En course, `PelotonRider.Anima
 1. Deux impulsions alternées suivent la phase des pédales. Le transfert de poids déplace le bassin et précède la réponse du thorax. Le niveau d’effort module la respiration, avec une décroissance plus lente que la mise en charge.
 2. Des ressorts à amortissement critique suivent les cibles de position et d’orientation. Chaque sous-pas dure au plus 1/120 s. L’avancement est plafonné à 100 ms pour éviter un rattrapage brutal après un blocage du rendu.
 3. Chaque clavicule pivote près du sternum. Le déplacement de sa main et la charge du côté concerné modifient l’orientation. Le poignet suit la prise calculée sur le cintre. Le coude est placé par intersection de deux sphères avec une direction de flexion préférentielle. La jambe est résolue dans les trois axes, y compris lorsque le bassin oscille de côté.
-4. La base du cou reste attachée au thorax. La longueur de la nuque est fixe. Le crâne compense une partie du roulis du vélo immédiatement et le reste progressivement. Le regard anticipe la direction sur environ 1,1 s, entre 4 et 19 m, dans la limite du tronçon en cours. Les angles et amplitudes sont des choix d’animation à ajuster visuellement.
+4. Les pivots lombaire et thoraciques relient le bassin aux épaules. Trois segments cervicaux gardent chacun leur longueur. Le crâne amortit le roulis du vélo et chaque œil pivote autour de son centre. Le regard anticipe la direction sur environ 1,1 s, entre 4 et 19 m, dans la limite du tronçon en cours.
+5. Le matériau du maillot déplace les sommets le long des normales. Deux vecteurs décrivent la charge des jambes et un troisième porte la respiration et les appuis des bras. Les coordonnées de repos UV et UV2 localisent les déformations. Les mains et les chaussures conservent leurs matériaux.
 
 La distinction entre posture du tronc et sollicitations des bras s’appuie sur des [travaux sur la posture du haut du corps](https://pubmed.ncbi.nlm.nih.gov/31718522/) et sur [l’influence de la position et de la puissance sur les membres supérieurs](https://pubmed.ncbi.nlm.nih.gov/26575861/). Le solveur constitue une approximation visuelle. Il ne reconstitue ni les forces articulaires du joueur ni une capture de ses gestes.
 
@@ -27,10 +28,10 @@ Après import, `verify_rider.gd` teste aussi 4 200 poses à 30, 60 et 120 Hz et 
 
 ```powershell
 & $godot --path src/Game --rendering-method mobile --resolution 1920x1080 --script (Resolve-Path tools/art/rider/motion.gd).Path -- --ride-smoke
-ffmpeg -n -framerate 60 -i (Join-Path $dir.FullName 'body%04d.jpg') -frames:v 1440 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709' -vcodec libx264 -preset fast -crf 17 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart -an (Join-Path $dir.FullName 'Cycliste.mp4')
+ffmpeg -n -framerate 60 -i (Join-Path $dir.FullName 'body%04d.jpg') -frames:v 1800 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709' -vcodec libx264 -preset fast -crf 17 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart -an (Join-Path $dir.FullName 'Cycliste.mp4')
 ```
 
-Le film de 24 s utilise une caméra de démonstration et des valeurs de pente et de cadence imposées. Ajouter `--proof` après `--ride-smoke` pour produire seulement seize vues de contrôle.
+Le film de 30 s utilise six cadrages fixes et des valeurs de pente et de cadence imposées. Ajouter `--proof` après `--ride-smoke` pour produire seulement vingt vues de contrôle. [Protocole des 2 400 poses supplémentaires](../../../docs/CORPS_1_5.md).
 
 ### Les mains sur le haut du cintre
 

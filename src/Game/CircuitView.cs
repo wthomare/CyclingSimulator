@@ -116,6 +116,7 @@ public partial class CircuitView : SubViewportContainer
             Position = new(0,.019f,(frontZ+rearZ)*.5f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         assembly.AddChild(avatar);
         neon.Fit(assembly);
+        avatar.Fabric=neon.Kit;
         rider.AddChild(lighting);
         lighting.Configure(gates);
         rider.AddChild(camera);

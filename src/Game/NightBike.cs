@@ -10,6 +10,7 @@ internal sealed class NightBike
     private readonly List<OmniLight3D> bounce=[];
     private MultiMeshInstance3D ribbons=null!, particles=null!;
     private readonly ShaderMaterial kit=new();
+    internal ShaderMaterial Kit=>kit;
     private readonly HashSet<StandardMaterial3D> threads=[];
     private Color? rimHue;
     private float speed,effort,boost,wind;

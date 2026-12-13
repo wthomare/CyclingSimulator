@@ -1,5 +1,7 @@
 # Dossier technique 1.5.0 · Chrono
 
+Ce relevé concerne le premier installateur du dossier **CHRONO**. Pour la révision du cycliste au même numéro de version, voir les [contrôles et empreintes du dossier CORPS](CORPS_1_5.md).
+
 ## Décisions du 13 décembre 2026
 
 **D01 · Temps de référence.** Le domaine C# suit le décalage sur le tronçon orienté et la distance cumulée de la sortie. Un franchissement fractionne la seconde de mesure et pondère les watts sur la durée réellement passée dans le secteur. La référence est classée par révision du tracé, lien et source de mesure. Le champion simulé et le champion Bluetooth peuvent donc différer. Un nouveau tracé nécessitera une autre révision. La position du chevron vient de l’interpolation inverse des temps enregistrés. Cette trace compacte sert de repère de rythme, sans prétendre reproduire chaque mouvement.

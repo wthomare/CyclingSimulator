@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Studio pass for inspecting the real avatar rig, twice through each transfer.
+# Hold the camera still for each pose to distinguish body motion from camera travel.
 # Uses only the scene, no activity store and no sensor. The legacy ring is
 # a moving background. Grade and cadence below are scripted pose inputs.
 func _initialize():
@@ -33,14 +33,14 @@ func capture():
     var dt=1./60.
     var bank=0.
     var frames=0
-    var marks=[0,125,236,295,404,532,648,750,827,905,988,1065,1140,1207,1300,1438]
-    for i in range(-120,1440):
+    var marks=[0,125,168,236,295,404,532,648,750,827,905,988,1065,1140,1207,1300,1438,1540,1670,1798]
+    for i in range(-120,1800):
         var t=i*dt
         var stand=smoothstep(10.,11.,t)*(1.-smoothstep(15.,16.,t))
-        var low=smoothstep(18.,19.,t)
-        var rpm=lerp(84.,66.,stand)+7.*low
+        var low=smoothstep(18.,19.,t)*(1.-smoothstep(23.,24.,t))
+        var rpm=(lerp(84.,66.,stand)+7.*low)*(1.-smoothstep(23.,24.,t))
         var speed=lerp(7.,4.6,stand)+5.*low
-        var grade=6. if t>=5. and t<16. else (-7. if t>=16. else 0.)
+        var grade=6. if t>=5. and t<16. else (-7. if t>=16. and t<23. else 0.)
         phase=fmod(phase+rpm*TAU/3600.,TAU)
         distance+=dt*speed
         var a=distance/110.
@@ -49,42 +49,38 @@ func capture():
         bank=lerpf(bank,.046*stand*sin(phase),1.-exp(-5.*dt))
         assembly.rotation.z=bank
         human.Bend=bank
-        human.Effort=.52+.43*stand-.27*low
-        human.Pedalling=true
+        human.Effort=.62+.35*stand+.17*low if rpm>0. else 0.
+        human.Pedalling=rpm>0.
         human.FollowBars(grade,speed,true,stand>.05,dt)
         human.Animate(phase,stand,low,dt)
         bike.set_motion(distance,phase)
         if light!=null: light.Travel(distance,null)
         var eye: Vector3
         var target: Vector3
-        if t<4:
-            var u=smoothstep(-.4,4.4,t)
-            var bearing=lerpf(-.72,1.25,u)
-            eye=Vector3(.80*cos(bearing),1.652+.092*u,-.304+.8*sin(bearing))
-            target=Vector3(0,1.47,-.305)
-            camera.fov=27
-        elif t<8:
-            var u=smoothstep(3.5,8.5,t)
-            eye=Vector3(.005+.153*u,1.29-.235*u,-.91)
-            target=Vector3(0,.962-.038*u,-.465)
-            camera.fov=33
+        if t<6:
+            eye=Vector3(.92,1.52,-.58)
+            target=Vector3(0,1.385,-.265)
+            camera.fov=31
         elif t<10:
-            var u=smoothstep(7.5,10.5,t)
-            eye=Vector3(.018+.038*u,1.232,-.324)
-            target=Vector3(0,.923,-.446)
-            camera.fov=43
-        elif t<17:
-            var u=smoothstep(9.,18.,t)
-            var bearing=lerpf(1.44,.05,u)
-            eye=Vector3(2.4*cos(bearing),1.55-.38*u,2.4*sin(bearing))
-            target=Vector3(0,1.017,-.142)
-            camera.fov=38
-        else:
-            var u=smoothstep(16.5,24.5,t)
-            var bearing=lerpf(-1.13,1.1,u)
-            eye=Vector3(2.48*cos(bearing),1.13+.48*u,2.48*sin(bearing))
+            eye=Vector3(1.58,1.26,-1.34)
+            target=Vector3(0,1.20,-.192)
+            camera.fov=33
+        elif t<16:
+            eye=Vector3(.49,1.39,1.76)
+            target=Vector3(0,1.115,-.142)
+            camera.fov=36
+        elif t<20:
+            eye=Vector3(2.48,1.13,-.41)
             target=Vector3(0,.841,-.092)
             camera.fov=41
+        elif t<24:
+            eye=Vector3(1.46,.65,.36)
+            target=Vector3(0,.637,.04)
+            camera.fov=39
+        else:
+            eye=Vector3(.85,1.59,.48)
+            target=Vector3(0,1.328,-.217)
+            camera.fov=35
         camera.near=.03
         camera.position=eye+human.position
         camera.basis=Basis.looking_at(target-eye)
