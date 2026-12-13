@@ -8,9 +8,14 @@ Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel
 
 **[Guide de la sortie et méthodes de calcul](docs/VERSION_1_4.md)** · Une seule installation réunit les chantiers 1.1, 1.2 et 1.4. Les extensions du monde et la refonte des menus restent pour la suite.
 
-- Dans **Préparation → Matériel**, la difficulté de pente démarre à 25 %. La consigne du Tacx est progressive et plafonnée à ±2 %. Le relief complet détermine la vitesse. Le mode ERG allège la charge à basse cadence et conserve le plafond de 350 W.
+- En sortie libre Bluetooth, pédale entre 50 et 250 tr/min avec une mesure de puissance puis choisis **Suivre la pente** dans le cockpit ou en immersion. Le relief complet détermine toujours la vitesse. **Pente confirmée** indique la consigne acceptée par le Tacx. Avec la difficulté initiale de 25 % dans **Préparation → Matériel**, +2,2 % donne environ +0,55 % après la montée progressive. Le plafond reste à ±2 %. Après une pause, le suivi reste désactivé jusqu’au prochain clic.
+- Dans **Affichage**, choisis l’écran, le mode de fenêtre, la qualité, les halos et la portée de la mini-carte (650 m, 1,3 km par défaut ou 2,6 km). Clique sur **Appliquer** pour conserver ces préférences. F11 permet aussi de rouler en immersion dans une fenêtre.
 - En immersion, les épaules accompagnent l’effort, les manivelles se placent à l’horizontale en roue libre et le faisceau éclaire la chaussée. La physique tient compte de l’inertie des roues et lisse le freinage en virage.
 - **Performance** compare la charge récente à quatre semaines de référence et les puissances sur deux périodes de 28 jours. Sélectionner une sortie affiche sa régularité, la précision ERG et la dérive du rapport watts/bpm si les mesures sont suffisantes.
+
+| Vue guidon et mini-carte large | Choix du moniteur | Couronne de fourche |
+| --- | --- | --- |
+| ![Vue guidon](docs/apercus/immersion-1.4.0.jpg) | ![Réglages graphiques](docs/apercus/affichage-1.4.0.jpg) | ![Jonction du cadre et de la fourche](docs/apercus/fourche-1.4.0.jpg) |
 
 ### Le vélo en détail · révision de la 1.4.0
 
@@ -44,13 +49,15 @@ Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercu
 
 ### Contrôles du 13 décembre 2026
 
-Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision avec cintre intégré a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 114 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+Compilation sans avertissement, **124 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision Affichage a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 118 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
 
-Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité des mains sur 97 poses, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,682 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 489 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité des mains sur 97 poses, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,688 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 491 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
 
 Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
 
-Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · potence intégrée et bases de 445 mm · SHA-256 `43F844EC65F81452B920C3FA2F990D14AA2B17F82F445522FF1D2F4679F3423A`
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision Affichage · SHA-256 `61E9ACCE80D1E794C2A18CA9CB0BC42A6CA2B42CB623CAE943C3CF1524B9938F`
+
+Le scénario `tools/art/verify_display.gd` a vérifié le plein écran en 3440 × 1440 sur le second écran, la restauration au lancement suivant et l’immersion en fenêtre 1920 × 1080 sur le premier écran. Pour le rejouer, utiliser le même principe de dossier isolé que pour `verify_ride.gd`, avec `-- --ride-smoke --display-test`, puis ajouter `--restore` au second lancement dans le même dossier. Les préférences du test restent dans ce dossier.
 
 ## 1.0.0 · La nuit des cols
 

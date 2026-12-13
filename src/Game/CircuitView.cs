@@ -133,6 +133,8 @@ public partial class CircuitView : SubViewportContainer
     private double velocity,pitch;
     private bool automatic;
     private FrameBudget budget=new();
+    internal void Glow(bool enabled)=>environment.GlowEnabled=enabled;
+
     public void Quality(int level)
     {
         automatic=level==3;
@@ -293,6 +295,7 @@ public partial class CircuitView : SubViewportContainer
         if (cameraMode != FirstPerson)
         {
             avatar.SetFirstPerson(FirstPerson);
+            neon.HandlebarView(FirstPerson);
             bike.Call(SetFirstPerson, FirstPerson);
             cameraMode = FirstPerson;
         }

@@ -7,6 +7,7 @@ uniform sampler2D number_plate : source_color, filter_linear_mipmap, repeat_disa
 uniform vec3 steel = vec3(.055,.107,.166);
 const vec3 ink = vec3(.009,.016,.034);
 uniform vec3 aqua = vec3(.013,.71,1.0);
+uniform bool handlebar_view = false;
 
 float line(float d,float width) {
     float pixel = max(.001, fwidth(d)*.62);
@@ -18,6 +19,9 @@ void fragment() {
     float y=UV.y;
     float z=UV2.x;
     float arm=UV2.y;
+    // The elbow is at 1.0 in the rest pose. Keep only the forearm in
+    // the cockpit so the moving sleeve cannot cross the near plane.
+    if (handlebar_view && arm < 1.08) discard;
     float back=1.0-smoothstep(-.4,.15,z);
     float knit=1.0;
     float glow=0.0;

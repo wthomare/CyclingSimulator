@@ -76,20 +76,7 @@ public partial class RideScreen
         bool forward=RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
         quality.TooltipText=forward ? "Forward+  ·  Ultra active les reflets et l’occlusion ambiante" :
             "Qualité graphique  ·  Pour les reflets avancés, utiliser le raccourci Ultra du menu Démarrer.";
-        int level=forward ? 2 : 3;
-        string configPath="user://graphics.cfg";
-        bool persist=!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal));
-        var settings=new ConfigFile();
-        if(persist && !forward && settings.Load(configPath)==Error.Ok)
-            level=Math.Clamp(settings.GetValue("video","quality",3).AsInt32(),0,3);
-        quality.Select(level);
-        circuit.Quality(level);
-        quality.ItemSelected+=index=>{
-            circuit.Quality((int)index);
-            if(!persist || forward) return;
-            settings.SetValue("video","quality",(int)index);
-            if(settings.Save(configPath)!=Error.Ok) quality.TooltipText="Réglage temporaire · sauvegarde indisponible";
-        };
+        ConfigureGraphics(forward);
         stage.AddChild(overlay);
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         HBoxContainer Floating(int x,int width,Color hue)
@@ -163,7 +150,12 @@ public partial class RideScreen
         message.AddChild(overlayState);
         var map=new Button { Name="OverlayMap",Text="Parcours" };
         map.Pressed+=()=>Navigate(3);
-        actions.AddChild(map);
+        map.AddThemeStyleboxOverride("normal",glass);
+        Place(overlay,map,LayoutPreset.TopRight,-310,289,138,39);
+        var display=new Button { Name="OverlayDisplay",Text="Affichage" };
+        display.Pressed+=()=>Navigate(6);
+        display.AddThemeStyleboxOverride("normal",glass);
+        Place(overlay,display,LayoutPreset.TopRight,-162,289,138,39);
     }
     private void SetImmersion(bool enabled)
     {
@@ -183,11 +175,11 @@ public partial class RideScreen
         fork.OffsetBottom-=shift;
         lap.OffsetTop-=shift;
         lap.OffsetBottom-=shift;
-        bool windowedTest=DisplayServer.GetName()=="headless" || OS.GetCmdlineUserArgs().Contains("--ride-smoke");
+        bool switchMode=displayMode==0 && !graphicsTest;
         if(enabled)
         {
             // Keep the original controls and callbacks, including immediate cancellation of the BLE command.
-            foreach(var item in new Control[]{turn,adjustments,release,buttons})
+            foreach(var item in new Control[]{turn,adjustments,grade,release,buttons})
             {
                 moved.Add((item,item.GetParent(),item.GetIndex()));
                 item.Reparent(actions,false);
@@ -195,7 +187,7 @@ public partial class RideScreen
             previousWindow=GetWindow().Mode;
             previousResolution=GetWindow().ContentScaleSize;
             GetWindow().ContentScaleSize=new(1920,1080);
-            if(!windowedTest) GetWindow().Mode=Window.ModeEnum.Fullscreen;
+            if(switchMode) GetWindow().Mode=Window.ModeEnum.Fullscreen;
             UpdateImmersion();
         }
         else
@@ -207,9 +199,8 @@ public partial class RideScreen
                 parent.MoveChild(item,index);
             }
             moved.Clear();
-            release.Show();
             GetWindow().ContentScaleSize=previousResolution;
-            if(!windowedTest) GetWindow().Mode=previousWindow;
+            if(switchMode) GetWindow().Mode=previousWindow;
         }
     }
 
@@ -228,7 +219,6 @@ public partial class RideScreen
         overlayForecast.Text="1 KM    /    "+forecast.Text;
         overlayForecast.AddThemeColorOverride("font_color",forecast.GetThemeColor("font_color"));
         nextKm.Observe(view.Circuit);
-        release.Visible=ergRow.Visible || !release.Disabled;
         string state=ergRow.Visible ? ergState.Text : "";
         overlayState.Text=string.Join("    /    ",new[]{linkState.Text,status.Text,state}.Where(t=>t.Length>0));
         overlayInterval.Text=view.Plan==null ? "" : intervalLine.Text+"    ·    "+nextLine.Text;

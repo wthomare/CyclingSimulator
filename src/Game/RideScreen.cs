@@ -23,7 +23,8 @@ public partial class RideScreen : MarginContainer
     private readonly HBoxContainer adjustments = new();
     private readonly OptionButton completed = new();
     private readonly SpinBox rpe = new() { MinValue=0, MaxValue=10, Step=1 };
-    private readonly Button grade = new() { Text="Suivre la pente du circuit" };
+    private readonly Button grade = new() { Name="FollowGrade", Text="Suivre la pente", Visible=false,
+        TooltipText="Sortie libre · pédale à 50 tr/min minimum. Difficulté réglable dans Préparation, rubrique Matériel." };
     private readonly SpinBox difficulty=new() {Name="GradeDifficulty",MinValue=0,MaxValue=100,
         Value=RoadDynamics.DefaultDifficulty,Step=1,Suffix="%",CustomMinimumSize=new(125,0),
         TooltipText="À 25 %, une montée à 6 % demande 1,5 % au trainer. La vitesse du vélo reste calculée sur 6 %."};
@@ -325,10 +326,12 @@ public partial class RideScreen : MarginContainer
         grade.Text=$"Suivre la pente · {difficulty.Value:0} %";
         targetRow.Visible = !bluetooth && view.Plan is null;
         var limits = view.Erg?.Limits;
-        ergRow.Visible = bluetooth ? (limits is not null || busy || !string.IsNullOrEmpty(view.Erg?.Message)) : view.Plan is not null;
-        ergWatts.Visible=view.Plan is null;
-        grade.Visible=bluetooth && limits?.SupportsGrade==true && (view.Plan is null || view.Training.Index>=view.Plan.Steps.Length);
-        grade.Disabled=view.Trainer?.Watts is null || !view.Riding || busy || view.Trainer?.CadenceRpm is not (>=50 and <=250);
+        bool freeRide=view.Plan is null || view.Training.Index>=view.Plan.Steps.Length;
+        ergRow.Visible = bluetooth ? (view.Riding || limits is not null || busy || !string.IsNullOrEmpty(view.Erg?.Message)) : view.Plan is not null;
+        arm.Visible=!bluetooth || limits is not null;
+        ergWatts.Visible=view.Plan is null && arm.Visible;
+        grade.Visible=bluetooth && limits?.SupportsGrade==true && freeRide && !busy && !view.WorkoutErg;
+        grade.Disabled=difficulty.Value==0 || view.Trainer?.Watts is null || !view.Riding || busy || view.Trainer?.CadenceRpm is not (>=50 and <=250);
         if (limits != shownLimits && limits is not null)
         {
             ergWatts.MinValue = limits.Minimum;
@@ -339,10 +342,15 @@ public partial class RideScreen : MarginContainer
         arm.Disabled = !view.Riding || busy || (bluetooth && (view.Trainer?.Watts is null || limits is null || view.Trainer?.CadenceRpm is not (>= 50 and <= 250))) ||
             (view.Plan is not null && (view.WorkoutErg || view.Training.Target(view.Plan) is null));
         release.Disabled = !busy && !view.WorkoutErg;
+        release.Visible = !release.Disabled;
         release.Text=view.Erg?.Grade==true ? "Arrêter la pente" : "Arrêter l’ERG";
         ergState.Text = view.Erg?.Applied is {} w && busy && view.Erg.Message != "Arrêt en cours…"
-            ? view.Erg.Grade ? $"{w/100.0:F2} % acquittés" : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
-        if (limits is not null && ergState.Text.Length == 0 && arm.Disabled && !busy)
+            ? view.Erg.Grade ? $"Pente confirmée · {w/100.0:+0.00;−0.00;0.00} %" : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
+        if (bluetooth && freeRide && view.Riding && !busy && ergState.Text.Length==0)
+            ergState.Text=limits?.SupportsGrade!=true ? "Lecture seule · suivi de pente indisponible" :
+                difficulty.Value==0 ? "Pente inactive · difficulté à 0 %" :
+                grade.Disabled ? "Pente inactive · puissance et 50 à 250 tr/min requis" : "Lecture seule · pente inactive";
+        else if (limits is not null && ergState.Text.Length == 0 && arm.Disabled && !busy)
             ergState.Text = view.Riding ? view.Trainer?.Watts is null ? "Puissance indisponible" : "Cadence requise · 50 à 250 tr/min" : "Disponible pendant la sortie";
         trace.Observe(view.Trainer?.Watts);
         status.Text = !view.HasRide && bluetooth && !view.CanStart ? "En attente de mesures" : view.Status;

@@ -111,7 +111,7 @@ wheel('FrontWheel',front,false);wheel('RearWheel',rear,true);
 // Matched control curves also define the pinstripe position; it cannot float off the paint.
 const contours=[
     // outer Z/Y, inner Z/Y, side half-width
-    [-.381,.844,-.310,.794,.024],[-.396,.819,-.319,.767,.025],[-.427,.724,-.349,.710,.027],
+    [-.381,.844,-.310,.794,.024],[-.396,.819,-.319,.767,.025],[-.421,.735,-.343,.723,.028],
     [-.352,.673,-.272,.656,.026],[-.214,.510,-.171,.550,.024],[-.087,.357,-.071,.443,.029],
     [-.030,.286,-.015,.399,.037],[.012,.274,.006,.405,.039],[.044,.310,.022,.459,.034],
     [.094,.452,.067,.570,.023],[.126,.608,.103,.701,.018],[.151,.735,.096,.754,.018],
@@ -157,19 +157,48 @@ function livery(first,last,lo,hi,mat,side){
     }
 }
 for(const s of [-1,1]){
-    livery(7,28,.26,t=>.28+.51*Math.sin(Math.PI*t*.84),'graphite',s);
-    livery(8,26,.17,t=>.181+.088*Math.sin(Math.PI*t),'light',s);
+    livery(10,28,.26,t=>.28+.51*Math.sin(Math.PI*t*.84),'graphite',s);
+    livery(11,26,.17,t=>.181+.088*Math.sin(Math.PI*t),'light',s);
     livery(42,53,.28,t=>.30+.24*Math.sin(Math.PI*t),'pearl',s);
     livery(57,65,.40,.48,'light',s);
 }
 // The fork blades and dropped stays are lofted airfoils, rounded at the front with a sharp trailing edge.
 const aero=[[1,0],[.91,.54],[.63,.88],[.26,1],[-.13,.97],[-.52,.78],[-.82,.48],[-.98,.16],[-1,-.16],
     [-.83,-.48],[-.56,-.68],[-.25,-.86],[0,-1],[.30,-.85],[.63,-.69],[.90,-.43]];
+// Headset bearing and seal perpendicular to the steering axis.
+const bearing=(y,w,d)=>[0,y,-.395+(y-.72)*.32,w,d];
+loft(frame,'lacquer',[bearing(.756,.022,.028),bearing(.740,.027,.032),
+    bearing(.725,.029,.035),bearing(.721,.0285,.0345)], [1,0,0],ellipse(32,.86));
+loft(frame,'graphite',[bearing(.722,.028,.034),bearing(.718,.028,.034),
+    bearing(.710,.024,.030),bearing(.704,.017,.024)], [1,0,0],ellipse(32,.86));
+loft(frame,'darkmetal',[bearing(.721,.0285,.0345),bearing(.720,.029,.035),
+    bearing(.719,.029,.035),bearing(.718,.0285,.0345)],[1,0,0],ellipse(32,.86));
+// Sweep a single continuous arch from dropout to dropout. Orient each
+// section explicitly to keep the crown flush and symmetrical over the tyre.
+function fork(){
+    const half=spline([[0,.705,-.400,.014,.034,90],[.014,.704,-.400,.014,.033,74],
+        [.024,.699,-.402,.014,.031,42],[.032,.684,-.407,.014,.029,17],
+        [.038,.657,-.419,.013,.028,8],[.048,.603,-.442,.012,.026,6],
+        [.054,.464,-.511,.010,.019,0],[.050,front[1],front[2],.010,.014,0]],5);
+    const rows=[...half.slice(1).reverse().map(([x,y,z,w,d,a])=>[-x,y,z,w,d,180-a]),...half];
+    const pts=[],uv=[],idx=[],n=24;
+    for(const [i,[x,y,z,w,d,a]] of rows.entries()){
+        const angle=a*tau/360;
+        for(let j=0;j<n;j++){
+            const t=j*tau/n, u=Math.cos(t)*w*(1-.12*Math.sin(t)), v=Math.sin(t)*d;
+            pts.push([x+u*Math.cos(angle),y+u*Math.sin(angle)-.32*v,z+v]);
+            uv.push([i/5,j/n*2]);
+            const k=i*n+j,l=i*n+(j+1)%n;
+            if(i)idx.push(k-n,l-n,k,k,l-n,l);
+        }
+    }
+    const last=pts.length-n;
+    for(let i=1;i<n-1;i++)idx.push(0,i+1,i,last,last+i,last+i+1);
+    geometry(frame,'lacquer',pts,idx,uv);
+}
+fork();
 for(const s of [-1,1]){
     const reflected=r=>r.map(([x,y,z,w,d])=>[x*s,y,z,w,d]);
-    const tip=[.050,front[1],front[2],.010,.014];
-    loft(frame,'lacquer',reflected([[.012,.726,-.387,.017,.031],[.035,.683,-.405,.015,.028],[.048,.603,-.442,.012,.026],
-        [.054,.464,-.511,.010,.019],tip]),[1,0,0],aero);
     loft(frame,'graphite',reflected([[.036,.683,-.413,.015,.015],[.049,.603,-.451,.012,.017],[.055,.50,-.501,.010,.014],
         [.053,.426,-.545,.009,.010]]),[1,0,0],aero);
     loft(frame,'light',reflected([[.052,.665,-.415,.001,.001],[.061,.603,-.444,.0018,.002],

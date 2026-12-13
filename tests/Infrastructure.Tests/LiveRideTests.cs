@@ -9,6 +9,42 @@ namespace CyclingSimulator.Tests;
 public sealed class LiveRideTests
 {
     [Fact]
+    public async Task FreeRideRequiresAnExplicitGradeRequestAndTrainerSupport()
+    {
+        string folder=Directory.CreateTempSubdirectory("grade-control-").FullName;
+        var clock=new Clock();
+        var feed=new BluetoothFeed(clock);
+        try
+        {
+            using var store=new RideStore(folder);
+            var ride=new RideSession(store,clock,MeasurementSource.Bluetooth);
+            ride.Select(MeasurementSource.Bluetooth,feed);
+            feed.OfferErg(new(0,350,1),(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+            feed.Bike(new(19,77,100));
+            ride.Resume();
+            ride.StartGrade();
+            Assert.False(feed.Erg.Busy);
+            feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+            ride.Tick();
+            Assert.False(feed.Erg.Busy);
+            feed.Bike(new(19,49,100));
+            ride.StartGrade();
+            Assert.False(feed.Erg.Busy);
+            feed.Bike(new(19,77,100));
+            ride.StartGrade();
+            Assert.True(feed.Erg.Grade);
+            Assert.Null(feed.Erg.Applied);
+            feed.Applied(55);
+            Assert.Equal(55,ride.View.Erg?.Applied);
+            Assert.Equal(.55,RoadDynamics.TrainerGrade(2.2,RoadDynamics.DefaultDifficulty),6);
+            ride.Pause();
+            await ride.StandDown();
+            Assert.Null(feed.Erg.Applied);
+        }
+        finally { await feed.StandDown(); Directory.Delete(folder,true); }
+    }
+
+    [Fact]
     public async Task GradeFactorIsLockedWhileArmedAndNeverChangesRoutePhysics()
     {
         string folder=Directory.CreateTempSubdirectory("grade-factor-").FullName;
@@ -24,7 +60,11 @@ public sealed class LiveRideTests
             feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
             feed.Bike(new(19,80,200));
             ride.Resume();
+            Assert.False(feed.Erg.Busy);
+            ride.StartGrade(0);
+            Assert.False(feed.Erg.Busy);
             ride.StartGrade(20);
+            Assert.True(feed.Erg.Grade);
             ride.StartGrade(100);
             bool nonzero=false;
             for(int i=0;i<60;i++)

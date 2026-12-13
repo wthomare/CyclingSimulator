@@ -65,6 +65,25 @@ func exercise():
         quit(8)
         return
     await capture("guidon")
+    var upper := assembly.find_child("RoadUpper",true,false) as MeshInstance3D
+    var legs := assembly.find_child("RoadLower",true,false) as MeshInstance3D
+    var arms := assembly.find_child("RoadArms",true,false) as MeshInstance3D
+    var kit: ShaderMaterial
+    for i in arms.mesh.get_surface_count():
+        if arms.get_active_material(i) is ShaderMaterial:
+            kit=arms.get_active_material(i)
+    for i in 12:
+        await create_timer(.15).timeout
+        if upper.visible or legs.visible or not arms.visible or not kit or not kit.get_shader_parameter("handlebar_view"):
+            quit(10)
+            return
+        if i%3==0:
+            await capture("guidon"+str(i))
+    find_control("RideCamera").button_pressed=false
+    await create_timer(.3).timeout
+    if not upper.visible or not legs.visible or kit.get_shader_parameter("handlebar_view"):
+        quit(11)
+        return
     find_control("Fin").pressed.emit()
     await create_timer(.7).timeout
     find_control("Nav4").pressed.emit()

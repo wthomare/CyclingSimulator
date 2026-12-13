@@ -29,6 +29,8 @@ internal sealed class NightBike
         }
     }
 
+    internal void HandlebarView(bool enabled)=>kit.SetShaderParameter("handlebar_view",enabled);
+
     public void Fit(Node3D assembly)
     {
         rim.Shader=GD.Load<Shader>("res://bike/turbine.gdshader");

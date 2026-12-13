@@ -6,6 +6,12 @@ public partial class CircuitMap : Control
 {
     private Navigation cursor=Navigation.Start(0);
     public bool Preview { get; init; }
+    private int range=2;
+    public void SetRange(int index)
+    {
+        range=1<<Math.Clamp(index,0,2);
+        QueueRedraw();
+    }
     public void Observe(Navigation next)
     {
         if(Preview ? cursor.Route==next.Route : cursor==next) return;
@@ -28,7 +34,7 @@ public partial class CircuitMap : Control
         var origin=new Vector2(Size.X*.50f,Size.Y*.67f);
         var right=new Vector2(here.Right.X,here.Right.Z)*cursor.Sign;
         var back=new Vector2(-right.Y,right.X);
-        float zoom=Size.Y/650;
+        float zoom=Size.Y/(650*range);
         if(world) { DrawWorld(here); return; }
         if(Preview)
         {
@@ -88,18 +94,18 @@ public partial class CircuitMap : Control
             Vector2[] ahead=new Vector2[126];
             for(int i=0;i<ahead.Length;i++)
             {
-                var p=cursor.Travel(i*4);
+                var p=cursor.Travel(i*4*range);
                 ahead[i]=Project(p.Way().Road.At(p.Offset));
             }
             DrawPolyline(ahead,new("#111920"),8,true);
             DrawPolyline(ahead,RideStyle.Lime,4,true);
-            if(cursor.Remaining()<420)
+            if(cursor.Remaining()<420*range)
             {
                 var node=Project(cursor.Way().Road.At(cursor.Way().Reverse.Entry));
                 DrawCircle(node,5,RideStyle.Paper,true,-1,true);
             }
-            DrawString(RideStyle.Digits,new(10,19),"100 m",HorizontalAlignment.Left,-1,14,RideStyle.Paper);
-            DrawLine(new(10,24),new(10+100*zoom,24),RideStyle.Paper,2);
+            DrawString(RideStyle.Digits,new(10,19),$"{100*range} m",HorizontalAlignment.Left,-1,14,RideStyle.Paper);
+            DrawLine(new(10,24),new(10+100*range*zoom,24),RideStyle.Paper,2);
         }
         var mark=Project(here);
         DrawCircle(mark,10,new("#051125"),true,-1,true);

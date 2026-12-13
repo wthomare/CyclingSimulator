@@ -111,7 +111,7 @@ public class RideSession
     public void StartGrade(int percent=RoadDynamics.DefaultDifficulty)
     {
         if ((plan is null || training.Index>=plan.Steps.Length) && liveRunning &&
-            percent is >=0 and <=100 && feed?.EnableErg(0,true)==true)
+            percent is >0 and <=100 && feed?.EnableErg(0,true)==true)
             difficulty=percent;
     }
 

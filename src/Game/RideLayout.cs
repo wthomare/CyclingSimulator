@@ -11,7 +11,7 @@ public partial class RideScreen
     private readonly Label intervalLine=new(), nextLine=new(), linkState=new();
     private readonly RouteProfile elevation=new();
     private readonly IntervalChart workoutChart=new();
-    private readonly Button[] navigation=new Button[6];
+    private readonly Button[] navigation=new Button[7];
     private readonly Button camera=new(){Name="RideCamera",Text="Vue guidon",ToggleMode=true};
     private readonly Button setupLink=new(){Text="Choisir les capteurs"};
     private readonly HBoxContainer buttons=new(), sendRow=new();
@@ -32,6 +32,8 @@ public partial class RideScreen
         catalogue.Visible=index==3;
         performance.Visible=index==4;
         connections.Visible=index==5;
+        graphics.Visible=index==6;
+        if(index==6) ShowGraphics();
         if(index==4) RefreshPerformance();
         for(int i=0;i<navigation.Length;i++)
         {
@@ -39,7 +41,7 @@ public partial class RideScreen
             btn.SetPressedNoSignal(i==index);
             btn.AddThemeColorOverride("font_pressed_color",Lime);
         }
-        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",4=>"Performance",5=>"Synchronisation",_=>displayed?.Plan?.Name ?? "Sortie libre"};
+        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",4=>"Performance",5=>"Synchronisation",6=>"Affichage",_=>displayed?.Plan?.Name ?? "Sortie libre"};
     }
     private static VBoxContainer ScrollPage(ScrollContainer scroll)
     {
@@ -87,7 +89,7 @@ public partial class RideScreen
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         nav.AddChild(Text("CyclingSimulator",26,Paper,Display));
         nav.AddChild(Spacer());
-        string[] names=["Cockpit","Préparation","Historique","Parcours","Performance","Synchro"];
+        string[] names=["Cockpit","Préparation","Historique","Parcours","Performance","Synchro","Affichage"];
         var group=new ButtonGroup();
         for(int i=0;i<names.Length;i++)
         {
@@ -126,6 +128,7 @@ public partial class RideScreen
         body.SizeFlagsVertical=SizeFlags.ExpandFill;
         body.AddThemeConstantOverride("separation",16);
         BuildStage(body);
+        BuildGraphics(page);
         BuildTelemetry(body);
 
         var controls=Strip(cockpit);

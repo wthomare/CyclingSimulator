@@ -87,7 +87,7 @@ func exercise():
             " draw calls ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
         print("Immersive frames ",times.size()," p95 ms ",times[int(times.size()*.95)]/1000.0)
     await shot("speed")
-    for item in ["Fin","Pause","DemiTour","OverlayMap","Quality","RideCamera"]:
+    for item in ["Fin","Pause","DemiTour","OverlayMap","OverlayDisplay","Quality","RideCamera"]:
         var rect=find(item).get_global_rect()
         check(Rect2(Vector2.ZERO,Vector2(1920,1080)).encloses(rect),"Clipped "+item)
     if passage:
