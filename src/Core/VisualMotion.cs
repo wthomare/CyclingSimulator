@@ -43,6 +43,28 @@ public readonly record struct CameraMotion(double Rush,double Bank)
     }
 }
 
+public static class WheelMotion
+{
+    // Monotone cubic interpolation between consecutive one-second samples.
+    // Keep the distance and end points exact even across a sudden stop.
+    public static double Distance(double metres,double entry,double exit,double fraction)
+    {
+        double t=Math.Clamp(fraction,0,1);
+        double a=Math.Clamp(entry,0,2*metres);
+        double b=Math.Clamp(exit,0,2*metres);
+        return t*(a*(1-t)*(1-t)+metres*t*(3-2*t)-b*t*(1-t));
+    }
+
+    public static double Pedal(double phase,double rpm,double speed,double seconds)
+    {
+        if(rpm>0) return (phase+rpm*Math.Tau*seconds/60)%Math.Tau;
+        if(speed<2) return phase;
+        // Settle at the next horizontal pair of cranks without turning backwards.
+        double ahead=Math.PI/2+Math.Ceiling((phase-Math.PI/2)/Math.PI)*Math.PI-phase;
+        return (phase+Math.Min(ahead,seconds*3.6))%Math.Tau;
+    }
+}
+
 public enum Milestone { None, Summit, Kilometre, Workout, Interval }
 public static class RideMilestones
 {

@@ -2,6 +2,26 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation facultative avec Tredict et Strava. CyclingSimulator est le nom de travail du projet.
 
+## 1.4.0 · Pédalage, immersion et analyse
+
+[![Les Balcons au départ, avec le faisceau du vélo et les nouvelles coutures du maillot](docs/apercus/balcons-1.4.0.jpg)](docs/VERSION_1_4.md)
+
+**[Guide de la sortie et méthodes de calcul](docs/VERSION_1_4.md)** · Une seule installation réunit les chantiers 1.1, 1.2 et 1.4. Les extensions du monde et la refonte des menus restent pour la suite.
+
+- Dans **Préparation → Matériel**, la difficulté de pente démarre à 25 %. La consigne du Tacx est progressive et plafonnée à ±2 %. Le relief complet détermine la vitesse. Le mode ERG allège la charge à basse cadence et conserve le plafond de 350 W.
+- En immersion, les épaules accompagnent l’effort, les manivelles se placent à l’horizontale en roue libre et le faisceau éclaire la chaussée. La physique tient compte de l’inertie des roues et lisse le freinage en virage.
+- **Performance** compare la charge récente à quatre semaines de référence et les puissances sur deux périodes de 28 jours. Sélectionner une sortie affiche sa régularité, la précision ERG et la dérive du rapport watts/bpm si les mesures sont suffisantes.
+
+### Contrôles du 13 décembre 2026
+
+Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. Le scénario installé a repris une sortie de la 1.0.0 sans migration de schéma, puis vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 98 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+
+Godot 4.7.2 .NET a exercé les deux caméras, le contact cale–pédale et le nouveau bilan sur Mobile, Compatibility et Forward+. Sur 120 images par moteur, l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,784 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 241 Mio vidéo et 481 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+
+Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
+
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · SHA-256 `9F2818426D4242FE9FE08D478510119909A0A7EEC8EB40108BDC859F1A55C7C8`
+
 ## 1.0.0 · La nuit des cols
 
 [![Estuaire, les tours et le viaduc devant l’éclipse](docs/apercus/estuaire-1.0.0.jpg)](docs/VERSION_1_0.md)

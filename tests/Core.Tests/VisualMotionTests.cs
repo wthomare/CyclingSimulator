@@ -4,6 +4,26 @@ using Xunit;
 public class VisualMotionTests
 {
     [Fact]
+    public void InterpolationPreservesRecordedDistanceAndCoastingLevelsPedals()
+    {
+        foreach(var (a,b) in new[]{(0,20),(11,6),(26,0),(12,12)})
+        {
+            double previous=0;
+            for(int i=0;i<=60;i++)
+            {
+                double next=WheelMotion.Distance(6,a,b,i/60d);
+                Assert.InRange(next,previous,6);
+                previous=next;
+            }
+            Assert.Equal(6,previous);
+        }
+        double phase=WheelMotion.Pedal(0,90,8,.25);
+        Assert.Equal(Math.PI*.75,phase,8);
+        Assert.Equal(phase,WheelMotion.Pedal(phase,0,0,.2));
+        for(int i=0;i<120;i++) phase=WheelMotion.Pedal(phase,0,10,1d/60);
+        Assert.Equal(1.5*Math.PI,phase,8);
+    }
+    [Fact]
     public void BudgetResistsStallsAndRecoversSlowly()
     {
         var b=new FrameBudget();

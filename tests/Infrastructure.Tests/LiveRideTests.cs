@@ -8,6 +8,69 @@ namespace CyclingSimulator.Tests;
 
 public sealed class LiveRideTests
 {
+    [Fact]
+    public async Task GradeFactorIsLockedWhileArmedAndNeverChangesRoutePhysics()
+    {
+        string folder=Directory.CreateTempSubdirectory("grade-factor-").FullName;
+        var clock=new Clock();
+        var feed=new BluetoothFeed(clock);
+        try
+        {
+            using var store=new RideStore(folder);
+            var ride=new RideSession(store,clock,MeasurementSource.Bluetooth);
+            ride.Select(MeasurementSource.Bluetooth,feed);
+            ride.SelectRoute(9);
+            var expected=new CircuitPosition(Path:Navigation.Start(9));
+            feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+            feed.Bike(new(19,80,200));
+            ride.Resume();
+            ride.StartGrade(20);
+            ride.StartGrade(100);
+            bool nonzero=false;
+            for(int i=0;i<60;i++)
+            {
+                clock.Step(1000);
+                feed.Bike(new(19,80,200));
+                ride.Tick();
+                expected=expected.Advance(200,75,175);
+                Assert.Equal(expected.Metres,ride.View.Circuit.Metres,6);
+                Assert.Equal((int)Math.Round(RoadDynamics.TrainerGrade(expected.Slope(),20)*100),feed.Requested);
+                nonzero|=feed.Requested!=0;
+            }
+            Assert.True(nonzero);
+            ride.Pause();
+            await ride.StandDown();
+            ride.Resume();
+            Assert.False(feed.Erg.Busy);
+        }
+        finally { await feed.StandDown(); Directory.Delete(folder,true); }
+    }
+
+    [Fact]
+    public async Task LowCadenceUnloadsErgUntilRecoveryAndNeverRearmsAfterStop()
+    {
+        var feed=new BluetoothFeed(new Clock());
+        var limits=new ErgLimits(0,350,2);
+        feed.OfferErg(limits,(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+        feed.Recording(true);
+        feed.Bike(new(19,80,150));
+        Assert.True(feed.EnableErg(200));
+        feed.Applied(150);
+        feed.Bike(new(19,58,150));
+        Assert.True(feed.Erg.Relieving);
+        Assert.Equal(146,limits.Next(150,feed.Requested));
+        feed.Applied(146);
+        feed.Bike(new(19,62,140));
+        Assert.Equal(142,limits.Next(146,feed.Requested));
+        feed.Bike(new(19,65,140));
+        Assert.False(feed.Erg.Relieving);
+        Assert.Equal(150,limits.Next(146,feed.Requested));
+        feed.Bike(new(19,49,100));
+        Assert.True(SpinWait.SpinUntil(()=>!feed.Erg.Busy,2000));
+        feed.Bike(new(19,85,180));
+        Assert.False(feed.Erg.Busy);
+        await feed.StandDown();
+    }
     private sealed class Clock : TimeProvider
     {
         private long ticks;

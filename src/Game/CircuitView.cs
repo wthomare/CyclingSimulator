@@ -21,7 +21,7 @@ public partial class CircuitView : SubViewportContainer
     private Way? incoming;
     private double displayed, goal, from, phase;
     private double lastPosition = double.NaN, lastAnimatedDistance = double.NaN, lastCrank = double.NaN;
-    private double rpm;
+    private double rpm,lastSpeed,entrySpeed,exitSpeed;
     private readonly PelotonRider avatar = new();
     private const float RearAzimuth = .63f;
     private float azimuth = RearAzimuth;
@@ -180,6 +180,11 @@ public partial class CircuitView : SubViewportContainer
         atlas.Visible=true;
         atlas.Guide(path);
         rpm=riding ? cadence : 0;
+        if(!riding)
+        {
+            lastSpeed=0;
+            phase=1;
+        }
         if(destination==path && goal==position.Metres) return;
         double step=position.Metres-goal;
         if(destination is {} same && step==0 && path.Route==same.Route && path.Link==same.Link && path.Offset==same.Offset)
@@ -190,6 +195,8 @@ public partial class CircuitView : SubViewportContainer
         }
         if(destination is {} old && step>0 && step<45 && old.Travel(step).Way()==path.Way())
         {
+            entrySpeed=lastSpeed;
+            exitSpeed=velocity;
             if(old.Way()!=path.Way() || old.Remaining()<=step) incoming=old.Way();
             origin=old;
             from=goal;
@@ -202,6 +209,7 @@ public partial class CircuitView : SubViewportContainer
             from=position.Metres;
             phase=1;
         }
+        lastSpeed=velocity;
         destination=path;
         goal=position.Metres;
         lastPosition=double.NaN;
@@ -223,12 +231,15 @@ public partial class CircuitView : SubViewportContainer
             ApplyQuality(budget.Step==2 ? 0 : 1);
         chase=chase.Follow(velocity,pitch,poseGoal.Lean,delta);
         phase = Math.Min(1,phase + delta);
-        displayed = from + (goal - from) * phase;
+        displayed = from + (origin.HasValue && goal>=from
+            ? WheelMotion.Distance(goal-from,entrySpeed,exitSpeed,phase) : (goal-from)*phase);
         neon.Animate(delta,displayed,FirstPerson);
         atlas.Pulse(delta);
-        crank += rpm * Math.Tau / 60 * delta;
+        crank = WheelMotion.Pedal(crank,rpm,velocity,delta);
         assembly.Rotation=new(0,0,Mathf.Lerp(assembly.Rotation.Z,(float)(poseGoal.Lean+.046*poseGoal.Stand*Math.Sin(crank)),1-Mathf.Exp(-5*(float)delta)));
         avatar.Effort=neon.Power;
+        avatar.Bend=(float)chase.Bank;
+        avatar.Pedalling=rpm>0;
         avatar.Animate(crank,poseGoal.Stand,poseGoal.Aero,delta);
         if (lastCrank != crank || lastAnimatedDistance != displayed)
             bike.Call(SetMotion, displayed, crank);
@@ -257,7 +268,7 @@ public partial class CircuitView : SubViewportContainer
             }
             rider.Basis=rider.Basis.Slerp(pose.Basis,(float)(1-Math.Exp(-delta*12))).Orthonormalized();
             rider.Position=pose.Origin+rider.Basis.X*.88f;
-            atlas.Illuminate(path.Link,rider.Position,-rider.Basis.Z,neon.Power);
+            atlas.Illuminate(path,rider.Position,-rider.Basis.Z,neon.Power);
             lighting.Travel(0,atlas.GateDistance(path));
             lastPosition=displayed;
         }

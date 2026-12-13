@@ -43,7 +43,7 @@ func run():
             find("Nav0").pressed.emit()
             await shot("preview"+str(index))
             find("Nav1").pressed.emit()
-        quit(1 if failed else 0)
+        finish_tour()
         return
     find("Nav1").pressed.emit()
     for item in ["Jersey","Frame"]:
@@ -113,4 +113,14 @@ func run():
     find("Nav1").pressed.emit()
     check(find("Workouts").item_count==4,"Training menu")
     print("Tour finished")
-    quit(1 if failed else 0)
+    finish_tour()
+
+func finish_tour():
+    if failed:
+        quit(1)
+        return
+    # Let RideScreen stop its worker through the same path as a window close.
+    screen.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    await create_timer(10.0).timeout
+    push_error("RideScreen did not close")
+    quit(2)

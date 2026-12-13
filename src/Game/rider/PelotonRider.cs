@@ -14,6 +14,9 @@ public partial class PelotonRider : Node3D
     private readonly int[] legs=new int[6];
     private float stand,aero,breath,load;
     internal float Effort {get;set;}
+    internal float Bend {get;set;}
+    internal bool Pedalling {get;set;}
+    private float stroke;
 
     public override void _Ready()
     {
@@ -54,7 +57,8 @@ public partial class PelotonRider : Node3D
         load=Mathf.Lerp(load,Effort,1-Mathf.Exp(-dt*(Effort>load ? 1.5f : .38f)));
         breath=(breath+dt*Mathf.Tau*(.235f+.43f*load))%Mathf.Tau;
         float inhale=Mathf.Sin(breath);
-        float drive=Mathf.Sin((float)phase);
+        stroke=Mathf.MoveToward(stroke,Pedalling ? 1 : 0,dt*4);
+        float drive=Mathf.Sin((float)phase)*stroke;
         stand=next;
         aero=tuck;
         Pedal(phase);
@@ -62,12 +66,18 @@ public partial class PelotonRider : Node3D
         // bends the torso around the pelvis, with weighted elbows in the skin.
         var shift=new Vector3(0,.069f-.007f*drive*drive,-.104f+.012f*drive*drive)*stand;
         rig.SetBonePosePosition(pelvis,shift);
-        var ribs=new Vector3(.009f*stand*drive,inhale*(.003f+.008f*load),-.004f*load*inhale);
+        // Upper body counterbalances the bike. Transfer weight on each downstroke
+        // and absorb the second harmonic at the elbows while the hands stay fixed.
+        float push=load*drive;
+        float dip=push*drive;
+        var ribs=new Vector3(.30f*Bend+.014f*stand*drive+.008f*push,
+            inhale*(.003f+.008f*load)-dip*(.006f+.013f*stand),
+            -.004f*load*inhale-.017f*dip);
         rig.SetBonePosePosition(shoulders,Vector3.Up+shift+ribs);
         rig.SetBonePoseScale(shoulders,new(1+.012f*load*inhale,1,1));
-        var roll=.022f*(1+1.6f*stand)*Mathf.Sin((float)phase);
+        var roll=.022f*(1+1.6f*stand+load)*drive-.86f*Bend;
         rig.SetBonePoseRotation(shoulders,new Quaternion(Vector3.Right,.15f*stand-.235f*aero+.011f*load*inhale)*
-            new Quaternion(Vector3.Up,(.015f+.043f*stand)*drive)*new Quaternion(Vector3.Back,roll));
+            new Quaternion(Vector3.Up,(.015f+.043f*stand)*drive+.022f*push+Bend)*new Quaternion(Vector3.Back,roll));
         for(int j=0;j<6;j+=3)
         {
             int side=j==0 ? -1 : 1;

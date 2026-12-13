@@ -73,7 +73,15 @@ public sealed class Road
         int i=Index(s);
         return rise[i]+(rise[i+1]-rise[i])*Math.Clamp(s/Spacing-i,0,1);
     }
-    internal double CornerLimit(double s,int sign) => Math.Sqrt((sign>0 ? forward : backward)[Index(s)]);
+    internal double CornerLimit(double s,int sign)
+    {
+        // Braking distance is linear in v². Avoid a speed step at every 2 m station.
+        int i=Index(s);
+        var limits=sign>0 ? forward : backward;
+        double a=limits[i], b=limits[i+1];
+        if(!double.IsFinite(a) || !double.IsFinite(b)) return Math.Sqrt(Math.Min(a,b));
+        return Math.Sqrt(a+(b-a)*Math.Clamp(s/Spacing-i,0,1));
+    }
 }
 
 public sealed record Itinerary(string Name,string Detail,int[] Links)

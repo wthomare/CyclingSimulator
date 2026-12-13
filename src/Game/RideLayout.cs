@@ -142,6 +142,10 @@ public partial class RideScreen
         var equipment=Card(fields,"Matériel");
         equipment.AddChild(source);
         equipment.AddChild(sensors);
+        var effort=Strip(equipment);
+        effort.AddChild(Text("Difficulté de la pente",18,Paper));
+        effort.AddChild(difficulty);
+        effort.AddChild(Text("Tacx uniquement  ·  ±2 % max",16,Muted));
         var session=Card(fields,"Entraînement");
         session.AddChild(training);
         Card(fields,"Profil cycliste").AddChild(profile);

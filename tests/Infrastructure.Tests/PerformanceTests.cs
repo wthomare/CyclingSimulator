@@ -73,11 +73,15 @@ public sealed class PerformanceTests
             var start=DateTimeOffset.UtcNow;
             var id=store.Start(start,initial:new(FtpAtStart:200)).Id;
             for(int i=1;i<=60;i++)
-                store.Append(id,i,start.AddSeconds(i),new(default,200,80,30,MeasurementSource.Virtual),140,null,null);
+                store.Append(id,i,start.AddSeconds(i),new(default,200,80,30,MeasurementSource.Virtual),140,TrainerMode.ErgWatts,200);
             Assert.Empty(RideStore.Performance(folder,null,default));
             store.Finish(id,start.AddSeconds(60));
+            store.Rate(id,6);
             var stats=Assert.Single(RideStore.Performance(folder,new(175,70,"male",250,55,180),default));
             Assert.True(stats.Simulated);
+            Assert.Equal(6,stats.Rpe);
+            Assert.Equal(60,stats.Results.Quality.ErgHits);
+            Assert.Equal(200d/140,stats.Results.Quality.WattsPerBeat!.Value,6);
             Assert.Equal(1,stats.Results.Intensity);
             Assert.Null(stats.Results.Proposal);
         }

@@ -60,6 +60,17 @@ void fragment(){
     float z=dot(delta,forward_dir);
     float t=length(delta-z*forward_dir);
     float streak=(.72+grain*.42);
+    // Soft cut-off headlamp with a centre hotspot and a wider spill on the road.
+    // The projected footprint follows both riding directions, with no shadow pass.
+    if (z>0. && z<19. && t<5.) {
+        float cone=t/(.44+.19*z);
+        float beam=smoothstep(.35,2.4,z)*(1.-smoothstep(8.,18.,z));
+        float spot=exp(-cone*cone*2.7);
+        led+=mix(vec3(.15,.24,.31),wheel_glow,.12)*beam*(.12+.54*spot)
+            *(1.-smoothstep(.85,1.42,cone))*(.88+.20*grain+.14*ripple);
+    }
+    float marker=strip(x-3.23,.063,aa)*strip(mod(y+6.,12.)-6.,.25,ay);
+    led+=edge*marker*fade*(.46+1.65*near);
     led+=wheel_glow*streak*(.56+.36*energy)*exp(-5.3*t-1.6*max(0.,abs(z)-.44));
     led+=warm*1.1*exp(-24.*t-1.8*abs(z+1.0));
     led+=ice*(.064*exp(-8.*abs(x-1.94))+.028*exp(-4.*abs(x-2.15)))*streak;

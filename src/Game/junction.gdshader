@@ -4,7 +4,13 @@ uniform float burst=-1.;
 uniform vec3 hue : source_color=vec3(.01,.63,1.);
 uniform vec2 towards = vec2(0.);
 varying vec2 deck;
-void vertex() { deck=(mat3(MODEL_MATRIX)*VERTEX).xz; }
+uniform vec3 bike=vec3(0.,-5000,0.);
+uniform vec3 forward_dir;
+varying vec3 world;
+void vertex() {
+    deck=(mat3(MODEL_MATRIX)*VERTEX).xz;
+    world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+}
 void fragment() {
     float r=length(deck);
     float aa=clamp(fwidth(r),.025,.2);
@@ -30,5 +36,12 @@ void fragment() {
         METALLIC=.72;
         ROUGHNESS=.25;
         EMISSION=hue*(.056+spokes*.56+rail+surge*2.35);
+    }
+    vec3 delta=world-bike;
+    float z=dot(delta,forward_dir);
+    if(z>0. && z<19.) {
+        float cone=length(delta-z*forward_dir)/(.44+.19*z);
+        float beam=smoothstep(.35,2.4,z)*(1.-smoothstep(8.,18.,z));
+        EMISSION+=vec3(.13,.29,.39)*beam*(.12+.54*exp(-cone*cone*2.7))*(1.-smoothstep(.85,1.42,cone));
     }
 }

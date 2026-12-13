@@ -1,10 +1,13 @@
 namespace CyclingSimulator.Core;
 
-public readonly record struct Observation(long Slot, long UtcMs, double? Watts, int? Bpm, bool Erg=false);
+public readonly record struct Observation(long Slot, long UtcMs, double? Watts, int? Bpm, bool Erg=false, double? AppliedWatts=null);
 public sealed record Effort(int Seconds, double?[] Curve, double? Normalized, double? Intensity,
-    double? Stress, int[] PowerZones, int[] HeartZones, int? Proposal);
+    double? Stress, int[] PowerZones, int[] HeartZones, int? Proposal)
+{
+    public RideQuality Quality {get;init;}=new();
+}
 public sealed record Activity(DateTimeOffset Start, string Name, bool Simulated, double? Metres,
-    double? Ascent, Effort Results, bool FreePower=false);
+    double? Ascent, Effort Results, bool FreePower=false,int? Rpe=null);
 public enum Period { Week, Month, Year, All, Days30, Days90, Days365 }
 
 public static class Fitness
@@ -74,11 +77,13 @@ public static class Fitness
         int until=from==0 ? 0 : (int)protocol!.Steps.SkipLast(1).Sum(s=>s.Length);
         bool interrupted=false;
         Observation? previous=null;
+        var quality=new QualityAccumulator();
         foreach(var sample in rows)
         {
             total++;
             bool gap=previous is {} p && (sample.Slot!=p.Slot+1 || sample.UtcMs-p.UtcMs is <=0 or >1600);
             previous=sample;
+            quality.Add(sample,gap,total);
             bool testing=total>from && total<=until;
             if(profile is {IsValid:true} && sample.Bpm is >0 and <=255)
                 heart[Zone((sample.Bpm.Value-profile.RestingBpm)/(double)(profile.MaximumBpm-profile.RestingBpm),[.6,.7,.8,.9])]++;
@@ -117,6 +122,7 @@ public static class Fitness
             int estimate=(int)Math.Round(peak*(protocol?.Test==FtpTest.Twenty ? .95 : .75));
             if(estimate is >0 and <=1000) proposal=estimate;
         }
-        return new(seconds,curve,np,intensity,stress,power,heart,proposal);
+        return new(seconds,curve,np,intensity,stress,power,heart,proposal)
+            {Quality=quality.Finish(seconds)};
     }
 }

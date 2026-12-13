@@ -26,8 +26,20 @@ public sealed class BluetoothFeed(TimeProvider clock)
     private Task cancellation = Task.CompletedTask;
     private string stopReason = "";
 
-    public ErgFeedback Erg { get { lock (gate) return new(blocked ? null : limits, active is not null, applied, message, active is not null && grade); } }
-    public int Requested { get { lock (gate) return requested; } }
+    public ErgFeedback Erg { get { lock (gate) return new(blocked ? null : limits, active is not null, applied, message, active is not null && grade,active is not null && relieving); } }
+    // Sampled by the existing FTMS worker, never by the render loop.
+    private bool relieving;
+    public int Requested
+    {
+        get
+        {
+            lock (gate)
+            {
+                if(grade || !relieving || limits is not {} range) return requested;
+                return Math.Min(requested,range.Quantize((applied ?? range.Minimum)-5));
+            }
+        }
+    }
     public void Applied(int watts) { lock (gate) applied = watts; }
 
     public void OfferErg(ErgLimits range, RunErg transport)
@@ -58,6 +70,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
                 circuitGrade && !range.SupportsGrade) return false;
             var cts = active = new CancellationTokenSource();
             grade = circuitGrade;
+            relieving = !grade && cadence?.Value < 60;
             requested = grade ? 0 : range.Quantize(watts);
             message = "Prise de contrôle…";
             stopReason = "";
@@ -127,7 +140,11 @@ public sealed class BluetoothFeed(TimeProvider clock)
             if(active is not null && watts is {} previous && now-previous.At>SensorSafety.MaximumAge) CancelErg("puissance périmée");
             lastBike = now;
             if (sample.Watts is {} w) watts = (w, now);
-            if (sample.CadenceRpm is {} c) cadence = (c, now);
+            if (sample.CadenceRpm is {} c)
+            {
+                cadence = (c, now);
+                if(!grade && active is not null) relieving = c<60 || (relieving && c<65);
+            }
             if (sample.SpeedKph is {} s) speed = (s, now);
             if (!Safe) CancelErg("puissance, cadence ou suivi indisponible");
         }

@@ -1,0 +1,33 @@
+# CyclingSimulator 1.4.0 · Premier essai
+
+Cette version réunit la physique prévue pour la 1.1, le travail graphique de la 1.2 et les analyses de la 1.4. Tu peux l’installer directement. Les 15 parcours et les quatre grands cols restent ceux de la 1.0.
+
+## Une seule sortie sur le PC du vélo
+
+1. Ferme le jeu, lance `CyclingSimulator-1.4.0-win-x64.exe` et garde le dossier actuel. L’installeur Windows x64 est non signé. Vérifie ton profil et ton historique. La base SQLite reste en version 4. Aucun nouveau jeton nécessaire.
+2. Dans **Préparation → Matériel**, sélectionne le Tacx et la ceinture. Vérifie que les mesures arrivent. Laisse la difficulté à **25 %** pour commencer. Avec ce réglage, une côte à 4 % demande 1 % au trainer, une côte à 6 % demande 1,5 % et une côte à 8 % demande 2 %. La vitesse virtuelle et le dénivelé utilisent toujours le relief complet.
+3. Choisis **Les Balcons** en sortie libre. Démarre, pédale régulièrement et active **Suivre la pente** si la commande est disponible. La pente du parcours et la consigne acquittée peuvent différer. Le plafond reste à ±2 %. La difficulté est verrouillée pendant le pilotage et reprend sa valeur initiale au prochain lancement.
+4. Utilise **F11**, puis alterne vue arrière et vue guidon. Observe l’éclairage, les appuis et la fluidité dans les virages avec ta vidéo habituelle. Garde **Auto · 60** ou choisis **Performance** en cas de saccades. Une courte roue libre permet de voir les manivelles se placer à l’horizontale. Les protections de cadence peuvent alors interrompre le pilotage.
+5. Si tu veux aussi tester l’ERG, reviens au cockpit et arrête le suivi de pente. Attends la confirmation, choisis une puissance habituelle confortable, puis active l’ERG en pédalant. Vérifie la pause et la reprise. Le pilotage doit rester désarmé après la pause. Aucun besoin de provoquer une panne ni une chute de cadence.
+6. Termine, enregistre ton ressenti, puis ouvre **Performance**. La vue globale donne la tendance. Choisis la sortie dans la liste pour voir sa régularité. Le tiret indique un historique ou des mesures insuffisantes. La synchronisation reste facultative.
+
+En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et vérifie le trainer. Une liaison coupée ne permet pas de confirmer la réception de l’ordre d’arrêt. Si le contrôle est indisponible, laisse-le désactivé. Les mesures et le mode virtuel restent utilisables.
+
+## Décisions et critères d’acceptation
+
+| Chantier | Décision technique et résultat attendu | Vérification |
+| --- | --- | --- |
+| 1.1 · déplacement | Intégration au point milieu à 30 Hz, inertie équivalente des roues de 1,2 kg ajoutée uniquement à l’accélération, force motrice bornée au départ à 0,45 fois le poids. Interpolation du carré des vitesses de virage entre stations. | Roue libre ralentie sur le plat, accélération en descente, départ borné, quatre sommets suivis d’une descente, sortie virtuelle de trois heures. |
+| 1.1 · pilotage | Difficulté de 0 à 100 % appliquée avant le plafond. 0 % demande une pente nulle. Le bouton d’arrêt libère le contrôle. Seul le pilote FTMS émet des commandes. | À puissance identique, la distance reste inchangée. Un second clic en cours de pilotage ne change pas le facteur. Les mesures périmées et la pause désarment le contrôle. |
+| 1.1 · ERG | Sous 60 tr/min, baisse progressive depuis le dernier acquittement. Retour progressif à la cible à partir de 65 tr/min. Sous 50 tr/min, arrêt du pilotage. | Plafond de 350 W et limites matérielles conservés. Pas maximal de 5 W ou 0,10 point de pente par cycle d’au moins une seconde. Pas de réarmement automatique après arrêt. |
+| 1.2 · immersion | Interpolation cubique entre positions enregistrées, contrepoids du torse, épaules synchronisées aux appuis, pédales horizontales en roue libre au-delà de 2 m/s, coutures et relief du tissu. Faisceau projeté sur route et plateformes dans les matériaux existants. | Distance monotone et extrémités exactes. Deux caméras, écart cale–pédale inférieur à 2 mm. Aucune commande issue du rendu. |
+| 1.4 · analyse | Calcul hors rendu à la lecture des données locales. Simulations séparées. Lecture seule de la FTP, du ressenti et des consignes déjà enregistrées. | Comparaisons sans chevauchement, données manquantes signalées, vérification SQLite et ouverture du détail de sortie. |
+
+Les paramètres d’inertie, de démarrage, de cadence, de difficulté et les seuils statistiques sont des choix provisoires. Les contrôles automatisés ne certifient pas le comportement du matériel physique.
+
+## Lire le bilan
+
+- **Charge et fatigue**. Somme des TSS sur sept jours, aujourd’hui inclus, et écart à la moyenne hebdomadaire des 28 jours précédents. La référence exige au moins une sortie par semaine et des TSS complets. Une sortie importée sans FTP historique peut rendre le total indisponible. Le ressenti moyen utilise uniquement les notes saisies. Ces indicateurs décrivent le travail enregistré et le ressenti. Ils ne mesurent pas la fatigue physiologique.
+- **Progression**. Variation en pourcentage des meilleures puissances moyennes continues sur 1, 5 et 20 minutes entre deux périodes successives de 28 jours. La référence doit être positive. Ces fenêtres fixes utilisent les dates locales et restent indépendantes du filtre de période.
+- **Régularité**. Écart type de la puissance divisé par sa moyenne, en pourcentage, zéros inclus. Au moins 30 secondes complètes et une moyenne positive sont requises. La précision ERG rapporte les secondes à ±10 % de la consigne positive enregistrée au nombre de secondes avec cette consigne. Les secondes sans puissance restent hors cible. En Bluetooth, la consigne est celle acquittée. Le bilan par intervalle conserve sa comparaison à la prescription ajustée.
+- **Rendement**. Rapport des sommes de puissance et de fréquence cardiaque sur au moins 30 secondes où les deux mesures existent. Après les cinq premières minutes, recherche du premier bloc continu de vingt minutes, par pas d’une minute. Variation de puissance limitée à 10 % et moyennes des deux moitiés à 5 % près. Une pause détectée ou un trou interrompt la fenêtre. La dérive vaut 100 × (1 − rapport watts/bpm de la seconde moitié divisé par celui de la première). Une valeur positive traduit une baisse du rapport. Aucun ajustement de FTP ou de résistance n’en découle.

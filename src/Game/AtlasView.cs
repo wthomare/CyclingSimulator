@@ -25,6 +25,7 @@ internal partial class AtlasView : Node3D
         if(pulse>=3) activePeak=null;
     }
     private int litRoad=-1;
+    private ShaderMaterial? litDeck;
     internal void Detail(int level)
     {
         bool enabled=level!=0;
@@ -38,8 +39,19 @@ internal partial class AtlasView : Node3D
         foreach(var material in surfaces) material.SetShaderParameter("wheel_glow",new Vector3(glow.R,glow.G,glow.B));
     }
 
-    internal void Illuminate(int link,Vector3 centre,Vector3 heading,float watts)
+    internal void Illuminate(Navigation path,Vector3 centre,Vector3 heading,float watts)
     {
+        int link=path.Link;
+        var way=path.Way();
+        int node=path.Remaining()<40 ? way.End : way.Road.Length-path.Remaining()<40 ? way.Reverse.End : -1;
+        var deck=node is >=4 and <=7 ? peaks.GetValueOrDefault(link) : nodes.GetValueOrDefault(node);
+        if(litDeck!=deck)
+        {
+            litDeck?.SetShaderParameter("bike",new Vector3(0,-5000,0));
+            litDeck=deck;
+        }
+        litDeck?.SetShaderParameter("bike",centre);
+        litDeck?.SetShaderParameter("forward_dir",heading);
         if(litRoad!=link)
         {
             if(litRoad>=0) surfaces[litRoad].SetShaderParameter("bike",new Vector3(0,-5000,0));

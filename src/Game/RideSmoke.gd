@@ -191,6 +191,21 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     if item.item_count < 1 or not item.is_visible_in_tree() or not get_parent().find_child("SendStrava",true,false).disabled or not get_parent().find_child("SendTredict",true,false).disabled:
         get_tree().quit(34)
         return
+    get_parent().find_child("Nav4",true,false).pressed.emit()
+    var title := get_parent().find_child("AnalysisTitle",true,false) as Label
+    var efforts := get_parent().find_child("Efforts",true,false) as OptionButton
+    get_parent().find_child("SimulationStats",true,false).button_pressed = true
+    var limit := Time.get_ticks_msec() + 5000
+    while efforts.item_count < 2 and Time.get_ticks_msec() < limit:
+        await get_tree().create_timer(.1).timeout
+    if efforts.item_count < 2 or not title.text.begins_with("CHARGE"):
+        get_tree().quit(35)
+        return
+    efforts.select(1)
+    efforts.item_selected.emit(1)
+    if not title.text.begins_with("RÉGULARITÉ"):
+        get_tree().quit(36)
+        return
     var done := FileAccess.open(folder.path_join("training-finished"), FileAccess.WRITE)
     done.store_line("finished offline")
     done.close()

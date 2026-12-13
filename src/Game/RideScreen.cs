@@ -24,6 +24,9 @@ public partial class RideScreen : MarginContainer
     private readonly OptionButton completed = new();
     private readonly SpinBox rpe = new() { MinValue=0, MaxValue=10, Step=1 };
     private readonly Button grade = new() { Text="Suivre la pente du circuit" };
+    private readonly SpinBox difficulty=new() {Name="GradeDifficulty",MinValue=0,MaxValue=100,
+        Value=RoadDynamics.DefaultDifficulty,Step=1,Suffix="%",CustomMinimumSize=new(125,0),
+        TooltipText="À 25 %, une montée à 6 % demande 1,5 % au trainer. La vitesse du vélo reste calculée sur 6 %."};
     private readonly Button sync = new() { Text="Synchroniser cette sortie" }, rate = new() { Text="Enregistrer le ressenti" };
     private List<CompletedRide>? completedRows, shownRows;
     private string? transferError;
@@ -88,7 +91,10 @@ public partial class RideScreen : MarginContainer
         ergRow.AddChild(ergWatts);
         ergRow.AddChild(arm);
         ergRow.AddChild(grade);
-        grade.Pressed+=()=>commands.Enqueue((ride,_)=>ride.StartGrade());
+        grade.Pressed+=()=>{
+            int percent=(int)difficulty.Value;
+            commands.Enqueue((ride,_)=>ride.StartGrade(percent));
+        };
         ergRow.AddChild(release);
         ergRow.AddChild(ergState);
         arm.Pressed += () =>
@@ -315,6 +321,8 @@ public partial class RideScreen : MarginContainer
         source.Disabled = view.HasRide || busy;
         sensors.Visible = bluetooth;
         sensors.SetRiding(view.Riding || busy);
+        difficulty.Editable=!busy;
+        grade.Text=$"Suivre la pente · {difficulty.Value:0} %";
         targetRow.Visible = !bluetooth && view.Plan is null;
         var limits = view.Erg?.Limits;
         ergRow.Visible = bluetooth ? (limits is not null || busy || !string.IsNullOrEmpty(view.Erg?.Message)) : view.Plan is not null;
@@ -333,7 +341,7 @@ public partial class RideScreen : MarginContainer
         release.Disabled = !busy && !view.WorkoutErg;
         release.Text=view.Erg?.Grade==true ? "Arrêter la pente" : "Arrêter l’ERG";
         ergState.Text = view.Erg?.Applied is {} w && busy && view.Erg.Message != "Arrêt en cours…"
-            ? view.Erg.Grade ? $"{w/100.0:F2} % acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
+            ? view.Erg.Grade ? $"{w/100.0:F2} % acquittés" : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
         if (limits is not null && ergState.Text.Length == 0 && arm.Disabled && !busy)
             ergState.Text = view.Riding ? view.Trainer?.Watts is null ? "Puissance indisponible" : "Cadence requise · 50 à 250 tr/min" : "Disponible pendant la sortie";
         trace.Observe(view.Trainer?.Watts);

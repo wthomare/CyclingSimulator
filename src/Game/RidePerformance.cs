@@ -10,6 +10,9 @@ public partial class RideScreen
     private readonly CheckButton simulationStats=new(){Name="SimulationStats",Text="Simulation"};
     private readonly Button importHistory=new(){Text="Importer depuis Tredict"}, proposal=new();
     private readonly Label analysisMessage=new(), totalsInfo=new(), detailInfo=new();
+    private readonly Label insightTitle=new(),insightNote=new();
+    private readonly Label[] insights=[new(),new(),new(),new(),new(),new()];
+    private readonly Label[] captions=[new(),new(),new(),new(),new(),new()];
     private readonly Label[] totals=[new(),new(),new(),new(),new()];
     private readonly EffortChart curve=new(){CustomMinimumSize=new(0,135)};
     private readonly GridContainer zones=new(){Columns=2};
@@ -55,6 +58,23 @@ public partial class RideScreen
         proposal.Pressed+=ApplyEstimate;
         picker.AddChild(proposal);
         efforts.AddChild(curve);
+        var insightsPanel=Card(col,"");
+        insightTitle.Name="AnalysisTitle";
+        Format(insightTitle,19,Lime,Digits);
+        insightsPanel.AddChild(insightTitle);
+        var metrics=Strip(insightsPanel);
+        for(int i=0;i<insights.Length;i++)
+        {
+            var cell=new VBoxContainer {SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            metrics.AddChild(cell);
+            Format(captions[i],16,Muted);
+            Format(insights[i],30,Paper,Digits);
+            cell.AddChild(captions[i]);
+            cell.AddChild(insights[i]);
+        }
+        Format(insightNote,16,Muted);
+        insightNote.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        insightsPanel.AddChild(insightNote);
         var split=Card(col,"TEMPS PAR ZONE   /   PROFIL ACTUEL");
         split.AddChild(zones);
         zones.AddThemeConstantOverride("h_separation",24);
@@ -133,6 +153,7 @@ public partial class RideScreen
     private void DrawEffort()
     {
         var single=sessionChoice.Selected>0 ? selection[sessionChoice.Selected-1].Results : null;
+        DrawInsights(single?.Quality);
         Effort[] group=single!=null ? [single] : selection.Select(a=>a.Results).ToArray();
         curve.Watts=Enumerable.Range(0,Fitness.Durations.Length).Select(i=>group.Max(e=>e.Curve[i])).ToArray();
         curve.QueueRedraw();
@@ -156,6 +177,42 @@ public partial class RideScreen
             else zones.AddChild(Spacer());
         }
     }
+    private void DrawInsights(RideQuality? quality)
+    {
+        static string Number(double? n,string unit,string format="0.#") =>
+            n.HasValue ? n.Value.ToString(format)+unit : "—";
+        void Metric(int i,string title,string value)
+        {
+            captions[i].Text=title;
+            insights[i].Text=value;
+        }
+        if(quality is {} q)
+        {
+            insightTitle.Text="RÉGULARITÉ ET RENDEMENT   /   SORTIE SÉLECTIONNÉE";
+            Metric(0,"Variation de puissance",Number(q.VariationPercent," %"));
+            Metric(1,"Dans la cible ERG",q.ErgSeconds>0 ? Number(100d*q.ErgHits/q.ErgSeconds," %") : "—");
+            Metric(2,"Temps en ERG",q.ErgSeconds>0 ? Hours(q.ErgSeconds) : "—");
+            Metric(3,"Watts / bpm",Number(q.WattsPerBeat,"","0.00"));
+            Metric(4,"Puissance et FC",q.PairedSeconds>0 ? Hours(q.PairedSeconds) : "—");
+            Metric(5,"Dérive sur 20 min",Number(q.DriftPercent," %","+0.0;-0.0;0.0"));
+            insightNote.Text="ERG à ±10 % de la consigne enregistrée. "+
+                (q.DriftStart is int start ? $"Bloc stable de {Hours(start)} à {Hours(start+1200)}. Une dérive positive indique moins de watts par bpm en seconde moitié."
+                : "Dérive disponible après 5 min puis 20 min stables et continues avec puissance et fréquence cardiaque.");
+            return;
+        }
+        var report=TrainingInsights.Calculate(activities,DateTime.Today,simulationStats.ButtonPressed);
+        insightTitle.Text="CHARGE ET FATIGUE   /   7 JOURS     ·     PROGRESSION   /   28 JOURS CONTRE LES 28 PRÉCÉDENTS";
+        Metric(0,"Charge sur 7 jours",Number(report.WeekStress," TSS","0"));
+        Metric(1,"Moy. des 4 sem. avant",Number(report.PreviousWeeklyStress," TSS","0"));
+        Metric(2,"Ressenti moyen",Number(report.MeanRpe," / 10"));
+        int[] spans=[1,5,20];
+        for(int i=0;i<3;i++)
+            Metric(3+i,$"Meilleur effort · {spans[i]} min",Number(report.Changes[i]," %","+0.0;-0.0;0.0"));
+        string delta=Number(report.LoadDifference," TSS","+0;-0;0");
+        insightNote.Text=$"Écart à la charge habituelle   {delta}    ·    {report.ActiveDays} j actifs    ·    charge connue sur {report.Known}/{report.Rides} sorties    ·    {report.Ratings} ressenti(s). "+
+            "Ces repères de fatigue restent indicatifs. Fenêtres indépendantes du filtre de période. Sélectionne une sortie pour son bilan.";
+    }
+
     private void ZoneRow(string name,int i,int count,int total)
     {
         string[] colors=["#7794bb","#63dae7","#9ae194","#d9f36b","#f1bd61","#ff8774","#fc74b5"];

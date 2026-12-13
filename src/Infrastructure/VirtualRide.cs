@@ -28,6 +28,7 @@ public class RideSession
     private CircuitPosition circuit = new(Path:Navigation.Start(0));
     private AthleteProfile? athlete;
     private bool workoutErg;
+    private int difficulty=RoadDynamics.DefaultDifficulty;
     private long? stoppedPedalling;
 
     public RideSession(RideStore store, TimeProvider clock, MeasurementSource preferred)
@@ -107,9 +108,11 @@ public class RideSession
         else SetTarget(TrainerMode.ErgWatts,watts);
     }
 
-    public void StartGrade()
+    public void StartGrade(int percent=RoadDynamics.DefaultDifficulty)
     {
-        if ((plan is null || training.Index>=plan.Steps.Length) && liveRunning) feed?.EnableErg(0,true);
+        if ((plan is null || training.Index>=plan.Steps.Length) && liveRunning &&
+            percent is >=0 and <=100 && feed?.EnableErg(0,true)==true)
+            difficulty=percent;
     }
 
     public void Select(MeasurementSource next, BluetoothFeed? input)
@@ -241,7 +244,7 @@ public class RideSession
             circuit = next;
             if (IsLive && erg?.Busy != true) workoutErg = false;
             FollowTarget();
-            if (erg?.Grade == true) feed?.SetGrade(circuit.Slope());
+            if (erg?.Grade == true) feed?.SetGrade(RoadDynamics.TrainerGrade(circuit.Slope(),difficulty));
         }
     }
 }

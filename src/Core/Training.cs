@@ -52,17 +52,16 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
     public CircuitPosition Advance(double watts, double massKg, double heightCm, bool measured=true)
     {
         var cursor=Path;
-        double mass = Math.Clamp(massKg, 25, 300) + 8.5;
-        double speed = Speed, metres = Metres, ascent = Ascent;
+        double mass = (double.IsFinite(massKg) ? Math.Clamp(massKg,25,300) : 75) + 8.5;
+        if(!double.IsFinite(heightCm)) heightCm=175;
+        measured &= double.IsFinite(watts) && watts is >=0 and <=3000;
+        double wheelPower=measured ? .975*watts : 0;
+        double speed = double.IsFinite(Speed) ? Math.Max(0,Speed) : 0, metres = Metres, ascent = Ascent;
         double cda = Math.Clamp(0.32 * heightCm / 175 * Math.Sqrt(mass / 83.5), 0.22, 0.55);
         for (int i = 0; i < 30; i++)
         {
             double grade = (cursor?.Grade() ?? Grade(metres)) / 100;
-            double drive = 0.975 * Math.Clamp(watts, 0, 3000) / Math.Max(1, speed);
-            double aero=1-0.14*RidingPose.Tuck(grade*100,speed);
-            double drag = 0.5 * 1.225 * cda * aero * speed * speed;
-            double gravity=mass*9.81*(grade+0.0035)/Math.Sqrt(1+grade*grade);
-            double next = Math.Max(0, speed + (drive - drag - gravity) / (30 * mass));
+            double next=RoadDynamics.Step(speed,grade,wheelPower,mass,cda);
             if(cursor is {} road) next=Math.Min(next,road.Limit());
             double end = metres + (speed + next) / 60;
             if(cursor is {} before)

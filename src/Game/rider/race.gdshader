@@ -65,6 +65,15 @@ void fragment() {
         }
         float wing=(1.-smoothstep(1.15,1.45,x))*smoothstep(.19,.57,x);
         glow+=back*wing*(.62*line(panel-.48,.033)+.19*line(panel-.63,.014));
+        // Reflective shoulder yoke with inset perforations and twin bonded seams.
+        float shoulder=panel-.84+.25*x;
+        float inset=wing*back*smoothstep(-.16,-.1,shoulder)*(1.-smoothstep(.11,.18,shoulder));
+        vec2 mesh_uv=vec2(23.*x,19.*shoulder);
+        float holes=(1.-smoothstep(.13,.32,length(fract(mesh_uv)-.5)))*
+            (1.-smoothstep(.35,1.,fwidth(mesh_uv.x)));
+        dye=mix(dye,steel*.68+vec3(.06,.08,.105),inset*(1.-holes));
+        glow+=back*wing*(.82*line(shoulder+.15,.018)+.46*line(shoulder-.19,.011));
+        rough-=inset*.27;
         if(back>.9) {
             float pocket=hem-1.105+.14*x;
             if(hem>.23 && pocket<.0 && x<1.17) {
@@ -117,11 +126,14 @@ void fragment() {
     }
     float thread=(y+.34*x-.36*z)*137.;
     float weave=sin(thread)*sin((x+z)*168.)*(1.-smoothstep(.6,3.,fwidth(thread)));
-    float glancing=pow(1.-abs(dot(NORMAL,VIEW)),3.);
+    float glancing=pow(max(0.,1.-abs(dot(NORMAL,VIEW))),3.);
     float rib=sin(38.*(x-.26*y+.16*z))*(1.-smoothstep(.6,2.,fwidth(38.*x)));
     ALBEDO=dye*(1.+(.16*weave+.052*rib)*knit);
     rough-=knit*(.07*weave+.045*glancing);
-    ROUGHNESS=rough;
+    // Cloth facets catch light differently across the warp and the weft.
+    vec3 warp=normalize(vec3(.68,.72,.14));
+    NORMAL=normalize(NORMAL+knit*(warp*weave*.055+vec3(-.72,.68,0.)*rib*.028));
+    ROUGHNESS=clamp(rough,.18,.95);
     SPECULAR=.36+.14*exposed;
     // Warm bounce under the cool key, kept low enough to preserve occlusion.
     EMISSION=aqua*(glow*2.7+.054*glancing*knit) + exposed*dye*vec3(.14,.08,.04);
