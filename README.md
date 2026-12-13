@@ -2,6 +2,37 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation facultative avec Tredict et Strava. CyclingSimulator est le nom de travail du projet.
 
+## 1.0.0 · La nuit des cols
+
+[![Estuaire, les tours et le viaduc devant l’éclipse](docs/apercus/estuaire-1.0.0.jpg)](docs/VERSION_1_0.md)
+
+**[Guide de la 1.0 et plan des six priorités](docs/VERSION_1_0.md)** · [Cockpit](docs/apercus/cockpit-1.0.0.jpg) · [Carte et itinéraires](docs/apercus/plan-0.8.0.jpg) · [Connexions sportives](docs/VERSION_0_9.md)
+
+Pour une première sortie, pars sur **Les Balcons** et appuie sur **F11**. Le tunnel commence vers 170 m. Passe en vue guidon pour voir les reflets des arches, ou fais glisser la souris en vue arrière pour regarder la ville. La molette rapproche la caméra, un double-clic la recentre et Échap quitte l’immersion.
+
+| Les Salines · cascades de lumière | Les Balcons · galerie en Ultra |
+| --- | --- |
+| ![Traînées et cascades en mouvement](docs/apercus/salines-1.0.0.jpg) | ![Passage sous les arches](docs/apercus/balcons-1.0.0.jpg) |
+| **Alpe d’Huez · tenue Solaire et vélo Ion** | **Ventoux · lumière cuivrée** |
+| ![Départ de l’Alpe](docs/apercus/alpe-1.0.0.jpg) | ![Départ du Ventoux](docs/apercus/ventoux-1.0.0.jpg) |
+| **Galibier · derniers mètres** | **Les Balcons · vue guidon** |
+| ![Plateforme du sommet](docs/apercus/galibier-1.0.0.jpg) | ![Vue des mains et du guidon dans la galerie](docs/apercus/guidon-1.0.0.jpg) |
+
+[Vue latérale de la danseuse](docs/apercus/danseuse-1.0.0.jpg) · La pose a été déclenchée à l’arrêt pour inspecter les appuis. Toutes les images viennent du jeu dans Godot avec des données de test isolées. La capture du Galibier part d’une sauvegarde synthétique à 14 m du sommet. Les kilomètres affichés sur cette image sont ceux du point de reprise.
+
+### Validation du 13 décembre 2026
+
+**111 tests .NET réussis** et compilation sans avertissement. Les contrôles de rendu complètent la [matrice P1 à P6](docs/VERSION_1_0.md).
+
+- Godot 4.7.2 .NET a exercé les parcours, les réglages, les deux caméras, le passage en immersion, la pause, la carte et la fin de séance sur Mobile, Forward+ et Compatibility. Le test Forward+ a traversé la galerie des Balcons en Ultra. Les tests de la scène vérifient que les boutons restent dans le cadre 1080p.
+- Le test de l’animation intégrée a échantillonné les deux jambes à 97 angles pour trois hauteurs de bassin. Écart maximal cale–pédale inférieur à 0,001 mm avec la correction cinématique. Le cycle brut du GLB conserve son écart maximal de 1,699 mm.
+- La reprise virtuelle au Galibier a confirmé le déclenchement puis la disparition du bandeau de sommet et la descente. Pour reproduire cet essai, créer un dossier vide réservé aux tests avec un seul fichier témoin `isolated-ui-test`, définir `CYCLINGSIMULATOR_DATA_DIR` sur ce dossier et `CYCLING_ART_OUTPUT` sur un répertoire de captures existant. Exécuter `dotnet run --file tools/routes/summit.cs -- 9`, puis lancer Godot .NET avec `--path src/Game --script <chemin absolu vers tools/routes/summit.gd> -- --ride-smoke`.
+- Sur RTX 4060 Ti, en immersion 1920 × 1080 avec Mobile et Auto, le dernier passage de 18 s sur les Salines a rendu 1 079 images, soit 59,9 images/s. Le 95e centile était de 16,722 ms, légèrement au-dessus de l’objectif de 16,7 ms. À la fin de l’essai, Godot indiquait une échelle 3D de 100 %, 241 Mio de mémoire vidéo et 481 appels de dessin. Ce relevé ponctuel ne mesure pas un pic. Le N100, l’Arc A380, la vidéo simultanée et les capteurs physiques restent à valider sur la cible.
+
+L’essai Windows isolé a repris et terminé une sortie commencée avec la 0.9.0, sans migration SQLite. Il a aussi vérifié l’ouverture depuis les raccourcis, la découverte BLE de trois périphériques, une séance structurée virtuelle, la file hors ligne et la récupération après interruption. Les 94 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+
+Installateur Windows x64 non signé `CyclingSimulator-1.0.0-win-x64.exe` · SHA-256 `339E18A8FECF662C4BB1B1D55A098EFD2BD370669D7DD2B0D9AB519E4FDA176E`
+
 ## 0.9.0 · Du calendrier au bilan
 
 [![Séance du jour sur le cockpit nocturne](docs/apercus/today-0.9.0.jpg)](docs/VERSION_0_9.md)

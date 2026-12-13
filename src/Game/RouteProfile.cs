@@ -43,6 +43,12 @@ public partial class RouteProfile : Control
             }
         }
         double min=z.Min(),range=Math.Max(4,z.Max()-min);
+        for(int i=1;i<4;i++)
+        {
+            float x=5+(Size.X-10)*i/4;
+            DrawLine(new(x,2),new(x,Size.Y),new Color("#64849950"),1);
+        }
+        DrawLine(new(5,Size.Y-1),new(Size.X-5,Size.Y-1),new Color("#86bbd156"));
         var line=new Vector2[steps+1];
         for(int i=0;i<=steps;i++)
         {
@@ -51,7 +57,9 @@ public partial class RouteProfile : Control
             var colour=CircuitMap.Tint(grade[i-1]);
             var a=line[i-1];
             var b=line[i];
-            DrawColoredPolygon([a,b,new(b.X,Size.Y),new(a.X,Size.Y)],new(colour,.24f));
+            DrawPolygon([a,b,new(b.X,Size.Y),new(a.X,Size.Y)],
+                [new(colour,.5f),new(colour,.5f),new(colour,.04f),new(colour,.04f)]);
+            DrawLine(a,b,new Color(colour,.18f),5,true);
             DrawLine(a,b,colour,2,true);
         }
         if(Climb && position.Path is {} path)
@@ -59,8 +67,19 @@ public partial class RouteProfile : Control
             var road=path.Way().Road;
             int k=Math.Clamp((int)Math.Round(steps*(path.Offset-road.Base)/(road.Length-road.Base)),0,steps);
             DrawLine(new(line[k].X,0),new(line[k].X,Size.Y),RideStyle.Paper,1.5f);
+            DrawCircle(line[k],9,new Color(RideStyle.Lime,.3f),true,-1,true);
             DrawCircle(line[k],6,RideStyle.Lime,true,-1,true);
+            DrawCircle(line[k],2,RideStyle.Ink,true,-1,true);
         }
-        else if(!Compact) DrawCircle(line[0],4,RideStyle.Lime,true,-1,true);
+        else if(!Compact)
+        {
+            DrawCircle(line[0],4,RideStyle.Lime,true,-1,true);
+            if(!Preview)
+            {
+                var mark=line[steps/4];
+                DrawLine(new(mark.X,0),mark,RideStyle.Paper,1.3f);
+                DrawCircle(mark,3.8f,RideStyle.Paper,true,-1,true);
+            }
+        }
     }
 }

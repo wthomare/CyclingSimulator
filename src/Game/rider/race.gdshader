@@ -48,6 +48,11 @@ void fragment() {
         float underarm=smoothstep(.8,1.26,x)*(1.-smoothstep(4.65,5.25,y));
         dye=mix(dye,ink,underarm*(1.-smoothstep(-.02,.02,vent)));
         dye+=vec3(.044,.075,.09)*line(vent,.017)*underarm;
+        // Tension creases radiate from the underarm to the rear pocket.
+        float fold=hem*14.+x*4.1+2.*sin(z*3.+x*.7);
+        float sidewall=smoothstep(.72,1.34,x)*(1.-smoothstep(.42,2.4,hem));
+        dye*=1.+sidewall*(.22*cos(fold)+.09*sin(fold*2.));
+        rough-=.12*sidewall*cos(fold);
         float crease=hem*19.+x*3.+3.*z;
         dye*=1.+.20*cos(crease)*smoothstep(.4,1.15,x)*(1.-smoothstep(.2,1.32,hem));
         if(hem<.2) dye=ink;
@@ -58,6 +63,8 @@ void fragment() {
             dye=mix(dye,ink,line(x,.046));
             glow+=.22*line(x,.009);
         }
+        float wing=(1.-smoothstep(1.15,1.45,x))*smoothstep(.19,.57,x);
+        glow+=back*wing*(.62*line(panel-.48,.033)+.19*line(panel-.63,.014));
         if(back>.9) {
             float pocket=hem-1.105+.14*x;
             if(hem>.23 && pocket<.0 && x<1.17) {
@@ -98,7 +105,10 @@ void fragment() {
         float elbow=exp(-pow(abs(arm-1.0)*7.0,2.0));
         vec3 skin=vec3(.52,.208,.12)*vec3(1.,1.-.23*(knee+elbow),1.-.20*(elbow+knee));
         float tendon=sin(14.*x+7.*z+2.*y);
+        float muscle=exp(-pow(abs(y+4.18)*1.48,2.0));
+        float contour=x-.97+.27*z-.09*y;
         skin*=1.+.038*tendon+.024*sin(27.*z-5.*x);
+        skin*=1.+muscle*(.13*cos(4.5*contour)-.15*exp(-abs(contour)*8.));
         float contact=arm>.03 ? (arm-.65)*8. : min(-2.02-y,y+5.46)*4.;
         skin*=.64+.36*smoothstep(0.,1.,contact);
         dye=mix(dye,skin,exposed);
@@ -107,11 +117,14 @@ void fragment() {
     }
     float thread=(y+.34*x-.36*z)*137.;
     float weave=sin(thread)*sin((x+z)*168.)*(1.-smoothstep(.6,3.,fwidth(thread)));
-    ALBEDO=dye*(1.+.11*weave*knit);
+    float glancing=pow(1.-abs(dot(NORMAL,VIEW)),3.);
+    float rib=sin(38.*(x-.26*y+.16*z))*(1.-smoothstep(.6,2.,fwidth(38.*x)));
+    ALBEDO=dye*(1.+(.16*weave+.052*rib)*knit);
+    rough-=knit*(.07*weave+.045*glancing);
     ROUGHNESS=rough;
-    SPECULAR=.35;
+    SPECULAR=.36+.14*exposed;
     // Warm bounce under the cool key, kept low enough to preserve occlusion.
-    EMISSION=aqua*glow*2.7 + exposed*dye*vec3(.14,.08,.04);
+    EMISSION=aqua*(glow*2.7+.054*glancing*knit) + exposed*dye*vec3(.14,.08,.04);
     RIM=.21*knit;
     RIM_TINT=.78;
 }

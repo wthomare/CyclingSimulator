@@ -296,6 +296,7 @@ public partial class RideScreen : MarginContainer
         if (displayed?.Source != view.Source || (view.HasRide && displayed is { HasRide: false })) trace.Reset();
         if (view.Riding && displayed is {Riding:false}) Navigate(0);
         if (!view.HasRide && displayed is {HasRide:true}) Navigate(2);
+        Announce(displayed,view);
         displayed = view;
         bool bluetooth = view.Source == MeasurementSource.Bluetooth;
         training.ShowRide(view);

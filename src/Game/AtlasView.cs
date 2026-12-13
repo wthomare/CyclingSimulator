@@ -7,9 +7,28 @@ internal partial class AtlasView : Node3D
     private readonly ShaderMaterial[] surfaces=new ShaderMaterial[RoadBook.Roads.Count];
     private readonly Dictionary<int,ShaderMaterial> nodes=[];
     private readonly NightStructures monuments = new();
-    private int litRoad=-1;
-    internal void Detail(bool enabled)
+    private readonly Dictionary<int,ShaderMaterial> peaks=[];
+    private ShaderMaterial? activePeak;
+    private float pulse;
+    internal void Summit(int link)
     {
+        if(!peaks.TryGetValue(link,out var material)) return;
+        activePeak?.SetShaderParameter("burst",-1f);
+        activePeak=material;
+        pulse=0;
+    }
+    internal void Pulse(double seconds)
+    {
+        if(activePeak==null) return;
+        pulse+=(float)seconds;
+        activePeak.SetShaderParameter("burst",pulse<3 ? pulse : -1f);
+        if(pulse>=3) activePeak=null;
+    }
+    private int litRoad=-1;
+    internal void Detail(int level)
+    {
+        bool enabled=level!=0;
+        monuments.Detail(Math.Max(0,level));
         monuments.Visible=enabled;
         foreach(var material in surfaces) material.SetShaderParameter("structures",enabled);
     }
@@ -66,7 +85,7 @@ internal partial class AtlasView : Node3D
             if(road.IsClimb)
             {
                 Sign(road.At(road.Base),"DÉPART    /    "+road.Name.ToUpperInvariant(),true);
-                Platform(road.At(road.Length),5,road.GradeAt(road.Length));
+                Platform(road.At(road.Length),5,road.GradeAt(road.Length),summit:i);
                 for(int km=1;km*1000<road.Length-road.Base-40;km++)
                     Sign(road.At(road.Base+km*1000),$"{km} KM");
                 Sign(road.At(road.Length-2),$"{road.Name.ToUpperInvariant()}   /   {road.Datum+road.At(road.Length).Centre.Y:F0} M",true);
@@ -83,10 +102,16 @@ internal partial class AtlasView : Node3D
         AddChild(label);
     }
 
-    private void Platform(Station p,float radius,double grade,int? node=null)
+    private void Platform(Station p,float radius,double grade,int? node=null,int? summit=null)
     {
         var material=new ShaderMaterial {Shader=GD.Load<Shader>("res://junction.gdshader")};
         if(node is int id) nodes.Add(id,material);
+        if(summit is int link)
+        {
+            peaks.Add(link,material);
+            material.SetShaderParameter("mountain",true);
+            material.SetShaderParameter("hue",NightRegion.For(link).Tint);
+        }
         var pad=new CylinderMesh {TopRadius=radius,BottomRadius=radius-.6f,Height=.72f,RadialSegments=48};
         var basis=Basis.LookingAt(Vector3.Up.Cross(V(p.Right))+Vector3.Up*(float)(grade/100));
         AddChild(new MeshInstance3D { Mesh=pad,MaterialOverride=material,Basis=basis,Position=V(p.Centre)-basis.Y*.365f });

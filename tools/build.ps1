@@ -45,6 +45,7 @@ try {
     Copy-Item -LiteralPath 'docs/VERSION_0_5_1.md' -Destination "$stage\CYCLISTE.md"
     Copy-Item -LiteralPath 'docs/VERSION_0_8.md' -Destination "$stage\GUIDE-0.8.md"
     Copy-Item -LiteralPath 'docs/VERSION_0_9.md' -Destination "$stage\GUIDE-0.9.md"
+    Copy-Item -LiteralPath 'docs/VERSION_1_0.md' -Destination "$stage\GUIDE-1.0.md"
     Copy-Item -LiteralPath 'docs/apercus' -Destination "$stage\apercus" -Recurse
     Copy-Item -LiteralPath 'tools/compare-renderers.ps1' -Destination $stage
     Copy-Item -LiteralPath 'tools/CyclingSimulator.ico' -Destination $stage
@@ -53,5 +54,5 @@ try {
     Copy-Item -LiteralPath (Join-Path $packageCache 'garmin.fit.sdk\21.222.0\LICENSE.txt') -Destination "$stage\Garmin-FIT-LICENSE.txt"
     Run $Iscc @('/Q',"/DStageDir=$stage",'tools/installer.iss')
     Write-Output "Export autonome : $stage"
-    Get-FileHash 'artifacts/CyclingSimulator-0.9.0-win-x64.exe'
+    Get-FileHash 'artifacts/CyclingSimulator-1.0.0-win-x64.exe'
 } finally { Pop-Location }

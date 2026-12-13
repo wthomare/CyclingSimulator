@@ -12,7 +12,8 @@ public partial class PelotonRider : Node3D
     private Skeleton3D rig=null!;
     private int shoulders,pelvis;
     private readonly int[] legs=new int[6];
-    private float stand,aero;
+    private float stand,aero,breath,load;
+    internal float Effort {get;set;}
 
     public override void _Ready()
     {
@@ -48,23 +49,32 @@ public partial class PelotonRider : Node3D
         float step=(float)delta*.88f;
         float next=Mathf.MoveToward(stand,Mathf.Clamp((float)standing,0,1),step);
         float tuck=Mathf.MoveToward(aero,Mathf.Clamp((float)aerodynamic,0,1),step);
-        if(phase==_phase && next==stand && tuck==aero) return;
+        // Respiration decays slowly after a surge, independently of crank speed.
+        float dt=Math.Min(.1f,(float)delta);
+        load=Mathf.Lerp(load,Effort,1-Mathf.Exp(-dt*(Effort>load ? 1.5f : .38f)));
+        breath=(breath+dt*Mathf.Tau*(.235f+.43f*load))%Mathf.Tau;
+        float inhale=Mathf.Sin(breath);
+        float drive=Mathf.Sin((float)phase);
         stand=next;
         aero=tuck;
         Pedal(phase);
         // Keep the gloves on the independent hood anchor. The shoulder transform
         // bends the torso around the pelvis, with weighted elbows in the skin.
-        var shift=new Vector3(0,.069f,-.104f)*stand;
+        var shift=new Vector3(0,.069f-.007f*drive*drive,-.104f+.012f*drive*drive)*stand;
         rig.SetBonePosePosition(pelvis,shift);
-        rig.SetBonePosePosition(shoulders,Vector3.Up+shift);
+        var ribs=new Vector3(.009f*stand*drive,inhale*(.003f+.008f*load),-.004f*load*inhale);
+        rig.SetBonePosePosition(shoulders,Vector3.Up+shift+ribs);
+        rig.SetBonePoseScale(shoulders,new(1+.012f*load*inhale,1,1));
         var roll=.022f*(1+1.6f*stand)*Mathf.Sin((float)phase);
-        rig.SetBonePoseRotation(shoulders,new Quaternion(Vector3.Right,.15f*stand-.235f*aero)*new Quaternion(Vector3.Back,roll));
+        rig.SetBonePoseRotation(shoulders,new Quaternion(Vector3.Right,.15f*stand-.235f*aero+.011f*load*inhale)*
+            new Quaternion(Vector3.Up,(.015f+.043f*stand)*drive)*new Quaternion(Vector3.Back,roll));
         for(int j=0;j<6;j+=3)
         {
             int side=j==0 ? -1 : 1;
             var hip=new Vector3(side*.105f,1.005f,.148f)+shift;
             rig.SetBonePosePosition(legs[j],hip);
-            if(stand==0) continue;
+            // Add a small lateral knee excursion around the hip–ankle axis.
+            // Undo it at the shoe to keep the cleat fixed on the pedal.
             var pedal=new Vector3(side*.105f,.31f+side*.17f*(float)Math.Cos(phase),-side*.17f*(float)Math.Sin(phase));
             float pitch=side*.095f*(float)Math.Sin(phase)-.045f-.32f*stand;
             var ankle=pedal+new Vector3(0,.077f,.105f).Rotated(Vector3.Right,pitch);
@@ -74,9 +84,10 @@ public partial class PelotonRider : Node3D
             static float Angle(Vector3 v)=>Mathf.Atan2(-v.Z,-v.Y);
             float thigh=Angle(knee-hip)-Mathf.Asin(.6f);
             float shin=Angle(ankle-knee)+Mathf.Acos(.95f);
-            rig.SetBonePoseRotation(legs[j],new Quaternion(Vector3.Right,thigh));
+            var twist=new Quaternion(axis.Normalized(),side*(.018f+.025f*stand)*(.5f+.5f*side*(float)Math.Cos(phase)));
+            rig.SetBonePoseRotation(legs[j],twist*new Quaternion(Vector3.Right,thigh));
             rig.SetBonePoseRotation(legs[j+1],new Quaternion(Vector3.Right,shin-thigh));
-            rig.SetBonePoseRotation(legs[j+2],new Quaternion(Vector3.Right,pitch+.045f-shin));
+            rig.SetBonePoseRotation(legs[j+2],new Quaternion(Vector3.Right,-shin)*twist.Inverse()*new Quaternion(Vector3.Right,pitch+.045f));
         }
     }
 

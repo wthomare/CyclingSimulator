@@ -59,7 +59,6 @@ internal partial class RiderLighting : Node3D
     public void Travel(double metres,double? nearby=null)
     {
         key.Position = GlobalBasis.Inverse() * SunOffset;
-        Aim(key, new(0, .5f, 0));
         double angle = metres / CircuitPosition.Radius;
         double weightedDistance = 0;
         float weightSum = 0, unlit = 1;
@@ -74,6 +73,10 @@ internal partial class RiderLighting : Node3D
         }
         // Soft overlapping pools. The highlight travels from the visor to the rear pockets.
         float influence = 1 - unlit;
+        // The same shadow map follows the shifting key under each lit rib.
+        key.Position=key.Position.Lerp(new Vector3(-1.6f,4.4f,1.2f),influence*.69f);
+        Aim(key,new(0,.5f,0));
+        key.LightEnergy=3.1f+influence*2.2f;
         portal.LightEnergy = 7.5f * influence;
         portal.Visible = influence > .002f;
         if (portal.Visible)

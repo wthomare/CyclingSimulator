@@ -5,12 +5,22 @@ using Godot;
 internal partial class NightStructures : Node3D
 {
     private readonly BoxMesh beam=new();
+    private readonly BoxMesh streams=new();
+    private readonly List<Transform3D> falls=[];
+    private readonly List<MultiMeshInstance3D> spans=[];
+    private readonly List<MultiMeshInstance3D> landmarks=[];
+    internal void Detail(int tier)
+    {
+        foreach(var group in spans) group.VisibilityRangeEnd=tier switch {0=>300,2=>1150,_=>720};
+        foreach(var group in landmarks) group.VisibilityRangeEnd=tier switch {0=>320,2=>1300,_=>850};
+    }
     private readonly List<(Transform3D Pose, Color Tint)> pieces=new(540);
     private static readonly Color Carbon=new(.023f,.057f,.102f,0);
     private Color neon, secondary;
     public override void _Ready()
     {
         Name="NightStructures";
+        streams.Material=new ShaderMaterial {Shader=GD.Load<Shader>("res://cascade.gdshader")};
         beam.Material=new ShaderMaterial {Shader=GD.Load<Shader>("res://structure.gdshader")};
     }
 
@@ -74,6 +84,62 @@ internal partial class NightStructures : Node3D
                 last=pose;
             }
         }
+    }
+
+    // A transverse transit ring, with suspension cables and curtains hanging below the deck.
+    // The travel lane stays open in both directions. All pieces are laid out once on load.
+    private void Aqueduct(Transform3D pose,int style,int section)
+    {
+        float rise=style switch {6=>24,7=>35,8=>30,_=>20};
+        float bend=(section%2==0 ? 1 : -1)*.0016f;
+        Vector3 Point(float x,float y,float z=0)=>pose*new Vector3(x,rise+y+x*x*.00073f,bend*x*x+z);
+        for(int i=-12;i<12;i++)
+        {
+            float x=i*10;
+            Bar(Point(x,0),Point(x+10,0),4,Carbon,1.56f);
+            foreach(float side in new[]{-1.98f,1.98f})
+            {
+                Bar(Point(x,.5f,side),Point(x+10,.5f,side),.12f,neon);
+                Bar(Point(x,-.78f,side),Point(x+10,-.78f,side),.074f,secondary);
+            }
+            if(i%3==0) Bar(Point(x,1),Point(x,2.1f),.16f,secondary);
+        }
+        foreach(int s in new[]{-1,1})
+        {
+            float x=48*s;
+            float peak=style is 5 or 7 ? 35 : 22;
+            var top=Point(x,peak);
+            Bar(Point(x-6,-1),top,1.46f,Carbon);
+            Bar(Point(x+6,-1),top,1.46f,Carbon);
+            Bar(Point(x-5,-1,1),Point(x,peak,1),.18f,neon);
+            Bar(Point(x+5,-1,1),Point(x,peak,1),.18f,neon);
+            Bar(top,top+Vector3.Up*4,.31f,secondary);
+            for(int j=-7;j<=7;j++)
+                if(Math.Abs(j)>1) Bar(top,Point(x+j*5.7f,1),.065f,j%4==0 ? secondary : neon);
+            for(int k=0;k<3;k++)
+            {
+                float anchor=(31+14*k)*s;
+                float length=rise+28+17*k;
+                var roof=Point(anchor,-1);
+                var shape=new Vector3(12,length,1.7f);
+                falls.Add(new(pose.Basis*Basis.FromScale(shape),roof-Vector3.Up*length*.5f));
+            }
+        }
+        Flush(pose.Origin);
+        var stream=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=streams,
+            UseColors=true,InstanceCount=falls.Count};
+        for(int i=0;i<falls.Count;i++)
+        {
+            var t=falls[i];
+            t.Origin-=pose.Origin;
+            stream.SetInstanceTransform(i,t);
+            stream.SetInstanceColor(i,i%3==1 ? secondary : neon);
+        }
+        var batch=new MultiMeshInstance3D {Multimesh=stream,Position=pose.Origin,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+        spans.Add(batch);
+        AddChild(batch);
+        falls.Clear();
     }
 
     private void Tunnel(Road road,double at)
@@ -188,6 +254,9 @@ internal partial class NightStructures : Node3D
         neon=style.Tint.SrgbToLinear();
         secondary=style.Halo.SrgbToLinear();
         int n=0;
+        int section=0;
+        for(double at=road.Base+124;at<road.Length-80;at+=1100)
+            Aqueduct(Frame(road,at),style.Id,section++);
         if(road.Length-road.Base>600)
         {
             double approach=road.Base+168;
@@ -223,6 +292,21 @@ internal partial class NightStructures : Node3D
         for(int i=0;i<5;i++)
             Ring(Frame(road,road.Length-2-3*i),6+i*1.65f,0,32,i%2==0 ? neon : secondary,.17f);
         Sculpture(summit,style.Id);
+        // High above the turning platform, a different silhouette for each summit.
+        var crown=summit.TranslatedLocal(new(0,32,-125));
+        int sides=style.Id switch {5=>6,6=>96,7=>3,_=>64};
+        for(int i=0;i<4;i++)
+        {
+            var plane=crown.RotatedLocal(Vector3.Up,style.Id==8 ? i*.56f : 0);
+            Ring(plane,46+4*i,0,sides,i==1 ? secondary : neon,i==1 ? .63f : .22f,
+                style.Id==6 ? 0 : Mathf.Pi*.5f+i*.064f);
+        }
+        for(int j=0;j<36;j++)
+        {
+            float a=j*Mathf.Tau/36;
+            var axis=new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
+            Bar(crown*(axis*62),crown*(axis*(j%3==0 ? 70 : 64)),.36f,secondary);
+        }
         Flush(summit.Origin);
     }
     private void Arch(Transform3D pose,bool finish,int sides)
@@ -258,8 +342,10 @@ internal partial class NightStructures : Node3D
             batch.SetInstanceTransform(i,pose);
             batch.SetInstanceColor(i,tint);
         }
-        AddChild(new MultiMeshInstance3D { Multimesh=batch,Position=centre,VisibilityRangeEnd=950,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
+        var group=new MultiMeshInstance3D { Multimesh=batch,Position=centre,VisibilityRangeEnd=850,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
+        landmarks.Add(group);
+        AddChild(group);
         pieces.Clear();
     }
 }

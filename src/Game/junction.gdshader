@@ -1,4 +1,7 @@
 shader_type spatial;
+uniform bool mountain=false;
+uniform float burst=-1.;
+uniform vec3 hue : source_color=vec3(.01,.63,1.);
 uniform vec2 towards = vec2(0.);
 varying vec2 deck;
 void vertex() { deck=(mat3(MODEL_MATRIX)*VERTEX).xz; }
@@ -17,5 +20,15 @@ void fragment() {
     float cue=track*(shaft+arrow*(1.-smoothstep(1.45,1.58,v)));
     ALBEDO=vec3(.078,.08,.113)+vec3(.035,.078,.115)*(rings+rim);
     EMISSION=vec3(.21,.57,.62)*(rim*.46+rings*.10)+vec3(.66,.93,.12)*cue;
-    ROUGHNESS=.84;
+    ROUGHNESS=.47;
+    if(mountain){
+        float arc=abs(fract(atan(deck.y,deck.x)*3.81972)-.5);
+        float spokes=(1.-smoothstep(.012,.035,arc))*smoothstep(2.6,4.7,r);
+        float rail=exp(-19.*abs(r-4.68))+.43*exp(-13.*abs(r-3.98));
+        float surge=burst<0. ? 0. : exp(-5.*abs(r-5.3*fract(burst)))*(1.-burst/3.);
+        ALBEDO=vec3(.006,.011,.023);
+        METALLIC=.72;
+        ROUGHNESS=.25;
+        EMISSION=hue*(.056+spokes*.56+rail+surge*2.35);
+    }
 }

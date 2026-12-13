@@ -4,12 +4,12 @@ using Godot;
 internal sealed class NightBike
 {
     private readonly ShaderMaterial trail=new(), sparks=new();
-    private readonly StandardMaterial3D rim=new() { ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded };
+    private readonly ShaderMaterial rim=new(),coat=new();
     private readonly bool fullHdr=RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
     private readonly List<StandardMaterial3D> strips=[];
     private MultiMeshInstance3D ribbons=null!, particles=null!;
     private readonly ShaderMaterial kit=new();
-    private readonly HashSet<StandardMaterial3D> frames=[],threads=[];
+    private readonly HashSet<StandardMaterial3D> threads=[];
     private Color? rimHue;
     private float speed,effort,boost,wind;
     public bool Detailed {get;set;}=true;
@@ -31,6 +31,8 @@ internal sealed class NightBike
 
     public void Fit(Node3D assembly)
     {
+        rim.Shader=GD.Load<Shader>("res://bike/turbine.gdshader");
+        coat.Shader=GD.Load<Shader>("res://bike/coat.gdshader");
         SetRimEnergy();
         kit.Shader=GD.Load<Shader>("res://rider/race.gdshader");
         var ring=new TorusMesh {InnerRadius=.293f,OuterRadius=.309f,Rings=96,RingSegments=8,Material=rim};
@@ -58,9 +60,16 @@ internal sealed class NightBike
                         mat.Roughness=.38f;
                         break;
                     case "lacquer":
-                        frames.Add(mat);
-                        mat.AlbedoColor=new("#13769b");
-                        mat.Roughness=.23f;
+                        part.SetSurfaceOverrideMaterial(i,coat);
+                        break;
+                    case "carbon" or "Exposed carbon shoe sole":
+                        mat.ClearcoatEnabled=true;
+                        mat.Clearcoat=.72f;
+                        mat.ClearcoatRoughness=.24f;
+                        break;
+                    case "alloy" or "Anodised titanium":
+                        mat.Metallic=.9f;
+                        mat.Roughness=.24f;
                         break;
                 }
             }
@@ -69,7 +78,7 @@ internal sealed class NightBike
                     part.AddChild(new MeshInstance3D {Mesh=ring,Position=new(.016f*sign,0,0),Rotation=new(0,0,Mathf.Pi/2),
                         CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         }
-        ribbons=Stream(assembly,"WheelTrails",trail,2);
+        ribbons=Stream(assembly,"WheelTrails",trail,6);
         particles=Stream(assembly,"Airflow",sparks,72);
         sparks.SetShaderParameter("particles",true);
     }
@@ -110,7 +119,7 @@ internal sealed class NightBike
         kit.SetShaderParameter("aqua",Rgb(fabric.Glow.SrgbToLinear()));
         foreach(var mat in threads) mat.Emission=fabric.Glow;
         var bike=Palettes[frame];
-        foreach(var mat in frames) mat.AlbedoColor=frame==0 ? new("#13769b") : bike.Base;
+        coat.SetShaderParameter("lacquer",frame==0 ? new Color("#13769b") : bike.Base);
         foreach(var mat in strips) mat.Emission=bike.Glow;
         rimHue=frame==0 ? null : bike.Glow.SrgbToLinear();
         trail.SetShaderParameter("tracer",rimHue is {} hue ? Rgb(hue)*1.8f : new Vector3(.01f,.78f,1.8f));
@@ -119,14 +128,9 @@ internal sealed class NightBike
     private void SetRimEnergy()
     {
         // The larger dynamic range of Forward+ would saturate both wheels with the Mobile palette.
-        if(rimHue is {} color)
-        {
-            float gain=fullHdr ? 1.65f+Power*.36f : 4+Power*2;
-            rim.AlbedoColor=new(color.R*gain,color.G*gain,color.B*gain);
-            return;
-        }
-        rim.AlbedoColor=fullHdr ? new(.045f,1.25f+Power*.22f,1.65f+Power*.36f) :
-            new(.045f,2.4f+Power,4+Power*2);
+        var color=rimHue ?? new Color("#1ee0ff").SrgbToLinear();
+        rim.SetShaderParameter("flux",new Vector3(color.R,color.G,color.B)*(fullHdr ? 2.45f : 4.8f));
+        rim.SetShaderParameter("energy",Power);
     }
 
     public void Animate(double dt,double metres,bool cockpit)
@@ -143,6 +147,7 @@ internal sealed class NightBike
         particles.Visible=Detailed && motion>0 && (wind>.005f || boost>.005f);
         if(ribbons.Visible)
         {
+            trail.SetShaderParameter("travel",(float)(metres%160));
             trail.SetShaderParameter("motion",motion);
             trail.SetShaderParameter("power",Power);
         }

@@ -53,6 +53,14 @@ func exercise():
         check(viewport.msaa_3d==i and find("NightStructures").visible==(i!=0),"Quality "+str(i))
         check(env.ssr_enabled==(i==2 and RenderingServer.get_current_rendering_method()=="forward_plus"),"Reflections")
     var passage=OS.get_cmdline_user_args().has("--passage")
+    if passage or OS.get_cmdline_user_args().has("--auto"):
+        var level=2 if passage and RenderingServer.get_current_rendering_method()=="forward_plus" else 3
+        quality.select(level)
+        quality.item_selected.emit(level)
+        await create_timer(.48).timeout
+        check(env.volumetric_fog_enabled==(level==2),"Incorrect fog tier")
+        if level==3:
+            check(viewport.scaling_3d_scale==1.0,"Auto must start at native scale")
     var route_id=13 if passage else 10
     routes.select(route_id)
     routes.item_selected.emit(route_id)
@@ -74,8 +82,14 @@ func exercise():
             times.append(now-before)
             before=now
         times.sort()
+        print("Quality ",quality.selected," 3D scale ",viewport.scaling_3d_scale)
+        print("GPU reported MiB ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.0,
+            " draw calls ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
         print("Immersive frames ",times.size()," p95 ms ",times[int(times.size()*.95)]/1000.0)
     await shot("speed")
+    for item in ["Fin","Pause","DemiTour","OverlayMap","Quality","RideCamera"]:
+        var rect=find(item).get_global_rect()
+        check(Rect2(Vector2.ZERO,Vector2(1920,1080)).encloses(rect),"Clipped "+item)
     if passage:
         var first=rider.global_position
         find("RideCamera").button_pressed=true

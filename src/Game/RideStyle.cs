@@ -2,8 +2,8 @@ using Godot;
 
 internal static class RideStyle
 {
-    internal static readonly Color Ink = new("#11151c"), Panel = new("#1b2029"), Edge = new("#343b46"),
-        Paper = new("#f0f2ec"), Muted = new("#b1bbc5"), Lime = new("#d9f36b"), Coral = new("#ffa69a");
+    internal static readonly Color Ink = new("#09101b"), Panel = new("#101d2d"), Edge = new("#243951"),
+        Paper = new("#f0f2ec"), Muted = new("#9cb7ce"), Lime = new("#d9f36b"), Coral = new("#ffa69a");
     internal static Font Display => GD.Load<Font>("res://fonts/BarlowCondensed-BoldItalic.ttf");
     internal static Font Digits => GD.Load<Font>("res://fonts/BarlowCondensed-SemiBold.ttf");
 
@@ -22,10 +22,10 @@ internal static class RideStyle
         focus.SetBorderWidthAll(2); focus.BorderColor=Lime;
         foreach (var type in new[]{"Button","OptionButton","LineEdit","PopupMenu"})
         {
-            theme.SetStylebox("normal",type,Box(new("#2a3039"),14,5,true));
-            theme.SetStylebox("hover",type,Box(new("#39414b"),14));
-            theme.SetStylebox("pressed",type,Box(new("#424c54"),14));
-            theme.SetStylebox("disabled",type,Box(new("#232831"),14));
+            theme.SetStylebox("normal",type,Box(new("#1b2c40"),14,5,true));
+            theme.SetStylebox("hover",type,Box(new("#25425a"),14));
+            theme.SetStylebox("pressed",type,Box(new("#285271"),14));
+            theme.SetStylebox("disabled",type,Box(new("#142232"),14));
             theme.SetStylebox("focus",type,focus);
             theme.SetColor("font_color",type,Paper);
             theme.SetColor("font_disabled_color",type,new("#90979f"));

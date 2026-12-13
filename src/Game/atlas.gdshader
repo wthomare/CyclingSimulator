@@ -48,7 +48,10 @@ void fragment(){
     float rim=strip(x-3.13,.021,aa);
     float ticks=strip(fract(y*.66667+x*.53)-.5,.092,ay)*strip(x-3.29,.108,aa);
     float line=strip(x-2.95,.007,aa);
-    vec3 base=vec3(.006,.011,.022)*(1.+grain*.24);
+    vec2 coord=vec2(UV.x,y);
+    float aggregate=hash(floor(coord*vec2(165.,80.)));
+    float ripple=(aggregate-.5)*near*(1.-smoothstep(.007,.045,ay));
+    vec3 base=vec3(.004,.008,.018)*(1.+grain*.32+ripple*.68);
     vec3 led=ice*(.95*lane+1.9*rim+ticks*.68+.27*line)*fade;
     led+=edge*(rail*1.16+.11*exp(-5.*abs(x-3.5)));
     led+=ice*(.002+.023*max(joint,cross)*near+.09*exp(-x*3.)+.085*exp(-abs(x-3.13)*3.3));
@@ -69,12 +72,33 @@ void fragment(){
         if(entry) tunnel=at-168.;
         float arch=abs(mod(tunnel+2.5,5.)-2.5);
         float hit=smoothstep(-6.,1.,tunnel)*(1.-smoothstep(64.,72.,tunnel))*(entry ? 1. : step(800.,at)*step(150.,road_length-UV2.y+tunnel));
+        // Project the luminous ribs onto the road from the eye, with a rough, broken edge.
+        vec3 ray=normalize(world-CAMERA_POSITION_WORLD);
+        vec3 surface_normal=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+        vec3 reflected=reflect(ray,surface_normal);
+        float height=max(.075,abs(dot(surface_normal,reflected)));
+        float run=dot(reflected,forward_dir)*direction;
+        float projection=tunnel+run*(4.9-.18*x*x)/height;
+        float rib=abs(mod(projection+2.5+.22*ripple,5.)-2.5);
+        float spread=clamp(fwidth(projection),.09,2.4);
+        float mirror=exp(-rib/(.12+spread))*.18/(.18+spread);
+        float sheen=.68+.27*sin(x*48.+.16*y)+.19*grain;
+        led+=ice*hit*fade*sheen*(.048+mirror*.74);
         float wave=smoothstep(.22,1.,cos(dot(world,vec3(.113,.31,-.149))-TIME*1.35));
         led+=ice*hit*fade*(.085+.26*wave)*exp(-1.6*arch)*(.26+x*.4);
+    }
+    float glint=abs(x-2.48+.021*ripple);
+    led+=ice*(.013+.09*exp(-5.*glint))*near*(.78+grain)*(.42+.58*pow(abs(sin(y*.43)),3.));
+    float seam=strip(x-2.78,.008,aa)*step(.17,fract(y/6.));
+    led+=ice*seam*.39*fade;
+    if(climb && road_length-UV2.y<5.){
+        float radius=length(vec2(x,road_length-UV2.y));
+        led=mix(led,ice*.056,1.-smoothstep(0.,2.8,road_length-UV2.y));
+        led+=ice*(exp(-19.*abs(radius-4.68))+.43*exp(-13.*abs(radius-3.98)));
     }
     ALBEDO=base;
     METALLIC=.70;
     EMISSION=led*(1.-.11*joint*near);
-    ROUGHNESS=.32+.045*grain+.07*joint;
+    ROUGHNESS=.26+.082*grain+.08*joint+.12*ripple;
     SPECULAR=.39;
 }

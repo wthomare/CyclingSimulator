@@ -24,10 +24,15 @@ void vertex(){
         strength=(air ? dive*.58 : acceleration*1.7)*sin(3.14159*t);
         tint=air ? vec3(.24,.74,1.) : vec3(1.,.51,.086);
     }else{
-        float side=n<1.5 ? -1. : 1.;
-        float l=motion*(1.9+1.15*power);
-        VERTEX=vec3(side*(.03+.035*u),.112+(UV.x-.5)*(.13-.085*u),.64+u*l);
-        strength=motion*(1.1+power*1.5)*(1.-u)*(1.-u);
+        float side=mod(n,2.)<.5 ? -1. : 1.;
+        float layer=floor((n-1.)*.5);
+        float l=motion*(2.45+1.5*power)*(1.-.16*layer);
+        float scale=1.-u;
+        float w=sin(u*6.+layer*1.9+travel*1.256637)*u;
+        VERTEX=vec3(side*(.023+.085*u+.022*layer+.032*w),
+            .095+.086*layer+u*(.21*layer-.055)+.055*w+(UV.x-.5)*(.12-.033*layer)*scale,
+            .68+u*l);
+        strength=motion*(1.6+power*2.)*scale*scale*(1.-layer*.22);
         tint=tracer;
     }
 }

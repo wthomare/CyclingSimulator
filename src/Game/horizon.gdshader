@@ -7,6 +7,33 @@ float ridge(float a,float seed) {
     float p=a*2.+seed;
     return .031*sin(p*2.)+.032*cos(a*8.+seed)+.023*abs(sin(a*14.+seed))-.009*abs(sin(a*29.+seed*2.))-.005*abs(cos(a*55.));
 }
+float rand1(float n) { return fract(sin(n*37.847)*13467.235); }
+// Distant glass skyline. Integer periods keep its silhouette continuous across north.
+vec3 skyline(vec3 bg,float a,float h,float layer) {
+    float x=(a/6.2831853+.5)*(layer==0. ? 384. : 210.);
+    float block=floor(x);
+    float seed=rand1(mod(block,layer==0. ? 384. : 210.)+layer*7.);
+    float district=.45+.55*pow(abs(cos(a*3.+style)),4.);
+    float extent=style==0. || style==1. || style==4. ? 1. : .45;
+    float base=-.104-layer*.044;
+    float top=base+(.095+.16*seed*seed*seed)*extent*district+.032;
+    float u=abs(fract(x)-.5);
+    float edge=.26+seed*.2;
+    float cap=top-.017*step(edge*.74,u)-.011*step(edge*.9,u);
+    float roof=1.-smoothstep(-.0008,.0008,h-cap);
+    float mask=roof*(1.-smoothstep(edge-.025,edge+.025,u))*smoothstep(base-.015,base+.04,h);
+    vec3 pane=vec3(.002,.006,.02)+tint*(.018+.018*seed+.018*step(.61,fract(x)));
+    vec2 grid=vec2(x*7.,(top-h)*245.);
+    float lamps=fract(52.9829*fract(dot(floor(grid),vec2(.06711056,.00583715))));
+    float windows=step(.73,lamps)*step(.38,fract(grid.y))*step(.29,fract(grid.x));
+    vec3 light=mix(tint,corona,step(.81,seed));
+    pane+=light*(windows*(.07+.45*lamps)+.29*exp(-48.*abs(u-edge+.05))*step(.46,seed));
+    pane+=light*exp(-890.*abs(h-cap))*.9;
+    vec3 result=mix(bg,pane,mask*(.74+.26*layer));
+    float antenna=length(vec2((fract(x)-.5)*.027,h-top-.022));
+    result+=step(.86,seed)*corona*(1.9*exp(-970.*antenna)+.14*exp(-120.*antenna));
+    return result;
+}
 void sky(){
     vec3 v=EYEDIR;
     float h=v.y;
@@ -45,6 +72,18 @@ void sky(){
         layer+=cyan*(1.-smoothstep(.01,.13,bands))*.028*falloff;
         col=mix(col,layer,smoothstep(-.001,.001,b));
     }
+    if(h<.24 && h>-.19){
+        col=skyline(col,a,h,0.);
+        col=skyline(col,a,h,1.);
+        col+=tint*.093*exp(-32.*abs(h+.109));
+    }
+    // A tilted orbital plane with a fine second rim, interrupted by navigation lights.
+    float ring=dot(v,normalize(vec3(.27*sin(style+1.),1.,-.24*cos(style))))-.139;
+    float arc=exp(-19.*abs(ring));
+    float veil=.5+.5*cos(a*7.+style);
+    col+=mix(tint,gold,.38)*arc*(.018+.045*veil);
+    col+=gold*(.33*exp(-740.*abs(ring))+.16*exp(-1020.*abs(ring-.016)))*smoothstep(.055,.185,h);
+    col+=tint*2.7*exp(-780.*abs(ring))*step(.978,fract(a*22.28169))*smoothstep(.05,.23,h);
     if(h<-.055){
         vec2 tile=v.xz/(-h)*3.;
         vec2 grid=abs(fract(tile+.5)-.5);
@@ -56,11 +95,14 @@ void sky(){
         col+=cyan*lines*.043*smoothstep(.08,.38,-h);
     }
     if(style==8. || style==4.) {
-        float arc=.145+.06*sin(3.*a)+.022*cos(a*7.);
-        col+=cyan*.11*exp(-20.*abs(h-arc))*(.7+.3*sin(92.*a+h*2.));
-        col+=gold*.18*exp(-370.*abs(h-arc-.01));
+        float aurora=.145+.06*sin(3.*a)+.022*cos(a*7.);
+        col+=cyan*.11*exp(-20.*abs(h-aurora))*(.7+.3*sin(92.*a+h*2.));
+        col+=gold*.18*exp(-370.*abs(h-aurora-.01));
     }
     if(style==8.) col+=.73*max(0.,(n-.97)*33.)*(1.-smoothstep(.0,.32,length(fract(uv)-.5)))*smoothstep(.06,.18,h);
+    float beam=.23+.089*sin(a*3.+style)+.024*cos(a*9.-style);
+    float rays=.46+.23*sin(a*124.+h*7.)+.18*sin(353.*a+h*2.)+.13*cos(a*611.);
+    col+=tint*(.016+.052*rays)*exp(-13.*abs(h-beam))*smoothstep(.04,.2,h);
     if(AT_CUBEMAP_PASS){
         col+=cyan*2.2*exp(-14.*abs(h-.31))+gold*1.35*exp(-18.*abs(h-.55))*smoothstep(-.3,.8,v.x);
     }

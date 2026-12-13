@@ -105,7 +105,7 @@ public partial class RideScreen
         nav.AddChild(duration);
         dashboardParts.Add(Separator(page));
         var title=Strip(page);
-        Format(heading,40,Paper,Display);
+        Format(heading,36,Paper,Display);
         heading.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         heading.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         title.AddChild(heading);
@@ -259,9 +259,9 @@ public partial class RideScreen
         camera.Toggled += on => {
             circuit.FirstPerson = on;
             camera.Text = on ? "Vue arrière" : "Vue guidon";
-            stage.TooltipText = on ? "" : cameraHint;
+            camera.TooltipText = on ? "Revenir à la vue arrière" : cameraHint;
         };
-        stage.TooltipText = cameraHint;
+        camera.TooltipText = cameraHint;
         stage.GuiInput += input => {
             if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
                 circuit.RotateView(-motion.Relative.X * .008f);
@@ -300,7 +300,7 @@ public partial class RideScreen
         var side=new VBoxContainer {CustomMinimumSize=new(336,0)};
         dashboardParts.Add(side);
         parent.AddChild(side);
-        var telemetry=Card(side,"TÉLÉMÉTRIE");
+        var telemetry=Card(side,"EFFORT   /   INSTANTANÉ");
         var main=Strip(telemetry);
         Format(power,80,Lime,Display);
         main.AddChild(power);
@@ -315,7 +315,9 @@ public partial class RideScreen
         var velocity=Strip(telemetry);
         Stat(velocity,"Vitesse circuit",speed,"km/h");
         Stat(velocity,"Vitesse capteur",trainerSpeed,"km/h");
-        var graph=Card(side,"COURBE DE PUISSANCE");
+        pulse.AddThemeColorOverride("font_color",new Color("#ff98a4"));
+        speed.AddThemeColorOverride("font_color",new Color("#72ecff"));
+        var graph=Card(side,"PUISSANCE   /   2 MIN");
         graph.AddChild(trace);
         var ticks=Strip(graph);
         ticks.AddChild(Text("−2 min",14,Muted));
@@ -346,6 +348,7 @@ public partial class RideScreen
         distance.Text=Val(view.Circuit.Metres/1000,"0.00");
         climb.Text=Val(view.Circuit.Ascent);
         ShowRoute(view);
+        slope.AddThemeColorOverride("font_color",CircuitMap.Tint(view.Circuit.Slope()));
         linkState.Text=view.Source==MeasurementSource.Virtual ? "Home trainer simulé" :
             view.Trainer==null ? "Bluetooth · en attente du home trainer" : "Home trainer Bluetooth";
         setupLink.Visible=!view.Riding && pageIndex!=1;

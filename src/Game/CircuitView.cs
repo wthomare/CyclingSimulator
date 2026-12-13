@@ -123,25 +123,42 @@ public partial class CircuitView : SubViewportContainer
         neon.Paint(jersey,frame);
         atlas.Wheels(NightBike.Palettes[frame].Glow);
     }
+    private CameraMotion chase;
+    private double velocity,pitch;
+    private bool automatic;
+    private FrameBudget budget=new();
     public void Quality(int level)
     {
+        automatic=level==3;
+        budget=new();
+        ApplyQuality(automatic ? 1 : level);
+    }
+    private void ApplyQuality(int level)
+    {
         viewport.Msaa3D=level switch {0=>Viewport.Msaa.Disabled,2=>Viewport.Msaa.Msaa4X,_=>Viewport.Msaa.Msaa2X};
-        viewport.Scaling3DScale=level==0 ? .82f : 1;
+        viewport.Scaling3DScale=automatic ? budget.Scale : level==0 ? .82f : 1;
         lighting.Shadows(level>0);
         neon.Detailed=level>0;
-        atlas.Detail(level>0);
+        atlas.Detail(automatic && level==0 ? -1 : level);
         environment.GlowIntensity=level==0 ? .50f : .74f;
         bool advanced=level==2 && RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
         environment.SsrEnabled=advanced;
         environment.SsaoEnabled=advanced;
-        environment.FogEnabled=level==2;
-        environment.FogDensity=.00055f;
+        environment.VolumetricFogEnabled=advanced;
+        environment.VolumetricFogDensity=.003f;
+        environment.VolumetricFogLength=92;
+        environment.VolumetricFogAlbedo=new("#6c9bc8");
+        environment.VolumetricFogSkyAffect=.06f;
+        environment.FogEnabled=level>0;
+        environment.FogDensity=.00043f;
         environment.FogSkyAffect=0;
         environment.FogLightColor=new("#34698c");
     }
     private RidingPose poseGoal;
     internal void Follow(CircuitPosition position, double cadence, bool riding,double watts=0,double kg=75)
     {
+        velocity=riding ? position.Speed : 0;
+        pitch=position.Slope();
         poseGoal=RidingPose.From(position,cadence,watts,kg,riding);
         neon.Observe(riding,position.Speed,watts,position.Slope());
         var next=NightRegion.For(position.Path?.Link ?? 0);
@@ -198,14 +215,20 @@ public partial class CircuitView : SubViewportContainer
         goal = metres;
         phase = 0;
     }
+    internal void Summit(int link)=>atlas.Summit(link);
     private double crank;
     public override void _Process(double delta)
     {
+        if(automatic && IsVisibleInTree() && budget.Sample(delta))
+            ApplyQuality(budget.Step==2 ? 0 : 1);
+        chase=chase.Follow(velocity,pitch,poseGoal.Lean,delta);
         phase = Math.Min(1,phase + delta);
         displayed = from + (goal - from) * phase;
         neon.Animate(delta,displayed,FirstPerson);
+        atlas.Pulse(delta);
         crank += rpm * Math.Tau / 60 * delta;
-        assembly.Rotation=new(0,0,Mathf.Lerp(assembly.Rotation.Z,(float)poseGoal.Lean,1-Mathf.Exp(-5*(float)delta)));
+        assembly.Rotation=new(0,0,Mathf.Lerp(assembly.Rotation.Z,(float)(poseGoal.Lean+.046*poseGoal.Stand*Math.Sin(crank)),1-Mathf.Exp(-5*(float)delta)));
+        avatar.Effort=neon.Power;
         avatar.Animate(crank,poseGoal.Stand,poseGoal.Aero,delta);
         if (lastCrank != crank || lastAnimatedDistance != displayed)
             bike.Call(SetMotion, displayed, crank);
@@ -249,7 +272,7 @@ public partial class CircuitView : SubViewportContainer
             lighting.Travel(displayed);
             lastPosition = displayed;
         }
-        if (cameraMode == FirstPerson && !cameraMoved) return;
+        if (cameraMode == FirstPerson && !cameraMoved && chase.Rush==0 && chase.Bank==0) return;
         if (cameraMode != FirstPerson)
         {
             avatar.SetFirstPerson(FirstPerson);
@@ -260,13 +283,20 @@ public partial class CircuitView : SubViewportContainer
         // Clip behind the forearms in the cockpit, where the virtual eye sits behind the shoulders.
         camera.Near = FirstPerson ? .415f : .05f;
         float side = Mathf.SmoothStep(0, 1, (Mathf.Abs(azimuth) - RearAzimuth) / 1.25f);
-        var target = FirstPerson ? new Vector3(0, .68f, -2.35f) : new Vector3(0, .83f, Mathf.Lerp(-.24f, -.08f, side));
+        var target = FirstPerson ? new Vector3(0, .59f, -2.35f) : new Vector3(0, .83f, Mathf.Lerp(-.24f, -.08f, side));
         float radiusFromRider = Mathf.Lerp(Mathf.Lerp(3.66f, 2.92f, side), .60f, zoom);
         if (!FirstPerson) target = target.Lerp(new Vector3(0, 1.455f, -.30f), zoom);
         var eye = FirstPerson ? new Vector3(0, 1.53f, .05f) : new Vector3(radiusFromRider * Mathf.Sin(azimuth),
             Mathf.Lerp(Mathf.Lerp(1.47f, 1.12f, side), 1.49f, zoom), radiusFromRider * Mathf.Cos(azimuth) - .30f * zoom);
+        float rush=(float)chase.Rush*(1-zoom);
+        if(!FirstPerson)
+        {
+            eye+=new Vector3(0,-.22f,.33f)*rush;
+            target.Z-=.42f*rush;
+        }
         camera.Position = eye;
         camera.Fov = FirstPerson ? 70 : Mathf.Lerp(Mathf.Lerp(46, 40, side), 36, zoom);
-        camera.Basis = Basis.LookingAt(target - eye, Vector3.Up);
+        camera.Fov+=rush*(FirstPerson ? 5 : 6);
+        camera.Basis = Basis.LookingAt(target - eye, Vector3.Up)*new Basis(Vector3.Back,(float)chase.Bank*(1-zoom));
     }
 }
