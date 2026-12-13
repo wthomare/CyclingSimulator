@@ -10,6 +10,21 @@ Le modèle utilise le mètre, Y vers le haut et −Z vers l’avant. Le boîtier
 
 La reconstruction utilise l’extrait local `portrait/head.obj` et son atlas de 768 × 1 056 pixels. Les boucles d’arêtes des paupières, des lèvres, des narines et des oreilles sont conservées et subdivisées. Le générateur ajuste la nuque au col, incline le regard et applique des sourcils sur le relief de l’arcade. Pour refaire l’extraction à partir de la base hm08 et de la peau Bronze d’origine, utiliser `prepare_portrait.py` avec leurs deux chemins en arguments et Pillow dans l’environnement de création.
 
+## Appui des mains en 1.4.0
+
+La reconstruction habituelle utilise la bibliothèque standard et le gant droit déjà ajusté dans `glove.obj`. Les coordonnées de cet objet sont en millimètres, avec une profondeur positive vers l’avant. `gloves.py` le convertit, le réfléchit pour la main gauche et dessine le tissu et les renforts dans deux zones de la même texture. Les deux gants partagent une surface et restent attachés à l’os `Hoods`. Le modèle complet compte 110 370 triangles et 25 surfaces.
+
+Après un changement de géométrie des cocottes ou du cintre, reconstruire le vélo puis recalculer la prise dans un environnement de création dédié (Python 3.13).
+
+```powershell
+node tools/art/bike/build-bike.mjs
+python -m pip install numpy==2.3.4 scipy==1.16.3 scikit-image==0.25.2 fast-simplification==0.1.12
+python tools/art/rider/prepare_gloves.py
+python tools/art/rider/build.py
+```
+
+Le générateur fusionne les volumes de la main sur une grille de 0,85 mm, soustrait le volume du cintre et des commandes, puis réduit le gant à 6 800 triangles. Il échantillonne les sommets et les centres des triangles pour détecter les pertes de contact et les pénétrations importantes. Ce contrôle approché se complète par les vues de profil, de face et de dessous de `studio.gd`. Après import, `verify_rider.gd` vérifie les quatre zones d’appui des deux gants et l’immobilité de leur ancrage pendant un tour de pédale.
+
 ## Corps et textile en 0.5.1
 
 Le fichier `athlete.obj` conserve le maillage de travail sans la tête, les mains ni les pieds complets. Pour reproduire cet extrait, placer les trois fichiers indiqués dans [les crédits](../../licenses/MakeHuman-visage.txt) dans un même dossier, nommer la base `hm08.obj` et exécuter `python tools/art/rider/prepare_body.py chemin/du/dossier`. Cette étape est facultative pour reconstruire le GLB.

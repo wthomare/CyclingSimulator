@@ -26,16 +26,20 @@ func shoot():
         ["crank",Vector3(.47,.42,.13),Vector3(.05,.31,0),38.],
         ["saddle",Vector3(.235,1.106,.506),Vector3(0,.928,.184),32.],
         ["rails",Vector3(.362,.855,.292),Vector3(0,.923,.185),25.],
-        ["side",Vector3(.60,.897,-.456),Vector3(.198,.88,-.501),30.],
+        ["side",Vector3(.60,.897,-.456),Vector3(.198,.87,-.485),32.],
+        ["drops",Vector3(0,1.125,-.073),Vector3(0,.866,-.474),39.],
         ["lever",Vector3(.486,.974,-.657),Vector3(.198,.880,-.515),34.],
         ["controls",Vector3(.315,1.091,-1.082),Vector3(0,.900,-.498),32.],
         ["grip",Vector3(.493,.973,-.622),Vector3(.198,.895,-.510),34.],
+        ["palm",Vector3(.012,.852,-.628),Vector3(.194,.922,-.507),39.],
+        ["knuckles",Vector3(.299,1.161,-.618),Vector3(.199,.933,-.499),35.],
+        ["brake",Vector3(.211,.931,-.788),Vector3(.199,.922,-.501),36.],
         ["hoods",Vector3(.012,1.202,-.185),Vector3(0,.921,-.503),41.],
         ["shoe",Vector3(.58,.368,-.103),Vector3(.105,.345,-.116),35.],
         ["rider",Vector3(2.75,1.14,1.48),Vector3(0,.855,0),37.],
         ["profile",Vector3(2.4,.49,0),Vector3(0,.49,0),1.22],
     ]:
-        assembly.get_child(1).visible=shot[0] in ["rider","shoe","grip","hoods"]
+        assembly.get_child(1).visible=shot[0] in ["rider","shoe","grip","hoods","palm","knuckles","brake"]
         camera.position=shot[1]
         camera.basis=Basis.looking_at(shot[2]-shot[1])
         if shot[0]=="profile":

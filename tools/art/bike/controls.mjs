@@ -67,6 +67,7 @@ export function shiftControl(node,s){
     sweep('rubber',[[192,876,535,4,1.2],[192,870,531,6,2.2],[192,863,528,6,2.2]],[1,0,0],10,.48);
     sweep('rubber',[[193,861,528,6,2],[195,854,528,6,1.9],[198,843,530,4,1.1]],[1,0,0],10,.48);
     // Recessed bar-end plug.
-    for(const [mat,r,ra,rb,d] of [['graphite',404,13,13.4,5],['titanium',399,13.4,13.3,1.2],['rubber',398,13.3,11,2.6]])
-        beam(node,mat,p(217,795,r),p(217,795,r-d),ra*.001,rb*.001,24);
+    const tail=r=>p(198,788+(r-382)/7,r);
+    for(const [mat,r,ra,rb,d] of [['graphite',386,13,13.4,5],['titanium',381,13.4,13.3,1.2],['rubber',380,13.3,11,2.6]])
+        beam(node,mat,tail(r),tail(r-d),ra*.001,rb*.001,24);
 }

@@ -40,6 +40,8 @@ def upper_limb(x,y,z):
     wrist=(.201,.953,-.451)
     forearm=mix(elbow,wrist,fore)
     forearm=(forearm[0]+out*.092,forearm[1]-.087*depth,forearm[2]+.034*depth)
+    # Tuck the cut end of the forearm inside the gauntlet.
+    forearm=mix(forearm,mix(elbow,wrist,fore),.30*smooth((fore-.89)/.11))
     joint=smooth((upper+fore-.55)/.90)
     t=upper+(1+fore-upper)*joint
     return mix(arm,forearm,joint),t

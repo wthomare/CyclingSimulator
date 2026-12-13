@@ -81,7 +81,13 @@ func verify_model(assembly: Node3D) -> void:
             mount.x *= sign_x
             check(seat.any(func(v): return v.distance_to(mount)<.005), "Missing saddle rail mount")
     var points := Array(cockpit.mesh.get_faces())
+    check(points.all(func(v): return absf(v.x)<.219), "Excessive handlebar flare")
     for sign_x in [-1, 1]:
+        for centre in [Vector3(.198,.788,-.380),Vector3(.195,.835,-.498),Vector3(.194,.858,-.503)]:
+            centre.x *= sign_x
+            for dx in [-.013,.013]:
+                var edge: Vector3 = centre + Vector3.RIGHT * dx
+                check(points.any(func(v): return v.distance_to(edge)<.003), "Compact road bend changed")
         for point in [Vector3(.187,.957,-.557), Vector3(.213,.809,-.533), Vector3(.194,.861,-.528)]:
             point.x *= sign_x
             check(points.any(func(v): return v.distance_to(point) < .005), "Missing hood, brake or paddle")

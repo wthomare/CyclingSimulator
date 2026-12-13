@@ -37,6 +37,11 @@ func _verify() -> void:
     if not player or not skeleton or not player.has_animation("Pedalling"):
         _fail("Missing rig or pedalling clip")
         return
+    var hoods := skeleton.find_bone("Hoods")
+    var arms := rider.find_child("RoadArms", true, false) as MeshInstance3D
+    if hoods < 0 or not _check_gloves(arms.mesh, hoods):
+        _fail("Glove contact or hood attachment changed")
+        return
     var shoulders := skeleton.find_bone("Shoulders")
     if shoulders < 0:
         _fail("Missing shoulder articulation")
@@ -78,6 +83,9 @@ func _verify() -> void:
     for i in range(97):
         var turns := float(i) / 96.0
         player.seek(turns, true)
+        if not skeleton.get_bone_global_pose(hoods).is_equal_approx(Transform3D.IDENTITY):
+            _fail("Grip moved during pedalling")
+            return
         var roll := skeleton.get_bone_pose_rotation(shoulders).get_euler().z
         max_roll=maxf(max_roll,absf(roll))
         if i in [0,96] and absf(roll)>.001:
@@ -99,6 +107,27 @@ func _verify() -> void:
         _fail("Pedal contact error exceeds 2 mm")
         return
     quit(0)
+
+func _check_gloves(mesh: Mesh, hoods: int) -> bool:
+    for surface in mesh.get_surface_count():
+        if mesh.surface_get_material(surface).resource_name != "Glove / woven back":
+            continue
+        var arrays := mesh.surface_get_arrays(surface)
+        var points := Array(arrays[Mesh.ARRAY_VERTEX])
+        var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+        var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+        for i in points.size():
+            if bones[4*i] != hoods or weights[4*i] < .999:
+                return false
+        # Palm saddle, opposed thumb, index on blade, folded fingers.
+        for side in [-1,1]:
+            for p in [Vector3(.194,.933,-.505), Vector3(.178,.917,-.501),
+                      Vector3(.199,.900,-.563), Vector3(.193,.897,-.514)]:
+                p.x *= side
+                if not points.any(func(v): return v.distance_to(p)<.005):
+                    return false
+        return true
+    return false
 
 func _fail(message: String) -> void:
     push_error(message)

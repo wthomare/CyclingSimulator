@@ -10,6 +10,7 @@ import zlib
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from athlete import tailor
+from gloves import fit_gloves,knit
 from portrait import ASSETS, SkinSurface, fit, read_head
 
 TARGET = Path(__file__).resolve().parents[3] / "src/Game/rider/peloton.glb"
@@ -214,25 +215,8 @@ def band(u,v):
     r=1-.12*v
     return (.072*r*sin(a),1.349+.037*v-.021*cos(a),-.225-.065*r*cos(a)-.023*v)
 upper.surface(48,6,band,navy,flip=True)
-for s in (-1,1):
-    sweep(arms,[(s*.201,.956,-.429,.024,.024),(s*.200,.951,-.45,.028,.027),
-        (s*.202,.949,-.476,.035,.026),(s*.205,.944,-.501,.036,.023),
-        (s*.207,.931,-.51,.031,.018),(s*.204,.924,-.515,.018,.009)],rubber,22,3)
-    tube(arms,[(s*.196,.976,-.451),(s*.201,.975,-.48),(s*.21,.966,-.499)],.002,light)
-    sweep(arms,[(s*.184,.952,-.458,.012,.013),(s*.174,.941,-.48,.014,.013),
-        (s*.17,.922,-.488,.011,.01),(s*.18,.909,-.494,.008,.007),
-        (s*.19,.909,-.497,.003,.004)],navy,14,2)
-    # Index and middle fingers wrap the lever while the two shorter fingers
-    # curl under the hood. Joint creases are modelled in the glove itself.
-    for i in range(4):
-        x=.184+.016*i
-        z=-.536+i*.012
-        h=.891+i*.002
-        finger=[(s*x,.956,-.487,.010,.009),(s*x,.951,z+.012,.0095,.011),
-            (s*(x+.004),.935,z,.009,.009),(s*(x+.005),.92,z-.001,.008,.008),
-            (s*x,h+.006,z+.008,.008,.008),(s*(x-.007),h,z+.023,.007,.007),
-            (s*(x-.012),h+.002,z+.029,.002,.003)]
-        sweep(arms,finger,lambda u,v:navy if .41<v<.48 else rubber,12,3)
+knitted=mat("Glove / woven back","ffffff",.72,image=tex("Glove knit",512,384,knit))
+fit_gloves(arms,knitted)
 
 # Indexed anatomical head with concentric eyelid, lip and ear topology.
 head=Mesh()
