@@ -8,6 +8,9 @@ internal sealed class NightBike
     private readonly bool fullHdr=RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
     private readonly List<StandardMaterial3D> strips=[];
     private MultiMeshInstance3D ribbons=null!, particles=null!;
+    private readonly ShaderMaterial kit=new();
+    private readonly HashSet<StandardMaterial3D> frames=[],threads=[];
+    private Color? rimHue;
     private float speed,effort,boost,wind;
     public bool Detailed {get;set;}=true;
     public float Power {get;private set;}
@@ -29,7 +32,7 @@ internal sealed class NightBike
     public void Fit(Node3D assembly)
     {
         SetRimEnergy();
-        var kit=new ShaderMaterial {Shader=GD.Load<Shader>("res://rider/race.gdshader")};
+        kit.Shader=GD.Load<Shader>("res://rider/race.gdshader");
         var ring=new TorusMesh {InnerRadius=.293f,OuterRadius=.309f,Rings=96,RingSegments=8,Material=rim};
         foreach(var part in assembly.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
@@ -44,6 +47,7 @@ internal sealed class NightBike
                         mat.Emission=new(mat.ResourceName is "red" or "Tail reflector amber" ? "#ff6009" : "#14dfff");
                         mat.EmissionEnergyMultiplier=mat.ResourceName=="Indigo bonded seam" ? 2.2f : 4.3f;
                         if(mat.ResourceName=="light" && !strips.Contains(mat)) strips.Add(mat);
+                        if(mat.ResourceName is "Reflective glacier filament" or "Indigo bonded seam") threads.Add(mat);
                         break;
                     case "Race cut":
                         kit.SetShaderParameter("number_plate",mat.AlbedoTexture);
@@ -54,6 +58,7 @@ internal sealed class NightBike
                         mat.Roughness=.38f;
                         break;
                     case "lacquer":
+                        frames.Add(mat);
                         mat.AlbedoColor=new("#13769b");
                         mat.Roughness=.23f;
                         break;
@@ -89,9 +94,37 @@ internal sealed class NightBike
         effort=riding ? Mathf.Clamp((float)watts/400,0,1) : 0;
         if(!riding) boost=0;
     }
+    internal static readonly (string Name,Color Base,Color Glow)[] Palettes=[
+        ("Glacier",new("#425c71"),new("#1ee0ff")),
+        ("Solaire",new("#ee3e14"),new("#ff9b31")),
+        ("Ion",new("#9a40ed"),new("#ff54e1")),
+        ("Boréale",new("#0c967e"),new("#51ffb3")),
+        ("Lunaire",new("#dadff7"),new("#b6caff")),
+        ("Acide",new("#95d425"),new("#ddff32"))
+    ];
+    public void Paint(int jersey,int frame)
+    {
+        static Vector3 Rgb(Color c)=>new(c.R,c.G,c.B);
+        var fabric=Palettes[jersey];
+        kit.SetShaderParameter("steel",Rgb(fabric.Base.SrgbToLinear()));
+        kit.SetShaderParameter("aqua",Rgb(fabric.Glow.SrgbToLinear()));
+        foreach(var mat in threads) mat.Emission=fabric.Glow;
+        var bike=Palettes[frame];
+        foreach(var mat in frames) mat.AlbedoColor=frame==0 ? new("#13769b") : bike.Base;
+        foreach(var mat in strips) mat.Emission=bike.Glow;
+        rimHue=frame==0 ? null : bike.Glow.SrgbToLinear();
+        trail.SetShaderParameter("tracer",rimHue is {} hue ? Rgb(hue)*1.8f : new Vector3(.01f,.78f,1.8f));
+        SetRimEnergy();
+    }
     private void SetRimEnergy()
     {
         // The larger dynamic range of Forward+ would saturate both wheels with the Mobile palette.
+        if(rimHue is {} color)
+        {
+            float gain=fullHdr ? 1.65f+Power*.36f : 4+Power*2;
+            rim.AlbedoColor=new(color.R*gain,color.G*gain,color.B*gain);
+            return;
+        }
         rim.AlbedoColor=fullHdr ? new(.045f,1.25f+Power*.22f,1.65f+Power*.36f) :
             new(.045f,2.4f+Power,4+Power*2);
     }

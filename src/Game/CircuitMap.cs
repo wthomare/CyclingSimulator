@@ -132,16 +132,14 @@ public partial class CircuitMap : Control
         }
         if(cursor.Goal!=null)
         {
-            var p=cursor;
-            for(int i=0;i<12;i++)
+            foreach(var p in Expedition.Legs(cursor))
             {
                 var line=new List<Vector2>();
                 double length=p.Remaining();
                 for(double s=0;s<length;s+=35) line.Add(Project(p.Way().Road.At(p.Offset+p.Sign*s)));
                 line.Add(Project(p.Way().Road.At(p.Way().Reverse.Entry)));
                 if(line.Count>1) DrawPolyline(line.ToArray(),RideStyle.Lime,3.8f,true);
-                if(p.Link==cursor.Goal) break;
-                p=p.Travel(length);
+
             }
         }
         for(int id=8;id<12;id++)

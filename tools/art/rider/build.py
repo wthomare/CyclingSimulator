@@ -164,7 +164,7 @@ class Mesh:
                 attrs["TEXCOORD_1"]=accessor([p[2:] for p in uv],"f","VEC2")
             if skin_index is not None:
                 # Rigid accessories ride with the head, gloves stay on the hoods.
-                anchor=6 if name=="RoadArms" else 7
+                anchor=8 if name=="RoadArms" else 7
                 joints,weights=zip(*(w or ((anchor,0,0,0),(1,0,0,0)) for w in skin_data))
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
             prim.append({"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material})
@@ -493,6 +493,11 @@ doc["nodes"].append({"name":"Shoulders","translation":[0,1,0]})
 doc["nodes"][rig]["children"].append(spine)
 joints.append(spine)
 inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,-1,0,1))
+anchor=len(doc["nodes"])
+doc["nodes"].append({"name":"Hoods"})
+doc["nodes"][rig]["children"].append(anchor)
+joints.append(anchor)
+inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
 doc["skins"]=[{"name":"Rider","joints":joints,"skeleton":rig,"inverseBindMatrices":accessor(inv_bind,"f","MAT4")}]
 for mesh,name in [(lower,"RoadLower"),(arms,"RoadArms"),(upper,"RoadUpper"),
                   (head,"Portrait"),(eyes,"Eyes"),(eyewear,"Eyewear")]:

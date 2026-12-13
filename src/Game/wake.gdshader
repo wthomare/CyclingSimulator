@@ -6,6 +6,7 @@ uniform float acceleration;
 uniform float dive;
 uniform float travel;
 uniform bool particles;
+uniform vec3 tracer=vec3(.01,.78,1.8);
 varying float strength;
 varying vec3 tint;
 float random_value(float n){return fract(sin(n*48.27)*2175.27);}
@@ -27,7 +28,7 @@ void vertex(){
         float l=motion*(1.9+1.15*power);
         VERTEX=vec3(side*(.03+.035*u),.112+(UV.x-.5)*(.13-.085*u),.64+u*l);
         strength=motion*(1.1+power*1.5)*(1.-u)*(1.-u);
-        tint=vec3(.01,.78,1.8);
+        tint=tracer;
     }
 }
 void fragment(){

@@ -12,6 +12,9 @@ public partial class RideScreen
     private readonly RouteProfile silhouette=new(){Preview=true,CustomMinimumSize=new(0,82)};
     private (int,bool)? lastRoute;
     private readonly Button[] goals=new Button[4];
+    private readonly Button undoGoal=new(){Name="UndoGoal",Text="Retirer le dernier"};
+    private readonly Label estimate=new(){Name="Estimate"};
+    private (Navigation,int,double)? lastEstimate;
     private HBoxContainer stats=null!;
     private readonly Label guidance=new();
     private readonly Button cancelGoal=new() {Text="Annuler",Name="CancelGoal"};
@@ -100,7 +103,13 @@ public partial class RideScreen
         card.AddChild(detailLabel);
         Separator(card);
         Format(guidance,18,Lime,Digits);
-        card.AddChild(guidance);
+        var planRow=Strip(card);
+        planRow.AddChild(guidance);
+        planRow.AddChild(Spacer());
+        planRow.AddChild(undoGoal);
+        undoGoal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(null,undo:true));
+        Format(estimate,17,Paper,Digits);
+        card.AddChild(estimate);
         var rowGoals=Strip(card);
         for(int j=0;j<4;j++)
         {
@@ -109,7 +118,7 @@ public partial class RideScreen
                 SizeFlagsHorizontal=SizeFlags.ExpandFill,CustomMinimumSize=new(0,39) };
             goal.AddThemeStyleboxOverride("pressed",Box(Lime,12));
             goal.AddThemeColorOverride("font_pressed_color",Ink);
-            goal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(id));
+            goal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(id,append:true));
             rowGoals.AddChild(goal);
         }
         rowGoals.AddChild(cancelGoal);
@@ -120,12 +129,27 @@ public partial class RideScreen
     {
         for(int j=0;j<goals.Length;j++)
         {
-            goals[j].Disabled=j+8==path.Link;
-            goals[j].SetPressedNoSignal(j+8==path.Goal);
+            bool chosen=j+8==path.Goal || path.Stops.Contains((char)('0'+j));
+            goals[j].Disabled=j+8==path.Link || chosen;
+            goals[j].SetPressedNoSignal(chosen);
         }
         cancelGoal.Disabled=path.Goal==null;
-        guidance.Text=path.Goal is int goal ? $"CAP SUR   /   {RoadBook.Roads[goal].Name.ToUpperInvariant()}     ·     {path.DistanceToSummit()/1000:F1} km jusqu’au sommet"
-            : "ENCHAÎNER    /    Choisir le prochain col";
+        undoGoal.Visible=estimate.Visible=path.Goal!=null;
+        if(path.Goal is int goal)
+        {
+            var names=path.Stops.Select(c=>RoadBook.Roads[8+c-'0'].Name).Prepend(RoadBook.Roads[goal].Name);
+            guidance.Text=string.Join("   ›   ",names);
+            var athlete=Volatile.Read(ref savedProfile);
+            int watts=athlete is null ? 160 : (int)Math.Round(athlete.FtpWatts*.7);
+            double kg=athlete?.MassKg ?? 75;
+            if(pageIndex==3 && lastEstimate!=(path,watts,kg))
+            {
+                lastEstimate=(path,watts,kg);
+                var e=Expedition.Estimate(path,watts,kg);
+                estimate.Text=$"Jusqu’au dernier sommet    {e.Metres/1000:F1} km    ·    +{e.Ascent:F0} m    ·    ≈ {(int)e.Duration.TotalHours} h {e.Duration.Minutes:00} à {watts} W";
+            }
+        }
+        else guidance.Text="ENCHAÎNER    /    Ajouter les cols dans l’ordre souhaité";
         poster.ObserveWorld(path,view.HasRide);
         currentRoad.Text=path.Way().Road.Name.ToUpperInvariant();
         directionDetail.Text=path.Goal is {} destination

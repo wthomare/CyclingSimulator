@@ -9,7 +9,7 @@ public sealed record TredictProbeResult(int CyclingCount, WorkoutFitSummary? Wor
     public bool FitHeaderVerified => Workout is not null;
 }
 
-public sealed class TredictReadProbe(HttpClient client)
+public sealed partial class TredictReadProbe(HttpClient client)
 {
     private static readonly Uri Api = new("https://www.tredict.com/api/oauth/v2/");
 

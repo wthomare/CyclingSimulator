@@ -8,7 +8,16 @@ internal partial class AtlasView : Node3D
     private readonly Dictionary<int,ShaderMaterial> nodes=[];
     private readonly NightStructures monuments = new();
     private int litRoad=-1;
-    internal void Detail(bool enabled) => monuments.Visible=enabled;
+    internal void Detail(bool enabled)
+    {
+        monuments.Visible=enabled;
+        foreach(var material in surfaces) material.SetShaderParameter("structures",enabled);
+    }
+    internal void Wheels(Color colour)
+    {
+        var glow=colour.SrgbToLinear();
+        foreach(var material in surfaces) material.SetShaderParameter("wheel_glow",new Vector3(glow.R,glow.G,glow.B));
+    }
 
     internal void Illuminate(int link,Vector3 centre,Vector3 heading,float watts)
     {
@@ -38,6 +47,7 @@ internal partial class AtlasView : Node3D
             surface.SetShaderParameter("gate_origin",GateStart(road));
             surface.SetShaderParameter("road_length",road.Length);
             surface.SetShaderParameter("climb",road.IsClimb);
+            surface.SetShaderParameter("entry_tunnel",NightRegion.For(i).Id is not (1 or 2 or 6) && road.Length-road.Base>600);
             monuments.Build(i,road);
             int trim=(int)Math.Ceiling(16/road.Spacing);
             int end=road.IsClimb ? road.Steps : road.Steps-trim;
@@ -55,6 +65,7 @@ internal partial class AtlasView : Node3D
             if(i>=12 && i%3==2) Platform(road.At(0),19,0,8+(i-12)/3);
             if(road.IsClimb)
             {
+                Sign(road.At(road.Base),"DÉPART    /    "+road.Name.ToUpperInvariant(),true);
                 Platform(road.At(road.Length),5,road.GradeAt(road.Length));
                 for(int km=1;km*1000<road.Length-road.Base-40;km++)
                     Sign(road.At(road.Base+km*1000),$"{km} KM");
@@ -126,12 +137,32 @@ internal partial class AtlasView : Node3D
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
     }
     private static double GateStart(Road road) => road.IsClimb ? road.Base+35 : 60;
-    public static double GateDistance(Navigation path)
+    internal double GateDistance(Navigation path)
     {
         var road=path.Way().Road;
         double start=GateStart(road);
         double location=start+250*Math.Round((path.Offset-start)/250);
-        return location>=start && location<road.Length-28 ? path.Sign*(location-path.Offset) : 100;
+        double nearest=location>=start && location<road.Length-28 ? location-path.Offset : 100;
+        if(!monuments.Visible) return path.Sign*nearest;
+        double s=path.Offset-road.Base;
+        double distance=s-78;
+        int n=(int)Math.Floor((distance+150)/750);
+        if(n>=0 && road.Base+78+n*750<road.Length-150)
+        {
+            double at=distance-n*750;
+            if(n%3==1) at-=Math.Clamp(at,0,65);
+            if(n%3!=2 && Math.Abs(at)<Math.Abs(nearest)) nearest=-at;
+        }
+        bool firstTunnel=NightRegion.For(path.Link).Id is not (1 or 2 or 6);
+        if(firstTunnel && road.Length-road.Base>600 && s is >162 and <239)
+            nearest=Math.Clamp(s,168,233)-s;
+        if(road.IsClimb)
+        {
+            if(Math.Abs(s)<Math.Abs(nearest)) nearest=-s;
+            double end=road.Length-2-path.Offset;
+            if(Math.Abs(end)<Math.Abs(nearest)) nearest=end;
+        }
+        return path.Sign*nearest;
     }
     public void Zone(Color? colour)
     {

@@ -118,6 +118,11 @@ public partial class CircuitView : SubViewportContainer
         Quality(1);
         SetPose();
     }
+    internal void Paint(int jersey,int frame)
+    {
+        neon.Paint(jersey,frame);
+        atlas.Wheels(NightBike.Palettes[frame].Glow);
+    }
     public void Quality(int level)
     {
         viewport.Msaa3D=level switch {0=>Viewport.Msaa.Disabled,2=>Viewport.Msaa.Msaa4X,_=>Viewport.Msaa.Msaa2X};
@@ -134,8 +139,10 @@ public partial class CircuitView : SubViewportContainer
         environment.FogSkyAffect=0;
         environment.FogLightColor=new("#34698c");
     }
-    internal void Follow(CircuitPosition position, double cadence, bool riding,double watts=0)
+    private RidingPose poseGoal;
+    internal void Follow(CircuitPosition position, double cadence, bool riding,double watts=0,double kg=75)
     {
+        poseGoal=RidingPose.From(position,cadence,watts,kg,riding);
         neon.Observe(riding,position.Speed,watts,position.Slope());
         var next=NightRegion.For(position.Path?.Link ?? 0);
         if(region!=next)
@@ -160,7 +167,7 @@ public partial class CircuitView : SubViewportContainer
         double step=position.Metres-goal;
         if(destination is {} same && step==0 && path.Route==same.Route && path.Link==same.Link && path.Offset==same.Offset)
         {
-            if(origin is {} first && first.Way()==path.Way()) origin=first with {Choice=path.Choice,Goal=path.Goal};
+            if(origin is {} first && first.Way()==path.Way()) origin=first with {Choice=path.Choice,Goal=path.Goal,Stops=path.Stops};
             destination=path;
             return;
         }
@@ -198,7 +205,8 @@ public partial class CircuitView : SubViewportContainer
         displayed = from + (goal - from) * phase;
         neon.Animate(delta,displayed,FirstPerson);
         crank += rpm * Math.Tau / 60 * delta;
-        if (lastCrank != crank) avatar.Pedal(crank);
+        assembly.Rotation=new(0,0,Mathf.Lerp(assembly.Rotation.Z,(float)poseGoal.Lean,1-Mathf.Exp(-5*(float)delta)));
+        avatar.Animate(crank,poseGoal.Stand,poseGoal.Aero,delta);
         if (lastCrank != crank || lastAnimatedDistance != displayed)
             bike.Call(SetMotion, displayed, crank);
         lastCrank = crank;
@@ -227,7 +235,7 @@ public partial class CircuitView : SubViewportContainer
             rider.Basis=rider.Basis.Slerp(pose.Basis,(float)(1-Math.Exp(-delta*12))).Orthonormalized();
             rider.Position=pose.Origin+rider.Basis.X*.88f;
             atlas.Illuminate(path.Link,rider.Position,-rider.Basis.Z,neon.Power);
-            lighting.Travel(0,AtlasView.GateDistance(path));
+            lighting.Travel(0,atlas.GateDistance(path));
             lastPosition=displayed;
         }
         else if (lastPosition != displayed)

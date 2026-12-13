@@ -76,7 +76,7 @@ public partial class RideScreen
         }
         var cue=new PanelContainer();
         cue.AddThemeStyleboxOverride("panel",glass);
-        Place(overlay,cue,LayoutPreset.TopLeft,24,270,244,92);
+        Place(overlay,cue,LayoutPreset.TopLeft,24,302,286,92);
         var ascent=new VBoxContainer();
         cue.AddChild(ascent);
         Format(overlayForecast,17,Paper,Digits);
@@ -109,11 +109,10 @@ public partial class RideScreen
         immersive=enabled;
         overlay.Visible=enabled;
         immersion.Text=enabled ? "Cockpit   Échap" : "Immersion   F11";
-        mini.SetAnchorsAndOffsetsPreset(enabled ? LayoutPreset.TopLeft : LayoutPreset.TopRight);
-        mini.OffsetLeft=enabled ? 24 : -250;
-        mini.OffsetRight=enabled ? 268 : -20;
-        mini.OffsetTop=enabled ? 104 : 71;
-        mini.OffsetBottom=enabled ? 260 : 225;
+        mini.OffsetLeft=enabled ? -310 : -250;
+        mini.OffsetRight=enabled ? -24 : -20;
+        mini.OffsetTop=enabled ? 107 : 71;
+        mini.OffsetBottom=enabled ? 280 : 225;
         foreach(var part in dashboardParts) part.Visible=!enabled;
         foreach(var side in new[]{"left","right","top","bottom"})
             AddThemeConstantOverride("margin_"+side,enabled ? 0 : side switch {"top"=>8,"bottom"=>10,_=>26});

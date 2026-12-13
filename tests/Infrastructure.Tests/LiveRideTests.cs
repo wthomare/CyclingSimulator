@@ -17,6 +17,69 @@ public sealed class LiveRideTests
         public void Step(int ms) => ticks += ms;
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FreshCadenceCannotMaskExpiredPower(bool grade)
+    {
+        var clock=new Clock();
+        var feed=new BluetoothFeed(clock);
+        feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+        feed.Recording(true);
+        feed.Bike(new(19,80,150));
+        Assert.True(feed.EnableErg(100,grade));
+        for(int i=0;i<6;i++) { clock.Step(700); feed.Recording(true); feed.Bike(new(19,80,null)); }
+        await feed.StandDown().WaitAsync(TimeSpan.FromSeconds(2));
+        feed.Recording(true);
+        Assert.False(feed.EnableErg(100,grade));
+        feed.Bike(new(19,80,150));
+        Assert.False(feed.Erg.Busy);
+    }
+
+    [Fact]
+    public async Task TwentyMinuteProtocolReleasesErgBeforeFreeBlockAndNeverEditsFtp()
+    {
+        string folder=Directory.CreateTempSubdirectory("ftp-").FullName;
+        try
+        {
+            var clock=new Clock();
+            var feed=new BluetoothFeed(clock);
+            feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+            using var store=new RideStore(folder);
+            var rider=new AthleteProfile(175,70,"male",210,50,180);
+            store.SaveProfile(rider);
+            var ride=new RideSession(store,clock,MeasurementSource.Bluetooth);
+            ride.Select(MeasurementSource.Bluetooth,feed);
+            feed.Bike(new(19,80,150));
+            ride.Choose(Fitness.Protocol(210,FtpTest.Twenty));
+            ride.Resume();
+            ride.Intensity(1);
+            Assert.Equal(100,ride.View.Training.Intensity);
+            ride.StartGrade();
+            Assert.False(feed.Erg.Busy);
+            ride.StartErg(300);
+            Assert.True(feed.Erg.Busy);
+            for(int i=1;i<=1800;i++)
+            {
+                clock.Step(1000);
+                feed.Bike(new(19,80,i>600 ? 240 : 120));
+                ride.Tick();
+                if(i==570)
+                {
+                    Assert.False(ride.View.WorkoutErg);
+                    Assert.True(SpinWait.SpinUntil(()=>!feed.Erg.Busy,2000));
+                    ride.StartErg(300);
+                    Assert.False(feed.Erg.Busy);
+                }
+            }
+            ride.Finish();
+            await feed.StandDown();
+            Assert.Equal(228,Assert.Single(RideStore.Performance(folder,rider,default)).Results.Proposal);
+            Assert.Equal(rider,store.LoadProfile());
+        }
+        finally { Directory.Delete(folder,true); }
+    }
+
     [Fact]
     public void RealSessionKeepsMissingFieldsAndStopsOnLostTrainer()
     {

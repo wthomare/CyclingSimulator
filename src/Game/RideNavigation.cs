@@ -5,7 +5,7 @@ using static RideStyle;
 
 public partial class RideScreen
 {
-    private readonly CircuitMap mini=new(){ClipContents=true,MouseFilter=MouseFilterEnum.Ignore};
+    private readonly CircuitMap mini=new(){Name="MiniMap",ClipContents=true,MouseFilter=MouseFilterEnum.Ignore};
     private readonly CircuitMap overview=new(){ClipContents=true,Preview=true,CustomMinimumSize=new(0,200)};
     private readonly RouteProfile preview=new(){Preview=true,CustomMinimumSize=new(0,68)};
     private readonly OptionButton routeMenu=new(){Name="Routes",FitToLongestItem=false};
@@ -16,6 +16,9 @@ public partial class RideScreen
     private readonly Label forkHint=new(){HorizontalAlignment=HorizontalAlignment.Center};
     private readonly PanelContainer fork=new();
     private Way? proposed;
+    private readonly PanelContainer climbCard=new(){Name="ClimbCard",Visible=false,MouseFilter=MouseFilterEnum.Ignore};
+    private readonly Label summitLeft=new(),effort=new(),ramp=new();
+    private readonly RouteProfile summitChart=new(){Climb=true,CustomMinimumSize=new(255,60),MouseFilter=MouseFilterEnum.Ignore};
 
     private void BuildRouteMenu(Container guide)
     {
@@ -49,6 +52,17 @@ public partial class RideScreen
         Format(roadTitle,42,Paper,Display);
         top.AddChild(roadInfo);
         top.AddChild(roadTitle);
+        Place(stage,climbCard,LayoutPreset.TopLeft,24,107,286,166);
+        climbCard.AddThemeStyleboxOverride("panel",Box(new("#071426e6"),13,9,true));
+        var details=new VBoxContainer{MouseFilter=MouseFilterEnum.Ignore};
+        climbCard.AddChild(details);
+        Format(summitLeft,22,Lime,Digits);
+        Format(effort,17,Paper,Digits);
+        Format(ramp,16,Muted,Digits);
+        details.AddChild(summitLeft);
+        details.AddChild(summitChart);
+        details.AddChild(effort);
+        details.AddChild(ramp);
         stage.AddChild(mini);
         mini.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         mini.OffsetLeft=-250;mini.OffsetRight=-20;mini.OffsetTop=71;mini.OffsetBottom=225;
@@ -106,6 +120,7 @@ public partial class RideScreen
         elevation.Observe(pos);
         navigation[3].Disabled=pos.Path==null;
         forecast.Text="";
+        climbCard.Visible=false;
         turn.Visible=pageIndex==0 && view.HasRide && pos.Path!=null;
         routeMenu.Disabled=view.HasRide;
         mini.Visible=pos.Path!=null;
@@ -140,6 +155,20 @@ public partial class RideScreen
             : "Boucle · 130 m d’approche avant le départ.\nLes carrefours permettent de quitter le tracé.";
         roadTitle.Text=road.Name.ToUpperInvariant();
         bool mountain=road.IsClimb && p.Offset>=road.Base;
+        if(mountain && p.Sign>0)
+        {
+            climbCard.Visible=true;
+            summitChart.Observe(pos);
+            double rise=road.Gain-road.AscentTo(p.Offset);
+            summitLeft.Text=$"{p.Remaining()/1000:F2} km   /   +{rise:F0} m";
+            double avg=pos.ClimbSamples==0 ? 0 : pos.ClimbWatts/pos.ClimbSamples;
+            var kg=Volatile.Read(ref savedProfile)?.MassKg;
+            effort.Text=pos.ClimbSamples==0 ? "Moyenne en montée   —" : $"Moy.   {avg:F0} W    ·    "+(kg is >0 ? $"{avg/kg:F2} W/kg" : "masse à saisir");
+            double span=Math.Min(500,p.Remaining());
+            double slopeAhead=100*(road.At(p.Offset+span).Centre.Y-p.Height())/Math.Max(.1,span);
+            ramp.Text=$"Sur {span:F0} m    {slopeAhead:+0.0;-0.0;0} %";
+            ramp.AddThemeColorOverride("font_color",CircuitMap.Tint(slopeAhead));
+        }
         roadInfo.Text=mountain ? $"{(p.Sign>0 ? "ASCENSION" : "DESCENTE")}    /    ALT. {road.Datum+p.Height():F0} M"
             : road.IsClimb ? "LIAISON    /    PIED DU COL" : $"PARCOURS    /    {route.Name.ToUpperInvariant()}";
         if(p.Goal is int goal) roadInfo.Text+="    /    ENSUITE   "+RoadBook.Roads[goal].Name.ToUpperInvariant();

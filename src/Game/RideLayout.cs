@@ -11,7 +11,7 @@ public partial class RideScreen
     private readonly Label intervalLine=new(), nextLine=new(), linkState=new();
     private readonly RouteProfile elevation=new();
     private readonly IntervalChart workoutChart=new();
-    private readonly Button[] navigation=new Button[4];
+    private readonly Button[] navigation=new Button[5];
     private readonly Button camera=new(){Name="RideCamera",Text="Vue guidon",ToggleMode=true};
     private readonly Button setupLink=new(){Text="Choisir les capteurs"};
     private readonly HBoxContainer buttons=new(), sendRow=new();
@@ -28,13 +28,15 @@ public partial class RideScreen
         preparation.Visible=index==1;
         journal.Visible=index==2;
         catalogue.Visible=index==3;
+        performance.Visible=index==4;
+        if(index==4) RefreshPerformance();
         for(int i=0;i<navigation.Length;i++)
         {
             var btn=navigation[i];
             btn.SetPressedNoSignal(i==index);
             btn.AddThemeColorOverride("font_pressed_color",Lime);
         }
-        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",_=>displayed?.Plan?.Name ?? "Sortie libre"};
+        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",4=>"Performance",_=>displayed?.Plan?.Name ?? "Sortie libre"};
     }
     private static VBoxContainer ScrollPage(ScrollContainer scroll)
     {
@@ -82,7 +84,7 @@ public partial class RideScreen
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         nav.AddChild(Text("CyclingSimulator",26,Paper,Display));
         nav.AddChild(Spacer());
-        string[] names=["Cockpit","Préparation","Historique","Parcours"];
+        string[] names=["Cockpit","Préparation","Historique","Parcours","Performance"];
         var group=new ButtonGroup();
         for(int i=0;i<names.Length;i++)
         {
@@ -112,6 +114,7 @@ public partial class RideScreen
         page.AddChild(journal);
         page.AddChild(catalogue);
         BuildCatalogue();
+        BuildPerformance(page);
         var body=Strip(cockpit);
         body.SizeFlagsVertical=SizeFlags.ExpandFill;
         body.AddThemeConstantOverride("separation",16);
@@ -135,6 +138,7 @@ public partial class RideScreen
         var session=Card(fields,"Entraînement");
         session.AddChild(training);
         Card(fields,"Profil cycliste").AddChild(profile);
+        BuildStyle(fields);
         var guide=new VBoxContainer {CustomMinimumSize=new(360,0)};
         configRow.AddChild(guide);
         BuildRouteMenu(guide);
@@ -145,6 +149,9 @@ public partial class RideScreen
         recentTable.AddThemeConstantOverride("h_separation",24);
         recentTable.AddThemeConstantOverride("v_separation",8);
         recent.AddChild(recentTable);
+        var details=new Button {Text="Bilan détaillé et courbe de puissance"};
+        recent.AddChild(details);
+        details.Pressed+=()=>{ simulationStats.ButtonPressed=displayed?.Source==MeasurementSource.Virtual; Navigate(4); };
         var export=Card(archive,"Ressenti et synchronisation");
         export.AddChild(completed);
         completed.FitToLongestItem=false;
@@ -164,6 +171,39 @@ public partial class RideScreen
         Accent(start);
         Accent(pause);
         Navigate(0);
+    }
+    private void BuildStyle(Container parent)
+    {
+        var row=Strip(Card(parent,"Couleurs de nuit"));
+        var file=new ConfigFile();
+        const string path="user://style.cfg";
+        bool persist=!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal));
+        var state=persist ? file.Load(path) : Error.FileNotFound;
+        OptionButton Selector(string key,string label)
+        {
+            row.AddChild(Text(label,17,Paper));
+            var buttons=new OptionButton{Name=key,CustomMinimumSize=new(155,0)};
+            row.AddChild(buttons);
+            foreach(var item in NightBike.Palettes) buttons.AddItem(item.Name);
+            int index=state==Error.Ok ? file.GetValue("night",key,0).AsInt32() : 0;
+            buttons.Select(Math.Clamp(index,0,buttons.ItemCount-1));
+            return buttons;
+        }
+        var jersey=Selector("Jersey","Maillot");
+        var frame=Selector("Frame","Cadre et roues");
+        var note=Text("",15,Coral);
+        row.AddChild(note);
+        void Paint(long _)
+        {
+            circuit.Paint(jersey.Selected,frame.Selected);
+            if(!persist) return;
+            file.SetValue("night","Jersey",jersey.Selected);
+            file.SetValue("night","Frame",frame.Selected);
+            note.Text=state is Error.Ok or Error.FileNotFound && file.Save(path)==Error.Ok ? "" : "Réglage temporaire";
+        }
+        circuit.Paint(jersey.Selected,frame.Selected);
+        jersey.ItemSelected+=Paint;
+        frame.ItemSelected+=Paint;
     }
     private void ShowHistory(IReadOnlyList<RideSummary> rows)
     {

@@ -94,7 +94,7 @@ def fit(point):
     bone=0 if s<0 else 3
     if y>1.8:
         swing=smooth((y-2.)/3.5)*(1-smooth((t_arm-.22)/1.58))
-        weights=((7,6,0,0),(swing,1-swing,0,0))
+        weights=((7,8 if t_arm>.0 else 6,0,0),(swing,1-swing,0,0))
     else:
         weights=((bone,bone+1,bone+2,6),(1-seat-knee,knee-foot,foot,seat))
     return (s*X,Y,Z),weights,(-px,y,z,t_arm)

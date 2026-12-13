@@ -1,7 +1,8 @@
 namespace CyclingSimulator.Core;
 
 public sealed record Interval(string Name, double Length, bool Distance, int? Watts, int? Cadence = null);
-public sealed record TrainingPlan(string Name, Interval[] Steps, int Ftp)
+public enum FtpTest { None, Twenty, Ramp }
+public sealed record TrainingPlan(string Name, Interval[] Steps, int Ftp, FtpTest Test = FtpTest.None)
 {
     public static TrainingPlan Example(int ftp)
     {
@@ -39,7 +40,8 @@ public sealed record TrainingProgress(int Index = 0, double Progress = 0, int In
 }
 
 // A null path preserves the original 0.3.x circle for existing checkpoints.
-public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double Ascent = 0, Navigation? Path = null)
+public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double Ascent = 0, Navigation? Path = null,
+    double ClimbWatts = 0, int ClimbSamples = 0, int? FtpAtStart = null)
 {
     public const double Radius = 110;
     public const double Length = 2 * Math.PI * Radius;
@@ -47,7 +49,7 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
     public static double Grade(double metres) => 400 / Radius * Math.Cos(metres / Radius);
     public double Slope() => Path?.Grade() ?? Grade(Metres);
     public double Height() => Path?.Height() ?? Elevation(Metres);
-    public CircuitPosition Advance(double watts, double massKg, double heightCm)
+    public CircuitPosition Advance(double watts, double massKg, double heightCm, bool measured=true)
     {
         var cursor=Path;
         double mass = Math.Clamp(massKg, 25, 300) + 8.5;
@@ -57,7 +59,7 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
         {
             double grade = (cursor?.Grade() ?? Grade(metres)) / 100;
             double drive = 0.975 * Math.Clamp(watts, 0, 3000) / Math.Max(1, speed);
-            double aero=1-0.14*Math.Clamp((-grade-.02)/.04,0,1)*Math.Clamp((speed-8)/5,0,1);
+            double aero=1-0.14*RidingPose.Tuck(grade*100,speed);
             double drag = 0.5 * 1.225 * cda * aero * speed * speed;
             double gravity=mass*9.81*(grade+0.0035)/Math.Sqrt(1+grade*grade);
             double next = Math.Max(0, speed + (drive - drag - gravity) / (30 * mass));
@@ -78,6 +80,8 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
             metres = end;
             speed = next;
         }
-        return new(metres, speed, ascent,cursor);
+        bool up=cursor is { Sign:1 } c && c.Summit() && c.Offset>=c.Way().Road.Base;
+        bool count=up && measured && watts>=0;
+        return new(metres,speed,ascent,cursor,up ? ClimbWatts+(count ? watts : 0) : 0,up ? ClimbSamples+(count ? 1 : 0) : 0,FtpAtStart);
     }
 }

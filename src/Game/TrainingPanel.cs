@@ -15,7 +15,7 @@ public partial class TrainingPanel : VBoxContainer
     private readonly CancellationTokenSource stop = new();
     internal static readonly System.Net.Http.HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect=false, UseCookies=false })
         { Timeout=TimeSpan.FromSeconds(20), MaxResponseContentBufferSize=4*1024*1024 };
-    private readonly OptionButton plans = new();
+    private readonly OptionButton plans = new(){Name="Workouts"};
     private readonly LineEdit secret = new() { Secret=true, PlaceholderText="Jeton personnel Tredict", CustomMinimumSize=new(230,0) };
     private readonly Label info = new(), preview = new() { AutowrapMode=TextServer.AutowrapMode.WordSmart };
     private readonly VBoxContainer settings = new();
@@ -43,6 +43,7 @@ public partial class TrainingPanel : VBoxContainer
         plans.FitToLongestItem=false;
         plans.CustomMinimumSize=new(235,0);
         load = Button(row,"Préparer la séance",() => _ = Execute(Prepare));
+        load.Name="PrepareWorkout";
         var toggle = new Button {Text="Calendrier Tredict"};
         row.AddChild(toggle);
         var connection = new VBoxContainer {Visible=false};
@@ -120,6 +121,8 @@ public partial class TrainingPanel : VBoxContainer
         plans.Clear();
         plans.AddItem("Sortie libre");
         plans.AddItem("Séance locale · 3 × 10 min");
+        plans.AddItem("Test FTP · 20 minutes");
+        plans.AddItem("Test FTP · rampe");
         choices=entries.Concat(downloaded).DistinctBy(e=>(e.Id,e.Revision)).ToArray();
         foreach (var e in choices) plans.AddItem($"{e.Date.LocalDateTime:dd/MM HH:mm} · {e.Name}"+(downloaded.Contains(e) ? " · hors ligne" : ""));
     }
@@ -132,7 +135,7 @@ public partial class TrainingPanel : VBoxContainer
         await Save(IO.Path.Combine(Cache,"calendar.json"),JsonSerializer.SerializeToUtf8Bytes(fetched));
         entries=fetched;
         Populate();
-        if (entries.Length>0) plans.Select(2);
+        if (entries.Length>0) plans.Select(4);
         info.Text=$"{entries.Length} séance(s) cycliste(s). Sélectionne une séance puis prépare-la.";
     }
     private async Task Prepare()
@@ -144,9 +147,10 @@ public partial class TrainingPanel : VBoxContainer
         int ftp=Ftp;
         TrainingPlan plan;
         if (choice==1) plan=TrainingPlan.Example(ftp);
+        else if(choice is 2 or 3) plan=Fitness.Protocol(ftp,choice==2 ? FtpTest.Twenty : FtpTest.Ramp);
         else
         {
-            var entry=choices[choice-2];
+            var entry=choices[choice-4];
             string digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(entry.Id+"|"+entry.Revision)));
             string path=IO.Path.Combine(Cache,digest+".fit");
             byte[] bytes;
@@ -169,7 +173,10 @@ public partial class TrainingPanel : VBoxContainer
         }
         if (locked) return;
         Selected?.Invoke(plan);
-        info.Text="Séance prête. Démarre quand tu veux.";
+        info.Text=plan.Test switch {
+            FtpTest.Twenty=>"20 min libres après échauffement. Garde une puissance continue.",
+            FtpTest.Ramp=>"Paliers de 1 min. Termine à l’arrêt de ton effort. ERG facultatif.",
+            _=>"Séance prête. Démarre quand tu veux." };
     }
     public void ShowRide(RideView view)
     {

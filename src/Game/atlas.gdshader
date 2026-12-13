@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec3 wheel_glow=vec3(.005,.62,1.);
+uniform bool structures=true;
+uniform bool entry_tunnel=false;
 uniform float direction = 1.;
 uniform vec4 zone : source_color = vec4(0.);
 uniform float exit_sign = 0.;
@@ -54,11 +57,21 @@ void fragment(){
     float z=dot(delta,forward_dir);
     float t=length(delta-z*forward_dir);
     float streak=(.72+grain*.42);
-    led+=vec3(.005,.62,1.)*streak*(.56+.36*energy)*exp(-5.3*t-1.6*max(0.,abs(z)-.44));
+    led+=wheel_glow*streak*(.56+.36*energy)*exp(-5.3*t-1.6*max(0.,abs(z)-.44));
     led+=warm*1.1*exp(-24.*t-1.8*abs(z+1.0));
     led+=ice*(.064*exp(-8.*abs(x-1.94))+.028*exp(-4.*abs(x-2.15)))*streak;
     float portal=abs(mod(UV2.y-gate_origin+125.,250.)-125.);
     led+=ice*.34*exp(-.85*portal)*smoothstep(0.,3.8,x)*fade;
+    if(structures && d<135.){
+        float at=UV2.y-(climb ? gate_origin-35. : 0.);
+        float tunnel=mod(at-828.+1125.,2250.)-1125.;
+        bool entry=entry_tunnel && at<400.;
+        if(entry) tunnel=at-168.;
+        float arch=abs(mod(tunnel+2.5,5.)-2.5);
+        float hit=smoothstep(-6.,1.,tunnel)*(1.-smoothstep(64.,72.,tunnel))*(entry ? 1. : step(800.,at)*step(150.,road_length-UV2.y+tunnel));
+        float wave=smoothstep(.22,1.,cos(dot(world,vec3(.113,.31,-.149))-TIME*1.35));
+        led+=ice*hit*fade*(.085+.26*wave)*exp(-1.6*arch)*(.26+x*.4);
+    }
     ALBEDO=base;
     METALLIC=.70;
     EMISSION=led*(1.-.11*joint*near);

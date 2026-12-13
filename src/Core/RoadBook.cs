@@ -7,7 +7,7 @@ public readonly record struct Station(Vector3 Centre, Vector3 Right);
 public sealed class Road
 {
     private readonly Station[] rows;
-    private readonly double[] forward, backward;
+    private readonly double[] forward, backward, rise;
     public string Name { get; }
     public double Length { get; }
     public double Base { get; }
@@ -29,11 +29,13 @@ public sealed class Road
         if (n is < 100 or > 20000 || Math.Abs(2*n-Length)>=2 || Base<0 || Base>=Length)
             throw new InvalidDataException("Dimensions de route incorrectes.");
         rows=new Station[n+1];
+        rise=new double[n+1];
         for(int i=0;i<=n;i++)
         {
             float x=file.ReadSingle(),z=file.ReadSingle(),h=file.ReadSingle();
             rows[i]=new(new(x,h,z),new(file.ReadSingle(),0,file.ReadSingle()));
             if(i>0) Gain+=Math.Max(0,h-rows[i-1].Centre.Y);
+            rise[i]=Gain;
         }
         // Squared corner speeds. Propagate braking upstream in both directions.
         forward=new double[n+1];
@@ -65,6 +67,11 @@ public sealed class Road
         int i=Index(s);
         double rise=(rows[i+1].Centre.Y-rows[i].Centre.Y)/Spacing;
         return rise*100/Math.Sqrt(1-rise*rise);
+    }
+    public double AscentTo(double s)
+    {
+        int i=Index(s);
+        return rise[i]+(rise[i+1]-rise[i])*Math.Clamp(s/Spacing-i,0,1);
     }
     internal double CornerLimit(double s,int sign) => Math.Sqrt((sign>0 ? forward : backward)[Index(s)]);
 }
@@ -131,7 +138,9 @@ public readonly record struct Way(int Link,int Sign)
     public override string ToString() => Road.Name;
 }
 
-public readonly record struct Navigation(int Route,int Link,double Offset,int Sign=1,int Choice=-1,int Orbit=1,int? Goal=null)
+// Older checkpoints omit Stops. The implicit struct constructor would leave it null.
+[method: System.Text.Json.Serialization.JsonConstructor]
+public readonly record struct Navigation(int Route,int Link,double Offset,int Sign=1,int Choice=-1,int Orbit=1,int? Goal=null,string Stops="")
 {
     public Way Way() => new(Link,Sign);
     public static Navigation Start(int route)
@@ -198,13 +207,20 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         return links.Length==4 && links[Exit(0).Link]>=4 ? 1 : 0;
     }
     public Way Next() => Exit(Choice<0 ? Default() : Choice);
-    public Navigation Turn() => this with { Sign=-Sign,Orbit=Way().Road.IsClimb ? Orbit : -Sign,Choice=-1,Goal=null };
+    public Navigation Turn() => this with { Sign=-Sign,Orbit=Way().Road.IsClimb ? Orbit : -Sign,Choice=-1,Goal=null,Stops="" };
     public Navigation GuideTo(int? target) =>
-        target is null || (target is >=8 and <12 && target!=Link) ? this with { Goal=target,Choice=-1 } : this;
+        target is null || (target is >=8 and <12 && target!=Link) ? this with { Goal=target,Choice=-1,Stops="" } : this;
+    // Each digit identifies one of the four immutable pass links (8..11).
+    public Navigation AppendPass(int link)
+    {
+        if(link is <8 or >11 || link==Goal || Stops.Contains((char)('0'+link-8)) || link==Link) return this;
+        return Goal is null ? GuideTo(link) : this with {Stops=Stops+(char)('0'+link-8)};
+    }
+    public Navigation UndoPass() => Stops.Length==0 ? GuideTo(null) : this with {Stops=Stops[..^1]};
     public Navigation Select(int choice)
     {
         if(choice<0 || choice>=Options() || Summit() || Remaining()>250) return this;
-        return this with { Choice=choice,Goal=choice==Default() ? Goal : null };
+        return (choice==Default() ? this : GuideTo(null)) with { Choice=choice };
     }
     public Navigation Travel(double distance)
     {
@@ -214,8 +230,10 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         {
             distance-=cursor.Remaining();
             var next=cursor.Next();
+            bool reached=next.Link==cursor.Goal;
+            int? pending=reached ? (cursor.Stops.Length>0 ? 8+cursor.Stops[0]-'0' : null) : cursor.Goal;
             cursor=new(Route,next.Link,next.Entry,next.Sign,-1,next.Road.IsClimb ? cursor.Orbit : next.Sign,
-                next.Link==cursor.Goal ? null : cursor.Goal);
+                pending,reached && pending!=null ? cursor.Stops[1..] : cursor.Stops);
         }
         return cursor with { Offset=cursor.Offset+distance*cursor.Sign };
     }

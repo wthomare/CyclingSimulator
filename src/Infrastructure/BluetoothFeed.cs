@@ -47,6 +47,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
     }
 
     private bool Safe => recording && Now - heartbeat <= SensorSafety.MaximumAge &&
+        watts is {} power && double.IsFinite(power.Value) && Now-power.At<=SensorSafety.MaximumAge &&
         cadence is {} c && c.Value is >= 50 and <= 250 && Now - c.At <= SensorSafety.MaximumAge;
 
     public bool EnableErg(int watts, bool circuitGrade = false)
@@ -103,7 +104,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
         }
     }
     public Task StandDown() { lock (gate) { recording = false; CancelErg(); return control; } }
-    public void Watchdog() { lock (gate) if (!Safe) CancelErg("cadence ou suivi de sortie indisponible"); }
+    public void Watchdog() { lock (gate) if (!Safe) CancelErg("puissance, cadence ou suivi indisponible"); }
 
     public T BeginWrite<T>(CancellationToken token, Func<T> enqueue)
     {
@@ -123,11 +124,12 @@ public sealed class BluetoothFeed(TimeProvider clock)
             var now = Now;
             if (lastBike.HasValue && now - lastBike > SensorSafety.MaximumAge) { generation++; CancelErg("données périmées"); }
             if (active is not null && cadence is {} old && now - old.At > SensorSafety.MaximumAge) CancelErg("cadence périmée");
+            if(active is not null && watts is {} previous && now-previous.At>SensorSafety.MaximumAge) CancelErg("puissance périmée");
             lastBike = now;
             if (sample.Watts is {} w) watts = (w, now);
             if (sample.CadenceRpm is {} c) cadence = (c, now);
             if (sample.SpeedKph is {} s) speed = (s, now);
-            if (!Safe) CancelErg("cadence ou suivi de sortie indisponible");
+            if (!Safe) CancelErg("puissance, cadence ou suivi indisponible");
         }
     }
 

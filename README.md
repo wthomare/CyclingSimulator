@@ -2,6 +2,47 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation Tredict facultative. CyclingSimulator est le nom de travail du projet.
 
+## 0.8.0 · De l’Alpe au Ventoux
+
+[![Départ de l’Alpe d’Huez dans Godot, maillot Solaire et vélo Ion](docs/apercus/pass-0.8.0.jpg)](docs/VERSION_0_8.md)
+
+**[Guide de mise à jour et de prise en main](docs/VERSION_0_8.md)** · [Composer un itinéraire](docs/apercus/plan-0.8.0.jpg) · [Bilan d’une sortie virtuelle de trois heures](docs/apercus/performance-0.8.0.jpg)
+
+Choisis un départ parmi les 15 parcours, ajoute des cols dans l’ordre souhaité et consulte l’estimation jusqu’au dernier sommet. La carte suit les liaisons et les descentes. Sur la montée, le profil complet, les prochains 500 m et les W/kg moyens complètent les données instantanées.
+
+| En danseuse | En position aéro |
+| --- | --- |
+| ![Position haute](docs/apercus/stand-0.8.0.jpg) | ![Position basse](docs/apercus/aero-0.8.0.jpg) |
+
+Les deux poses sont déclenchées par le scénario graphique à l’arrêt pour comparer les articulations. Dans le jeu, la cadence et l’effort pilotent la danseuse, la vitesse et la pente pilotent la position aéro.
+
+![Les Balcons en mouvement sous une galerie éclairée, Godot Forward+](docs/apercus/tunnel-0.8.0.jpg)
+
+### Matrice de validation du 13 décembre 2026
+
+| Lot livré | Vérification réalisée sur le poste de développement | Reste à confirmer sur le PC du vélo |
+| --- | --- | --- |
+| 0.6 P3, P4 et P6 · profil, repères et enchaînements | 60 combinaisons de départ et de premier choix, guidage, retrait d’étape, montée, mini-carte et estimation | Lisibilité en roulant et durée réelle du parcours choisi |
+| 0.6 P5 · postures | 97 phases de pédalage dans trois positions, écart maximal cale-pédale de 1,699 mm | Sensation en montée et en descente |
+| 0.6 P7 · commande | Tests FTMS simulés, perte de puissance avec cadence fraîche, arrêt, reconnexion et transition ERG vers effort libre | Tacx Flux 2 et ceinture physiques sur cette version |
+| 0.7 · FTP et bilan | Rampe, 20 min, courbe de 1 s à 2 h, zones, pauses, FTP historique, suggestion sans application automatique, lecture SQLite | Mesures d’une sortie réelle |
+| 0.7 · import facultatif | Réponses HTTP simulées, pagination, doublons, refus d’un lien externe, exclusion de la file d’envoi | Droit activityRead et séries présentes sur le compte Tredict |
+| 0.8 · immersion | Godot 4.7.2 .NET, Mobile, Forward+ et Compatibility en 1080p, huit ambiances régionales et centre, caméras, pause, retour carte, couleurs indépendantes | 1080p sur N100 et Arc A380 avec vidéo, mémoire et stabilité longue |
+
+**96 tests .NET réussis** et compilation sans avertissement. En complément, un essai à horloge accélérée avec le home trainer virtuel a écrit puis relu 10 800 échantillons SQLite en trois heures simulées. Il a parcouru 43,83 km avec 1 758 m de D+. Le tableau de bord a affiché 189 W de puissance normalisée et 202 TSS. Dans un essai graphique distinct sur RTX 4060 Ti, Mobile a rendu 1 081 images en 18 secondes avec un temps d’image au 95e centile de 16,688 ms. La cible Arc A380 reste à mesurer.
+
+Le premier essai de reprise d’une sortie 0.5.1 a révélé une liste de cols absente du point de reprise. Le constructeur JSON initialise maintenant cette liste à vide. Un test de régression vérifie aussi la conservation de la destination existante et l’ajout d’une étape.
+
+L’installateur final a repris puis terminé cette sortie de la 0.5.1. Le scénario Windows a vérifié les raccourcis, le démarrage hors ligne, l’arrêt forcé, la réinstallation, la reprise, la découverte BLE, une séance simulée, la caméra, la file d’envoi hors ligne et la désinstallation. Les 86 fichiers témoins ont gardé leur empreinte. Aucune commande sur un Tacx physique pendant ces tests.
+
+L’installateur Windows x64 non signé `CyclingSimulator-0.8.0-win-x64.exe` et le guide ont été copiés sur la clé de transfert. La copie a été vérifiée par SHA-256.
+
+```text
+C5D243608ABE3803EBABE723995C264864253BF1A88D663B931AB90BAF4916F4
+```
+
+Les segments et le palmarès de records sont exclus de ce cycle. Les choix provisoires de physique, de calcul et d’import sont consignés dans le [journal de la version](docs/VERSION_0_8.md).
+
 ## Le cycliste de nuit · 0.5.1
 
 [![Cycliste en mouvement, vue de trois quarts arrière dans Godot](docs/apercus/cycliste-0.5.1.jpg)](docs/apercus/pedalage-0.5.1.mp4)

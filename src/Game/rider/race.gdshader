@@ -4,9 +4,9 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // Both UV sets describe the undeformed body in decimetres and the position
 // along the arm. The fabric pattern follows the skin through the entire turn.
 uniform sampler2D number_plate : source_color, filter_linear_mipmap, repeat_disable;
-const vec3 steel = vec3(.055,.107,.166);
+uniform vec3 steel = vec3(.055,.107,.166);
 const vec3 ink = vec3(.009,.016,.034);
-const vec3 aqua = vec3(.013,.71,1.0);
+uniform vec3 aqua = vec3(.013,.71,1.0);
 
 float line(float d,float width) {
     float pixel = max(.001, fwidth(d)*.62);
@@ -39,7 +39,7 @@ void fragment() {
     } else if (y>1.63) {
         float hem=y-1.94-.20*z;
         float panel=y-4.77-.37*x+.19*z;
-        dye=mix(vec3(.019,.048,.095),steel,smoothstep(-.05,.05,panel));
+        dye=mix(steel*vec3(.35,.45,.57),steel,smoothstep(-.05,.05,panel));
         float raglan=x-1.21-.48*(6.1-y);
         dye=mix(dye,steel,smoothstep(-.02,.02,raglan));
         dye*=1.0-.6*line(raglan,.025);

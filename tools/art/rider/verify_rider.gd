@@ -59,7 +59,7 @@ func _verify() -> void:
                 for k in 4:
                     var weight := weights[4*j+k]
                     total+=weight
-                    if pattern[j].y > 1.85 and weight > .001 and bones[4*j+k] != skeleton.find_bone("Pelvis"):
+                    if pattern[j].y > 1.85 and weight > .001 and bones[4*j+k] != skeleton.find_bone("Hoods"):
                         _fail("The cuff must stay fixed on the handlebar")
                         return
                 if absf(total-1.0)>.001:

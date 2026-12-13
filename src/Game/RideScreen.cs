@@ -261,6 +261,7 @@ public partial class RideScreen : MarginContainer
             profile.ShowSaved(Volatile.Read(ref savedProfile));
             training.Ftp=Volatile.Read(ref savedProfile)?.FtpWatts ?? 0;
             shownRevision = revision;
+            if(pageIndex==4) RefreshPerformance($"FTP du profil · {training.Ftp} W");
         }
         var view = Volatile.Read(ref snapshot);
         if (view is null || ReferenceEquals(displayed, view)) return;
@@ -272,9 +273,9 @@ public partial class RideScreen : MarginContainer
         training.ShowRide(view);
         circuit.ShowZone(view.WorkoutErg && view.Plan is {} active && view.Training.Target(active) is int watts
             ? watts/(double)active.Ftp : null);
-        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding,view.Trainer?.Watts ?? 0);
+        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding,view.Trainer?.Watts ?? 0,Volatile.Read(ref savedProfile)?.MassKg ?? 75);
         UpdateDashboard(view);
-        adjustments.Visible=view.Plan is not null;
+        adjustments.Visible=view.Plan is {Test:FtpTest.None};
         if (!loadedPair)
         {
             loadedPair = true;
@@ -290,7 +291,7 @@ public partial class RideScreen : MarginContainer
         ergRow.Visible = bluetooth ? (limits is not null || busy || !string.IsNullOrEmpty(view.Erg?.Message)) : view.Plan is not null;
         ergWatts.Visible=view.Plan is null;
         grade.Visible=bluetooth && limits?.SupportsGrade==true && (view.Plan is null || view.Training.Index>=view.Plan.Steps.Length);
-        grade.Disabled=!view.Riding || busy || view.Trainer?.CadenceRpm is not (>=50 and <=250);
+        grade.Disabled=view.Trainer?.Watts is null || !view.Riding || busy || view.Trainer?.CadenceRpm is not (>=50 and <=250);
         if (limits != shownLimits && limits is not null)
         {
             ergWatts.MinValue = limits.Minimum;
@@ -298,14 +299,14 @@ public partial class RideScreen : MarginContainer
             ergWatts.Step = limits.Increment;
         }
         shownLimits = limits;
-        arm.Disabled = !view.Riding || busy || (bluetooth && (limits is null || view.Trainer?.CadenceRpm is not (>= 50 and <= 250))) ||
+        arm.Disabled = !view.Riding || busy || (bluetooth && (view.Trainer?.Watts is null || limits is null || view.Trainer?.CadenceRpm is not (>= 50 and <= 250))) ||
             (view.Plan is not null && (view.WorkoutErg || view.Training.Target(view.Plan) is null));
         release.Disabled = !busy && !view.WorkoutErg;
         release.Text=view.Erg?.Grade==true ? "Arrêter la pente" : "Arrêter l’ERG";
         ergState.Text = view.Erg?.Applied is {} w && busy && view.Erg.Message != "Arrêt en cours…"
             ? view.Erg.Grade ? $"{w/100.0:F2} % acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
         if (limits is not null && ergState.Text.Length == 0 && arm.Disabled && !busy)
-            ergState.Text = view.Riding ? "Cadence requise · 50 à 250 tr/min" : "Disponible pendant la sortie";
+            ergState.Text = view.Riding ? view.Trainer?.Watts is null ? "Puissance indisponible" : "Cadence requise · 50 à 250 tr/min" : "Disponible pendant la sortie";
         trace.Observe(view.Trainer?.Watts);
         status.Text = !view.HasRide && bluetooth && !view.CanStart ? "En attente de mesures" : view.Status;
 

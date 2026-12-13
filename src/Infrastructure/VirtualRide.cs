@@ -65,10 +65,10 @@ public class RideSession
             circuit=new(Path:Navigation.Start(route));
     }
 
-    public void GuideTo(int? goal)
+    public void GuideTo(int? goal,bool append=false,bool undo=false)
     {
         if(circuit.Path is not {} path) return;
-        var next=path.GuideTo(goal);
+        var next=undo ? path.UndoPass() : append && goal is int pass ? path.AppendPass(pass) : path.GuideTo(goal);
         if(next==path) return;
         circuit=circuit with { Path=next };
         if(ride is not null) store.SavePosition(ride.Id,circuit);
@@ -86,14 +86,14 @@ public class RideSession
     public void TurnAround()
     {
         if(ride is null || circuit.Path is not {} path) return;
-        circuit=circuit with { Path=path.Turn(), Speed=0 };
+        circuit=circuit with { Path=path.Turn(), Speed=0,ClimbWatts=0,ClimbSamples=0 };
         if(feed?.Erg.Grade==true) feed.SetGrade(0);
         store.SavePosition(ride.Id,circuit);
     }
 
     public void Intensity(int delta)
     {
-        if (plan is null || Math.Abs(delta) != 1) return;
+        if (plan is not {Test:FtpTest.None} || Math.Abs(delta) != 1) return;
         training = training with { Intensity = Math.Clamp(training.Intensity + delta,75,125) };
         if (ride is not null) store.SaveProgress(ride.Id,training);
         FollowTarget();
@@ -134,8 +134,8 @@ public class RideSession
         try {
             if (ride is null)
             {
-                circuit = new(Path:circuit.Path ?? Navigation.Start(0));
                 athlete = store.LoadProfile();
+                circuit = new(Path:circuit.Path ?? Navigation.Start(0),FtpAtStart:plan?.Ftp ?? athlete?.FtpWatts);
                 ride = store.Start(clock.GetUtcNow(), source, plan,circuit);
             }
             FollowTarget();
@@ -229,7 +229,7 @@ public class RideSession
         if (ride is null || !view.Riding || view.Trainer is not {} sample) return;
         long slot = initialSlot + (long)clock.GetElapsedTime(resumedAt).TotalSeconds;
         if (slot <= ride.LastSlot) return;
-        var next = circuit.Advance(sample.Watts ?? 0,athlete?.MassKg ?? 75,athlete?.HeightCm ?? 175);
+        var next = circuit.Advance(sample.Watts ?? 0,athlete?.MassKg ?? 75,athlete?.HeightCm ?? 175,sample.Watts.HasValue);
         var progress = plan == null ? training : training.Advance(plan,next.Metres - circuit.Metres,sample.Watts);
         var erg = view.Erg;
         if (store.Append(ride.Id, slot, clock.GetUtcNow(), sample, view.Bpm,

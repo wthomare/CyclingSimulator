@@ -5,6 +5,7 @@ public partial class RouteProfile : Control
 {
     private CircuitPosition position=new();
     public bool Preview { get; init; }
+    public bool Climb {get;init;}
     public bool Compact { get; init; }
     public void Observe(CircuitPosition next)
     {
@@ -23,6 +24,7 @@ public partial class RouteProfile : Control
             double ahead=i*1000d/steps;
             if(position.Path is {} nav)
             {
+                if(Climb) { var road=nav.Way().Road; double s=road.Base+(road.Length-road.Base)*i/steps; z[i]=road.At(s).Centre.Y; grade[i]=road.GradeAt(s); continue; }
                 if(Preview)
                 {
                     var route=RoadBook.Routes[nav.Route];
@@ -52,6 +54,13 @@ public partial class RouteProfile : Control
             DrawColoredPolygon([a,b,new(b.X,Size.Y),new(a.X,Size.Y)],new(colour,.24f));
             DrawLine(a,b,colour,2,true);
         }
-        if(!Compact) DrawCircle(line[0],4,RideStyle.Lime,true,-1,true);
+        if(Climb && position.Path is {} path)
+        {
+            var road=path.Way().Road;
+            int k=Math.Clamp((int)Math.Round(steps*(path.Offset-road.Base)/(road.Length-road.Base)),0,steps);
+            DrawLine(new(line[k].X,0),new(line[k].X,Size.Y),RideStyle.Paper,1.5f);
+            DrawCircle(line[k],6,RideStyle.Lime,true,-1,true);
+        }
+        else if(!Compact) DrawCircle(line[0],4,RideStyle.Lime,true,-1,true);
     }
 }

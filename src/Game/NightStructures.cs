@@ -41,6 +41,21 @@ internal partial class NightStructures : Node3D
     {
         foreach(int side in new[]{-1,1})
         {
+            // Short fans follow the edge of the road even on the alpine bends.
+            foreach(int mast in new[]{25,75})
+            {
+                var station=Frame(road,at+mast);
+                Vector3 Point(float x,float y)=>station*new Vector3(side*x,y,0);
+                Bar(Point(4,-1.2f),Point(5.8f,10),.5f,Carbon);
+                Bar(Point(3.76f,0),Point(5.48f,10),.085f,neon);
+                Bar(Point(5.8f,10),Point(5.8f,11.5f),.21f,secondary);
+                for(int i=-4;i<=4;i++)
+                {
+                    if(i==0) continue;
+                    var socket=Frame(road,at+mast+i*4)*new Vector3(side*4.06f,.55f,0);
+                    Bar(socket,Point(5.7f,6+Math.Abs(i)),.052f,i%2==0 ? neon : secondary);
+                }
+            }
             var last=Frame(road,at);
             for(int j=1;j<=20;j++)
             {
@@ -77,7 +92,18 @@ internal partial class NightStructures : Node3D
                     var point=new Vector3(5.48f*Mathf.Cos(a),.2f+5.48f*Mathf.Sin(a),0);
                     Bar(previous*point,pose*point,.078f,k%2==0 ? neon : secondary);
                     var panel=point*1.065f;
-                    Bar(previous*panel,pose*panel,.97f,Carbon,.47f);
+                    Bar(previous*panel,pose*panel,1.05f,Carbon,.52f);
+                    if(k==6) continue;
+                    // Recessed ribs are tangent to the arch, with narrow skylights.
+                    float mid=a+Mathf.Pi/12;
+                    var wall=new Vector3(5.84f*Mathf.Cos(mid),.2f+5.84f*Mathf.Sin(mid),0);
+                    var centre=(previous*wall+pose*wall)*.5f;
+                    var along=pose*wall-previous*wall;
+                    var axis=along.Normalized();
+                    var normal=(pose.Basis*wall).Normalized();
+                    var tangent=axis.Cross(normal).Normalized();
+                    var panelBasis=new Basis(tangent*2.7f,tangent.Cross(axis)*.22f,-along*1.03f);
+                    pieces.Add((new(panelBasis,centre),Carbon));
                 }
             }
             if(j==0 || j==13) Ring(pose,6.35f,.2f,12,neon,.12f);
@@ -88,7 +114,45 @@ internal partial class NightStructures : Node3D
     {
         // Keep the floating sculpture clear of riders and adjacent hairpins.
         var centre=pose.TranslatedLocal(new(0,22,-24));
-        if(style is 3 or 7)
+        if(style==5)
+        {
+            // Stacked ridgelines recall the Alpe's switchbacks.
+            for(int i=0;i<6;i++)
+            {
+                var t=centre.TranslatedLocal(new(0,i*1.5f-8,-i*2));
+                foreach(int side in new[]{-1,1})
+                {
+                    Bar(t*new Vector3(side*14,0,0),t*new Vector3(0,11,0),.24f,i%2==0 ? neon : secondary);
+                    Bar(t*new Vector3(side*14,0,0),t*new Vector3(side*5,-3,0),.1f,neon);
+                }
+            }
+        }
+        else if(style==6)
+        {
+            // Ventoux beacon, with a lit observation platform and antenna.
+            var basePoint=centre.Origin;
+            Bar(basePoint-Vector3.Up*10,basePoint+Vector3.Up*11,3.8f,Carbon);
+            Bar(basePoint+Vector3.Up*9,basePoint+Vector3.Up*22,.32f,secondary);
+            for(int i=0;i<6;i++)
+            {
+                var level=centre.TranslatedLocal(new(0,i*1.25f,0)).RotatedLocal(Vector3.Right,Mathf.Pi/2);
+                Ring(level,8-i*.8f,0,32,i%2==0 ? secondary : neon,.23f);
+            }
+            for(int i=0;i<8;i++)
+            {
+                var v=Vector3.Right.Rotated(Vector3.Up,i*Mathf.Tau/8);
+                Bar(basePoint+v*3-Vector3.Up*10,basePoint+v*8,.14f,neon);
+            }
+        }
+        else if(style==8)
+        {
+            for(int i=0;i<5;i++)
+                Ring(centre.RotatedLocal(Vector3.Up,i*.63f).RotatedLocal(Vector3.Right,.55f),
+                    12,0,36,i%2==0 ? neon : secondary,.16f);
+            Ring(centre,4,0,6,secondary,.36f);
+            Ring(centre.RotatedLocal(Vector3.Right,1.32f),16,0,60,neon,.12f);
+        }
+        else if(style is 3 or 7)
         {
             for(int i=-3;i<=3;i++)
             {
@@ -104,7 +168,7 @@ internal partial class NightStructures : Node3D
         }
         else
         {
-            int sides=style switch { 2=>6,4=>4,6=>3,8=>8,_=>48 };
+            int sides=style switch { 2=>6,4=>4,_=>48 };
             Ring(centre,12,0,sides,neon,.29f,.31f);
             Ring(centre.RotatedLocal(Vector3.Up,.7f),9.5f,0,sides,secondary,.21f,.61f);
             Ring(centre.RotatedLocal(Vector3.Right,1.15f),11,0,48,neon,.09f);
@@ -145,11 +209,44 @@ internal partial class NightStructures : Node3D
             Flush(pose.Origin);
         }
         if(!road.IsClimb) return;
+        Arch(Frame(road,road.Base),false,0);
+        for(double at=road.Base+1000;at<road.Length-40;at+=1000)
+        {
+            var post=Frame(road,at);
+            Vector3 P(float x,float y)=>post*new Vector3(x,y,0);
+            Bar(P(3.8f,0),P(3.8f,2),.12f,neon);
+            Bar(P(3.8f,2),P(3.1f,2),.08f,secondary);
+            Flush(post.Origin);
+        }
         var summit=Frame(road,road.Length-2);
+        Arch(summit,true,link switch {8=>6,9=>24,10=>3,_=>4});
         for(int i=0;i<5;i++)
             Ring(Frame(road,road.Length-2-3*i),6+i*1.65f,0,32,i%2==0 ? neon : secondary,.17f);
         Sculpture(summit,style.Id);
         Flush(summit.Origin);
+    }
+    private void Arch(Transform3D pose,bool finish,int sides)
+    {
+        foreach(int s in new[]{-1,1})
+        {
+            Vector3 P(float x,float y,float z=0)=>pose*new Vector3(s*x,y,z);
+            var from=P(4,0);
+            var elbow=P(4.5f,3.8f);
+            var cap=P(3.35f,5.1f);
+            Bar(from,elbow,.37f,Carbon);
+            Bar(elbow,cap,.37f,Carbon);
+            Bar(cap,P(0,5.1f),.37f,Carbon);
+            for(int i=0;i<3;i++)
+            {
+                float d=i*.38f;
+                var c=i==1 ? secondary : neon;
+                Bar(P(3.8f+d,0,.24f),P(4.3f+d,3.8f,.24f),.062f,c);
+                Bar(P(4.3f+d,3.8f,.24f),P(3.1f+d,4.96f+i*.17f,.24f),.062f,c);
+                Bar(P(3.1f+d,4.96f+i*.17f,.24f),P(0,4.96f+i*.17f,.24f),.062f,c);
+            }
+            if(finish) Ring(pose.TranslatedLocal(new(s*5,5,0)),1.28f,0,sides,secondary,.08f);
+        }
+        Flush(pose.Origin);
     }
     private void Flush(Vector3 centre)
     {
