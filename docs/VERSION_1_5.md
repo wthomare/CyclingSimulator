@@ -10,11 +10,13 @@
 
 ## Regarder le cycliste
 
+Pour la dernière retouche de la nuque, ouvre **CyclingSimulator-1.5.0-NUQUE** sur la clé. Le film **01-Nuque-60fps.mp4** montre le dégradé sous le casque puis le profil en mouvement. Ferme le jeu et lance l’installateur du même dossier à l’emplacement habituel. Le numéro 1.5.0 est inchangé.
+
 Le casque possède une coque courte, des prises d’air creusées et un diffuseur à l’arrière. En vue extérieure, observe le mouvement des épaules quand les mains changent de prise. La nuque pivote avec le regard vers la sortie du virage. En montée, la position en danseuse dépend de la pente, de la puissance relative et de la cadence. Ces gestes sont calculés à partir des données de la sortie. Le jeu ne mesure pas ta posture.
 
 Dans le dossier **CyclingSimulator-1.5.0-CORPS** sur la clé, ouvre **01-Cycliste-60fps.mp4**. Les six premières secondes montrent la nuque et le regard de profil. Vers 10 s, le cycliste se lève et reprend les cocottes. À partir de 16 s, il passe en prise basse. Observe les jambes à 20 s et le souffle dans le dos à partir de 24 s, une fois les pédales immobiles. La démonstration utilise des commandes virtuelles prédéfinies et ne nécessite aucune connexion.
 
-Le dossier précédent **CyclingSimulator-1.5.0-CHRONO** conserve le premier film et les gros plans des appuis des mains. Le numéro 1.5.0 reste identique. Pour mettre à jour le cycliste, ferme le jeu et lance l’installateur du dossier **CORPS** dans ton répertoire habituel.
+Le dossier **CyclingSimulator-1.5.0-CHRONO** conserve le premier film et les gros plans des appuis des mains.
 
 ## Jouer à son rythme
 

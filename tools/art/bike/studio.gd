@@ -48,6 +48,11 @@ func shoot():
         ["temple",Vector3(.71,1.49,-.30),Vector3(0,1.482,-.308),27.,0],
         ["crown",Vector3(.19,1.77,-1.02),Vector3(0,1.481,-.31),26.,0],
         ["exhaust",Vector3(-.06,1.513,.429),Vector3(0,1.49,-.31),24.,0],
+        ["nape",Vector3(.34,1.532,.115),Vector3(0,1.425,-.217),20.,0],
+        ["nape_side",Vector3(.58,1.437,-.247),Vector3(0,1.437,-.271),25.,0],
+        ["nape_back",Vector3(0,1.558,.205),Vector3(0,1.423,-.208),22.,0],
+        ["nape_face",Vector3(.27,1.475,-.912),Vector3(0,1.462,-.311),27.,0],
+        ["nape_low",Vector3(-.44,1.504,-.062),Vector3(0,1.366,-.229),25.,-6],
         ["bar",Vector3(.64,.863,-.446),Vector3(.19,.867,-.446),.246],
         ["profile",Vector3(2.4,.532,-.068),Vector3(0,.532,-.068),1.22],
         ["wake",Vector3(1.98,.49,.79),Vector3(0,.36,.78),34.],
@@ -64,6 +69,7 @@ func shoot():
         ["lowbody",Vector3(2.05,.94,-.621),Vector3(0,.975,-.210),33.,-6],
     ]:
         if OS.get_cmdline_user_args().has("--tops") and not shot[0].begins_with("tops"): continue
+        if OS.get_cmdline_user_args().has("--nape") and not shot[0].begins_with("nape"): continue
         var rider=assembly.get_child(1)
         var wake=assembly.get_node("WheelTrails")
         wake.visible=shot[0]=="wake"

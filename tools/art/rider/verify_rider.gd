@@ -19,6 +19,9 @@ func _verify() -> void:
             _fail("Missing mesh " + surface_name)
             return
     var portrait := rider.find_child("Portrait", true, false) as MeshInstance3D
+    if not _check_nape(portrait.mesh):
+        _fail("Missing hair taper or discontinuous neck profile")
+        return
     var eyes := rider.find_child("Eyes", true, false) as MeshInstance3D
     var eyewear := rider.find_child("Eyewear", true, false) as MeshInstance3D
     if not portrait.get_aabb().encloses(eyes.get_aabb()):
@@ -146,6 +149,45 @@ func _verify() -> void:
         _fail("Missing neck mobility, alternating contraction or respiratory recovery")
         return
     quit(0)
+
+func _check_nape(mesh: Mesh) -> bool:
+    # Compare corresponding midline sections of the imported hair and skin.
+    # Use interpolation because cutting the hairline adds new edge vertices.
+    var skin: Array[Vector2]=[]
+    var hair: Array[Vector2]=[]
+    for surface in mesh.get_surface_count():
+        var mat=mesh.surface_get_material(surface) as BaseMaterial3D
+        if not mat: continue
+        var is_hair=mat.resource_name.begins_with("Short hair")
+        if is_hair:
+            if not mat.albedo_texture or mat.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED:
+                return false
+        elif not mat.resource_name.begins_with("Portrait"):
+            continue
+        var points: PackedVector3Array=mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+        for p in points:
+            if absf(p.x)<.0008 and p.z>-.230 and p.y<1.48:
+                var section=Vector2(p.y,p.z)
+                if is_hair: hair.append(section)
+                elif not skin.has(section): skin.append(section)
+    if skin.size()<12 or hair.size()<5: return false
+    skin.sort()
+    var peak=0.
+    var edge=INF
+    var slope=0.
+    for i in range(1,skin.size()):
+        var a=skin[i-1]
+        var b=skin[i]
+        if b.x-a.x<.0001: continue
+        if a.x>1.38:
+            slope=maxf(slope,absf((b.y-a.y)/(b.x-a.x)))
+        for p in hair:
+            if p.x<a.x or p.x>b.x: continue
+            var lift=p.y-remap(p.x,a.x,b.x,a.y,b.y)
+            peak=maxf(peak,lift)
+            edge=minf(edge,lift)
+    print("Hair relief mm ",edge*1000," to ",peak*1000," nape max slope ",slope)
+    return edge>=0. and edge<.0015 and peak>.004 and peak<.009 and slope<.85
 
 func _check_activity() -> bool:
     var rider=load("res://rider/PelotonRider.cs").new()

@@ -12,7 +12,13 @@ La reconstruction utilise l’extrait local `portrait/head.obj` et son atlas de 
 
 ## Casque et mouvement en 1.5.0
 
-`aero.py` interpole treize sections longitudinales. Les ponts entre les quatre entrées et les quatre sorties sont ouverts sur une doublure en retrait. Des lèvres arrondies, une arête centrale, des ailettes arrière, deux lignes rouges et la molette de réglage donnent des repères lisibles en vue arrière. La coque et les lunettes partagent le repère du crâne. Le modèle complet compte 133 230 triangles et 27 surfaces. Le [guide aéro KASK](https://www.kask.com/en-us/aero-guide.html) a servi de référence visuelle pour étudier le profil d’un casque de route. La géométrie est originale.
+La courbe arrière de la nuque accompagne la base du crâne. `short_cut` construit le volume des cheveux après l’ajustement anatomique, dans le repère du cycliste. Les mèches s’affinent vers le bas grâce à la texture procédurale du matériau. Le masque transparent et la variation d’épaisseur partagent la même distance à la ligne d’implantation.
+
+Le test `_check_nape` compare le profil médian des cheveux à celui de la peau par interpolation dans le GLB importé. Les seuils de contrôle sont propres au modèle. Ils visent un bord entre 0 et 1,5 mm, un relief maximal de 4 à 9 mm et une pente absolue du profil cutané inférieure à 0,85 au-dessus de 1,38 m. Le contrôle visuel complète ces mesures en flexion et de trois quarts.
+
+Pour les cinq cadrages rapprochés, utiliser `tools/art/bike/studio.gd` avec `--ride-smoke --nape` dans le même environnement isolé que le film ci-dessous. Avec `tools/art/rider/motion.gd`, cette option produit 480 images sur 8 secondes. Utiliser un dossier vide pour chaque prise et ajuster `-frames:v` à 480.
+
+`aero.py` interpole treize sections longitudinales. Les ponts entre les quatre entrées et les quatre sorties sont ouverts sur une doublure en retrait. Des lèvres arrondies, une arête centrale, des ailettes arrière, deux lignes rouges et la molette de réglage donnent des repères lisibles en vue arrière. La coque et les lunettes partagent le repère du crâne. Le modèle complet compte 133 512 triangles et 27 surfaces. Le [guide aéro KASK](https://www.kask.com/en-us/aero-guide.html) a servi de référence visuelle pour étudier le profil d’un casque de route. La géométrie est originale.
 
 Le clip GLB sert à vérifier les appuis de base. En course, `PelotonRider.Animate` résout directement les articulations. Les coordonnées sont en mètres. L’animation reste locale au rendu et n’intervient ni dans la vitesse du circuit ni dans les commandes du trainer.
 

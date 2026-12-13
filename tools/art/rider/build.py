@@ -321,13 +321,37 @@ for s in (-1,1):
         y=7.420+.053*sin(pi*u*.88)-.028*u+.005*s*sin(pi*u)+(v-.5)*.100
         return fit((x,y,skin_surface.front(x,y)+.0065))
     head.surface(32,8,brow,brow_mat,flip=s<0)
-# Clip polygons at the hairline, sharing edge intersections across adjacent faces.
+# Taper a short cut from the crown to the nape, in the *fitted* frame.
+# Expanding the neutral skull first loses the relief when fit() shapes the neck.
+def smooth(t):
+    t=max(0,min(1,t))
+    return t*t*(3-2*t)
+
+
 def hair_edge(p):
     x,y,z=p
-    u=max(0,min(1,(z+.27)/.77))
-    return min(y-6.835-.73*u*u*(3-2*u)-.007*sin(41*x),.75-z,.79-abs(x))
+    u=smooth((z+.23)/.68)
+    lower=6.66+.86*u+.026*sin(7*x)**2+.010*sin(23*x+1)
+    return min(y-lower,.75-z,.79-abs(x))
 
-hair=mat("Short hair / espresso","302524",.94)
+
+def fibres(x,y,u,v):
+    # Keep the direction consistent between the fine fibres and the locks.
+    # Feather their tips at different lengths rather than clipping a dark line.
+    t=u+.011*sin(17*u+v*3)+.003*sin(38*u-2*v)+.002*v*sin(85*u)
+    strand=.5+.5*sin(2319*t+2*sin(628*t+v*8)+1.4*sin(118*u+v*17))
+    tuft=.5+.5*sin(261*t+1.6*sin(80*t)+v*5)
+    grain=(sin(x*14.19+y*51.57)*17431.1)%1.
+    end=.09+.11*(1-tuft)+.094*(1-strand)+.057*grain
+    density=smooth((v-end+.105)/.30)*.73+.27*smooth((v-.01)/.38)
+    light=(.50+.41*strand+.29*tuft+.31*grain)*(.82+.18*smooth(v/.55))
+    return (int(63*light),int(45*light),int(36*light),round(255*density))
+
+
+hair=mat("Short hair / espresso","ffffff",.72,image=tex("Nape / tapered fibres",1024,128,fibres,True))
+doc["materials"][hair]["alphaMode"]="BLEND"
+doc["samplers"].append(dict(doc["samplers"][0],wrapT=33071))
+doc["textures"][-1]["sampler"]=len(doc["samplers"])-1
 hair_faces=[]
 hair_points=list(head_points)
 cuts={}
@@ -337,15 +361,30 @@ for f in head_faces:
     for (i,_),(j,_) in zip(f,f[1:]+f[:1]):
         a,b=head_points[i],head_points[j]
         m,n=hair_edge(a),hair_edge(b)
-        if m>=0: polygon.append((i,0))
+        if m>=0: polygon.append((i,i))
         if (m>=0)!=(n>=0):
             edge=(min(i,j),max(i,j))
             if edge not in cuts:
                 cuts[edge]=len(hair_points)
                 hair_points.append(mix(a,b,m/(m-n)))
-            polygon.append((cuts[edge],0))
+            polygon.append((cuts[edge],cuts[edge]))
     if len(polygon)>=3: hair_faces.append(polygon)
-head.indexed([fit((x*1.018,y,(z-.36)*1.019+.36)) for x,y,z in hair_points],[(0,0)],hair_faces,hair)
+
+
+def short_cut(point):
+    x,y,z=point
+    angle=atan2(x,.36-z)
+    rise=max(0,hair_edge(point))
+    height=smooth(rise/.39)
+    thickness=.00065+height*(.0063+.00065*sin(31*angle+y*4)+.00049*sin(67*angle))
+    # Start slightly above the skin. Fade the volume under the helmet band.
+    thickness*=1-.46*smooth((y-7.03)/.26)
+    outward=unit((-sin(angle),.22-.39*height,cos(angle)))
+    return add(fit(point),mul(outward,thickness)),(.5+angle/tau,min(.972,.023+rise/.59))
+
+
+hair_pos,hair_uv=zip(*(short_cut(p) for p in hair_points))
+head.indexed(hair_pos,hair_uv,hair_faces,hair)
 jaw=SkinSurface([(y,z,x) for x,y,z in head_points],head_faces,min_depth=.22)
 under_jaw=SkinSurface([(x,z,-y) for x,y,z in head_points],head_faces,min_depth=-6.85)
 webbing=mat("Helmet / woven chin strap","30343b",.85)

@@ -55,7 +55,7 @@ Tes activités restent dans `%LOCALAPPDATA%\CyclingSimulator`. L’onglet **Sync
 
 Le cycliste change de prise selon le relief. En danseuse, les épaules accompagnent le transfert de poids et les coudes absorbent le mouvement. La tête anticipe les virages. En roue libre, les jambes se relâchent et le souffle se calme progressivement.
 
-[![Mouvement de la nuque et du regard en selle](docs/apercus/nuque-1.5.0.webp)](docs/CORPS_1_5.md)
+[![La nuque et les cheveux sous le casque, en mouvement](docs/apercus/nuque-1.5.0.webp)](docs/NUQUE_1_5.md)
 
 Choisis la **vue guidon** ou la **vue arrière**. Dans **Affichage**, règle le moniteur, le mode plein écran ou fenêtré, la qualité, les halos et la portée de la mini-carte.
 

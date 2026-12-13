@@ -25,9 +25,15 @@ def fit(point):
     def smooth(t):
         t=max(0,min(1,t))
         return t*t*(3-2*t)
-    nape=smooth((.52-z)/.51)*(1-smooth((y-6.78)/.38))*(1-smooth((abs(x)-.39)/.27))
-    back=-.167-.55*(Y-1.355)-.029*(X/.061)**2
-    Z+=nape*(back-Z)*smooth((Y-1.33)/.038)
+    nape=smooth((.39-z)/.37)*(1-smooth((y-7.12)/.41))*(1-smooth((abs(x)-.38)/.28))
+    # A continuous sagittal profile from the collar into the occiput. The
+    # cervical skin already gains 16 mm of posterior offset at the skull.
+    h=max(0,min(1,(Y-1.355)/.111))
+    back=-.161-.095*h+.026*h*h+.018*h*h*h
+    back-=(.024-.006*h)*(X/.054)**2
+    back+=.0023*exp(-((abs(X)-.017)/.012)**2)*4*h*(1-h)
+    X*=1+.09*nape*(1-smooth(h/.51))
+    Z+=nape*(back-Z)*smooth((Y-1.33)/.032)
     # Hollow the throat under the jaw and shape the paired cords that run
     # obliquely from below the ear towards the sternum.
     h=smooth((Y-1.342)/.096)

@@ -12,6 +12,7 @@ func capture():
         quit(2)
         return
     var preview=OS.get_cmdline_user_args().has("--proof")
+    var nape=OS.get_cmdline_user_args().has("--nape")
     var view=load("res://CircuitView.cs").new()
     root.add_child(view)
     view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -34,7 +35,7 @@ func capture():
     var bank=0.
     var frames=0
     var marks=[0,125,168,236,295,404,532,648,750,827,905,988,1065,1140,1207,1300,1438,1540,1670,1798]
-    for i in range(-120,1800):
+    for i in range(-120,480 if nape else 1800):
         var t=i*dt
         var stand=smoothstep(10.,11.,t)*(1.-smoothstep(15.,16.,t))
         var low=smoothstep(18.,19.,t)*(1.-smoothstep(23.,24.,t))
@@ -57,7 +58,15 @@ func capture():
         if light!=null: light.Travel(distance,null)
         var eye: Vector3
         var target: Vector3
-        if t<6:
+        if nape and t<4:
+            eye=Vector3(.44,1.565,.1)
+            target=Vector3(0,1.423,-.224)
+            camera.fov=25
+        elif nape:
+            eye=Vector3(.71,1.509,-.315)
+            target=Vector3(0,1.46,-.28)
+            camera.fov=28
+        elif t<6:
             eye=Vector3(.92,1.52,-.58)
             target=Vector3(0,1.385,-.265)
             camera.fov=31
