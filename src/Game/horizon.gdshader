@@ -3,6 +3,7 @@ uniform vec3 tint : source_color = vec3(.005,.62,1.);
 uniform vec3 corona : source_color = vec3(1.,.235,.028);
 uniform float relief = 1.;
 uniform float style = 0.;
+uniform bool curtains = true;
 float ridge(float a,float seed) {
     float p=a*2.+seed;
     return .031*sin(p*2.)+.032*cos(a*8.+seed)+.023*abs(sin(a*14.+seed))-.009*abs(sin(a*29.+seed*2.))-.005*abs(cos(a*55.));
@@ -51,6 +52,22 @@ void sky(){
     if(style==4.) sun=normalize(vec3(-1.,.17,-.65));
     if(style==7.) sun=normalize(vec3(-1.,.18,.74));
     float d=distance(v,sun);
+    // Two folded curtains of light. World-space directions keep the fine rays
+    // stable through turns, without rebuilding the radiance map each frame.
+    if(curtains && h>.01 && h<.69){
+        float az=a+.18*h+style*2.;
+        float mask=smoothstep(.01,.13,h)*(1.-smoothstep(.42,.69,h));
+        for(int k=0;k<2;k++){
+            float q=az+float(k)*1.32;
+            float fold=q+.088*sin(5.*q)+.021*sin(14.*q);
+            float base=.23+.089*sin(3.*fold)+.042*sin(8.*fold)+.092*float(k);
+            float alt=h-base;
+            float filaments=.65+.22*sin(fold*147.)+.13*cos(fold*327.);
+            float curtain=exp(-abs(alt)*(alt>0. ? 13. : 91.));
+            float light=curtain*filaments+.31*exp(-238.*abs(alt));
+            col+=mix(cyan,gold,.17+.51*float(k))*light*mask*(.073+.064*sin(q*4.));
+        }
+    }
     float R=.133;
     float dr=abs(d-R);
     col+=gold*.36*exp(-9.*d);

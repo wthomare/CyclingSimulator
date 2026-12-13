@@ -146,6 +146,7 @@ public partial class CircuitView : SubViewportContainer
         viewport.Msaa3D=level switch {0=>Viewport.Msaa.Disabled,2=>Viewport.Msaa.Msaa4X,_=>Viewport.Msaa.Msaa2X};
         viewport.Scaling3DScale=automatic ? budget.Scale : level==0 ? .82f : 1;
         lighting.Shadows(level>0);
+        sky.SetShaderParameter("curtains",level>0);
         neon.Detailed=level>0;
         atlas.Detail(automatic && level==0 ? -1 : level);
         environment.GlowIntensity=level==0 ? .50f : .74f;

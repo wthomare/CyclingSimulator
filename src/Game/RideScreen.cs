@@ -337,6 +337,8 @@ public partial class RideScreen : MarginContainer
             ergWatts.MinValue = limits.Minimum;
             ergWatts.MaxValue = limits.Maximum;
             ergWatts.Step = limits.Increment;
+            arm.TooltipText=$"Consigne ERG de {limits.Minimum} à {limits.Maximum} W, par pas de {limits.Increment} W. Progression limitée à 5 W/s.";
+            grade.TooltipText="Pente du circuit × difficulté, limitée à ±2 % sur le home trainer. Variation maximale de 0,10 point par seconde.";
         }
         shownLimits = limits;
         arm.Disabled = !view.Riding || busy || (bluetooth && (view.Trainer?.Watts is null || limits is null || view.Trainer?.CadenceRpm is not (>= 50 and <= 250))) ||
@@ -345,7 +347,9 @@ public partial class RideScreen : MarginContainer
         release.Visible = !release.Disabled;
         release.Text=view.Erg?.Grade==true ? "Arrêter la pente" : "Arrêter l’ERG";
         ergState.Text = view.Erg?.Applied is {} w && busy && view.Erg.Message != "Arrêt en cours…"
-            ? view.Erg.Grade ? $"Pente confirmée · {w/100.0:+0.00;−0.00;0.00} %" : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés" : $"{w} W acquittés" : view.Erg?.Message ?? "";
+            ? view.Erg.Grade ? $"Pente confirmée · {w/100.0:+0.00;−0.00;0.00} %" + (Math.Abs(w)==200 ? " · limite atteinte" : "")
+            : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés"
+            : $"{w} W acquittés" + (w==limits?.Maximum ? " · plafond ERG" : "") : view.Erg?.Message ?? "";
         if (bluetooth && freeRide && view.Riding && !busy && ergState.Text.Length==0)
             ergState.Text=limits?.SupportsGrade!=true ? "Lecture seule · suivi de pente indisponible" :
                 difficulty.Value==0 ? "Pente inactive · difficulté à 0 %" :

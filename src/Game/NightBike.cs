@@ -7,12 +7,21 @@ internal sealed class NightBike
     private readonly ShaderMaterial rim=new(),coat=new();
     private readonly bool fullHdr=RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
     private readonly List<StandardMaterial3D> strips=[];
+    private readonly List<OmniLight3D> bounce=[];
     private MultiMeshInstance3D ribbons=null!, particles=null!;
     private readonly ShaderMaterial kit=new();
     private readonly HashSet<StandardMaterial3D> threads=[];
     private Color? rimHue;
     private float speed,effort,boost,wind;
-    public bool Detailed {get;set;}=true;
+    public bool Detailed
+    {
+        get;
+        set
+        {
+            field=value;
+            foreach(var light in bounce) light.Visible=value;
+        }
+    }=true;
     public float Power {get;private set;}
 
     public static void Portals(ArrayMesh mesh)
@@ -37,6 +46,7 @@ internal sealed class NightBike
         coat.Shader=GD.Load<Shader>("res://bike/coat.gdshader");
         SetRimEnergy();
         kit.Shader=GD.Load<Shader>("res://rider/race.gdshader");
+        const float lateral=.016f;
         var ring=new TorusMesh {InnerRadius=.293f,OuterRadius=.309f,Rings=96,RingSegments=8,Material=rim};
         foreach(var part in assembly.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
         {
@@ -58,8 +68,11 @@ internal sealed class NightBike
                         part.SetSurfaceOverrideMaterial(i,kit);
                         break;
                     case "Ceramic pearl helmet":
-                        mat.AlbedoColor=new("#47556a");
-                        mat.Roughness=.38f;
+                        mat.AlbedoColor=new("#73879d");
+                        mat.Roughness=.30f;
+                        mat.ClearcoatEnabled=true;
+                        mat.Clearcoat=.6f;
+                        mat.ClearcoatRoughness=.21f;
                         break;
                     case "lacquer":
                         part.SetSurfaceOverrideMaterial(i,coat);
@@ -76,19 +89,34 @@ internal sealed class NightBike
                 }
             }
             if(part.Name.ToString() is "FrontWheel" or "RearWheel")
+            {
+                // A short throw onto the chain, shoes and fork. No extra shadow maps.
+                var fill=new OmniLight3D { Name=part.Name+"Bounce", OmniRange=.78f,
+                    Position=assembly.ToLocal(part.GlobalPosition)+Vector3.Up*.14f,
+                    LightCullMask=RiderLighting.SubjectLayer, LightColor=new("#1ee0ff"),
+                    LightEnergy=.85f, LightSpecular=.54f };
+                assembly.AddChild(fill);
+                bounce.Add(fill);
                 foreach(int sign in new[]{-1,1})
-                    part.AddChild(new MeshInstance3D {Mesh=ring,Position=new(.016f*sign,0,0),Rotation=new(0,0,Mathf.Pi/2),
+                    part.AddChild(new MeshInstance3D {Mesh=ring,Position=new(lateral*sign,0,0),Rotation=new(0,0,Mathf.Pi/2),
                         CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+            }
         }
-        ribbons=Stream(assembly,"WheelTrails",trail,6);
-        particles=Stream(assembly,"Airflow",sparks,72);
+        var rear=(Node3D)assembly.FindChild("RearWheel",true,false);
+        var hub=assembly.ToLocal(rear.GlobalPosition);
+        var rail=new Vector2((ring.InnerRadius+ring.OuterRadius)*.5f,lateral);
+        ribbons=Stream(assembly,"WheelTrails",trail,4,hub,rail,31);
+        particles=Stream(assembly,"Airflow",sparks,72,hub,rail);
         sparks.SetShaderParameter("particles",true);
     }
-    private static MultiMeshInstance3D Stream(Node3D parent,string name,ShaderMaterial effect,int count)
+    private static MultiMeshInstance3D Stream(Node3D parent,string name,ShaderMaterial effect,int count,
+        Vector3 hub,Vector2 rail,int cuts=0)
     {
         effect.Shader=GD.Load<Shader>("res://wake.gdshader");
+        effect.SetShaderParameter("hub",hub);
+        effect.SetShaderParameter("rail",rail);
         var mesh=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh=new QuadMesh { Material=effect },InstanceCount=count};
+            Mesh=new QuadMesh { Material=effect,SubdivideDepth=cuts },InstanceCount=count};
         for(int i=0;i<count;i++) mesh.SetInstanceTransform(i,Transform3D.Identity);
         var group=new MultiMeshInstance3D {Name=name,Multimesh=mesh,Visible=false,CustomAabb=new Aabb(-4,-1,-14,8,5,20),
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
@@ -123,6 +151,7 @@ internal sealed class NightBike
         var bike=Palettes[frame];
         coat.SetShaderParameter("lacquer",frame==0 ? new Color("#13769b") : bike.Base);
         foreach(var mat in strips) mat.Emission=bike.Glow;
+        foreach(var light in bounce) light.LightColor=bike.Glow;
         rimHue=frame==0 ? null : bike.Glow.SrgbToLinear();
         trail.SetShaderParameter("tracer",rimHue is {} hue ? Rgb(hue)*1.8f : new Vector3(.01f,.78f,1.8f));
         SetRimEnergy();
@@ -144,6 +173,7 @@ internal sealed class NightBike
             Power=Mathf.MoveToward(Power,effort,(float)dt*1.1f);
             SetRimEnergy();
             foreach(var m in strips) m.EmissionEnergyMultiplier=4.3f+Power*2;
+            foreach(var light in bounce) light.LightEnergy=.85f+.64f*Power;
         }
         ribbons.Visible=motion>0 && !cockpit;
         particles.Visible=Detailed && motion>0 && (wind>.005f || boost>.005f);

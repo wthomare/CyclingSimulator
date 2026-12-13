@@ -43,8 +43,11 @@ func shoot():
         ["hoods",Vector3(.012,1.202,-.185),Vector3(0,.921,-.503),41.],
         ["shoe",Vector3(.58,.368,-.103),Vector3(.105,.345,-.116),35.],
         ["rider",Vector3(2.75,1.14,1.48),Vector3(0,.855,0),37.],
+        ["helmet",Vector3(.65,1.81,-.65),Vector3(0,1.487,-.305),29.,0],
+        ["tail",Vector3(.28,1.68,.22),Vector3(0,1.526,-.30),26.,0],
         ["bar",Vector3(.64,.863,-.446),Vector3(.19,.867,-.446),.246],
         ["profile",Vector3(2.4,.532,-.068),Vector3(0,.532,-.068),1.22],
+        ["wake",Vector3(1.98,.49,.79),Vector3(0,.36,.78),34.],
         ["tops",Vector3(.018,1.306,-.318),Vector3(0,.916,-.45),40.,5],
         ["topsfront",Vector3(.024,.906,-.763),Vector3(.12,.910,-.445),31.,5],
         ["topsside",Vector3(.59,1.05,-.24),Vector3(.15,.915,-.428),36.,5],
@@ -55,6 +58,15 @@ func shoot():
         ["lowbody",Vector3(2.05,.94,-.621),Vector3(0,.975,-.210),33.,-6],
     ]:
         var rider=assembly.get_child(1)
+        var wake=assembly.get_node("WheelTrails")
+        wake.visible=shot[0]=="wake"
+        if wake.visible:
+            var shader=wake.multimesh.mesh.material
+            shader.set_shader_parameter("motion",.92)
+            shader.set_shader_parameter("power",.64)
+            var rear=assembly.find_child("RearWheel",true,false)
+            assert(shader.get_shader_parameter("hub").distance_to(assembly.to_local(rear.global_position))<.0001)
+            assert(wake.multimesh.mesh.subdivide_depth>=16)
         rider.visible=shot.size()>4 or shot[0] in ["rider","shoe","grip","hoods","palm","knuckles","brake"]
         var eye=shot[0].ends_with("view")
         if shot.size()>4:

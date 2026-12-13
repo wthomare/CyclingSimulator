@@ -170,9 +170,11 @@ class Mesh:
                     if name!="RoadArms": return ((7,0,0,0),(1,0,0,0))
                     x,y,z=p
                     cuff=9 if x<0 else 12
-                    t=max(0,min(1,(-z-.433+max(0,.944-y)*.77)/.057))
+                    t=max(0,min(1,(-z-.455+max(0,.942-y)*1.25)/.062))
                     t=t*t*(3-2*t)
-                    return ((cuff,cuff+1,0,0),(1-t,t,0,0))
+                    flex=max(0,min(1,(-z-.524-max(0,.923-y)*.55)/.021))
+                    flex=flex*flex*(3-2*flex)
+                    return ((cuff,cuff+1,14 if x<0 else 15,0),(1-t,t*(1-flex),t*flex,0))
                 joints,weights=zip(*(w or accessory(p) for p,w in zip(pos,skin_data)))
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
             prim.append({"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material})
@@ -356,19 +358,24 @@ for s in (-1,1):
 
 
 # Aerodynamic shell lofted from nape to brow. Open longitudinal channels reveal EPS.
-helmet_rows=[(-.134,.003,.022,1.495),(-.109,.061,.071,1.504),(-.074,.095,.089,1.510),
-    (-.030,.108,.103,1.512),(.025,.110,.106,1.508),(.072,.103,.098,1.493),
-    (.113,.083,.079,1.484),(.145,.055,.049,1.481),(.166,.015,.020,1.486),(.17,.002,.006,1.489)]
+helmet_rows=[(-.138,.005,.017,1.492),(-.116,.066,.059,1.505),(-.079,.092,.084,1.514),
+    (-.030,.105,.099,1.511),(.024,.107,.099,1.508),(.080,.101,.091,1.498),
+    (.129,.091,.073,1.492),(.154,.078,.050,1.492),(.158,.067,.028,1.489),(.145,.006,.003,1.485)]
 def helmet(x,t,foam=False):
     dz,w,h,base=interp(helmet_rows,t);angle=x*pi/2
-    return (w*.96*sin(angle)*(.98 if foam else 1),base+h*cos(angle)-(.008 if foam else 0)+.005+.018*(1-t),-.303+dz)
-upper.surface(42,32,lambda u,v:helmet(2*u-1,v,True),ink,flip=True)
-centres=[-.72,-.36,0,.36,.72]
+    # Tucked lower edge, continuous crown and truncated diffuser.
+    return (w*sin(angle)*(.945 if foam else 1),base+h*cos(angle)-(.008 if foam else 0)+.005+.018*(1-t),
+            -.303+dz-.017*x*x*t*t-(.009*t**6 if foam else 0))
+upper.surface(48,42,lambda u,v:helmet(2*u-1,v,True),ink,flip=True)
 def channel(i,t):
-    start,end=(.20,.77) if i in (0,4) else (.128,.84)
+    # Intake pairs close before the crown. Five outlets fan out at the nape.
+    c=[-.71,-.305,0,.305,.71][i]
+    start,end=(.09,.39) if abs(c)<.5 else (.155,.52)
     k=(t-start)/(end-start)
-    width=(sin(pi*k)**.62 if 0<k<1 else 0)*(.082 if i==2 else .066)
-    return centres[i]-.07*sin(pi*t)*centres[i],width
+    inlet=(sin(pi*k)**.67 if 0<k<1 and i!=2 else 0)
+    k=(t-(.59+.07*abs(c)))/.33
+    outlet=(sin(pi*k)**.58 if 0<k<1 else 0)
+    return c*(1-.18*sin(pi*t)),.104*inlet+(.121 if i==2 else .105)*outlet
 for i in range(6):
     def shell(u,v,i=i):
         lo=-1 if i==0 else sum(channel(i-1,v))
@@ -376,24 +383,26 @@ for i in range(6):
         else:
             c,w=channel(i,v);hi=c-w
         return helmet(lo+(hi-lo)*u,v)
-    upper.surface(9,43,shell,ivory,flip=True)
+    upper.surface(9,60,shell,ivory,flip=True)
 for i in range(5):
     for sign in (-1,1):
         def wall(u,v,i=i,sign=sign):
             c,w=channel(i,v)
             return mix(helmet(c+sign*w,v),helmet(c+sign*w,v,True),u)
-        upper.surface(1,43,wall,titanium,flip=sign<0)
+        upper.surface(1,60,wall,ink,flip=sign<0)
 for s in (-1,1):
-    def flash(u,v,s=s):
-        t=.44+.44*v
-        p=helmet(s*(.852+.025*u+.045*v),t)
-        return add(p,(s*.0009,.0006,0))
-    upper.surface(2,20,flash,light,flip=s>0)
-# Rear lens/light set into helmet tail; visible to the following camera.
-def rear_lamp(u,v):
-    x=(u-.5)*.068
-    return (x,1.503+.009*v,-.143-.019*(x/.034)**2)
-upper.surface(12,2,rear_lamp,mat("Tail reflector amber","fe7543",.29,.15,(.64,.13,.025)))
+    for mat_id,start,end,offset,width in [(navy,.19,.84,.83,.143),(light,.29,.80,.843,.029)]:
+        def flash(u,v,s=s):
+            t=start+(end-start)*v
+            p=helmet(s*(offset+.09*(1-v)+width*u*sin(pi*v)),t)
+            return add(p,(s*(.0017 if mat_id==light else .0009),.0008,0))
+        upper.surface(4,38,flash,mat_id,flip=s>0)
+# Split rear light flush with the lower edge of the diffuser.
+amber=mat("Tail reflector amber","fe7543",.29,.15,(.64,.13,.025))
+for s in (-1,1):
+    def rear_lamp(u,v,s=s):
+        return add(helmet(s*(.055+.56*u),.883+.027*v+.015*u),(0,0,.0014))
+    upper.surface(20,3,rear_lamp,amber,flip=s>0)
 
 
 def rotate_x(p,a):
@@ -506,6 +515,12 @@ for side in ("L","R"):
         doc["nodes"][rig]["children"].append(anchor)
         joints.append(anchor)
         inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
+for side in ("L","R"):
+    anchor=len(doc["nodes"])
+    doc["nodes"].append({"name":side+"_Index"})
+    doc["nodes"][rig]["children"].append(anchor)
+    joints.append(anchor)
+    inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
 doc["skins"]=[{"name":"Rider","joints":joints,"skeleton":rig,"inverseBindMatrices":accessor(inv_bind,"f","MAT4")}]
 for mesh,name in [(lower,"RoadLower"),(arms,"RoadArms"),(upper,"RoadUpper"),
                   (head,"Portrait"),(eyes,"Eyes"),(eyewear,"Eyewear")]:

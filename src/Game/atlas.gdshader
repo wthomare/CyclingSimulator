@@ -73,6 +73,19 @@ void fragment(){
     led+=edge*marker*fade*(.46+1.65*near);
     led+=wheel_glow*streak*(.56+.36*energy)*exp(-5.3*t-1.6*max(0.,abs(z)-.44));
     led+=warm*1.1*exp(-24.*t-1.8*abs(z+1.0));
+    if(structures && d<36.){
+        // Brushed road finish. Break the rail reflections on the same
+        // longitudinal grooves in both directions and soften at distance.
+        float brush=hash(floor(coord*vec2(96.,6.)));
+        float gloss=(.21+.53*brush+.26*aggregate)*near;
+        float margin=abs(x-3.18+.032*ripple);
+        float pools=exp(-abs(mod(y+6.,12.)-6.)*.82);
+        led+=edge*(.047+.17*pools)*exp(-1.85*margin)*gloss;
+        float lens=abs(abs(z+.067)-.507);
+        led+=wheel_glow*gloss*exp(-7.*lens-2.65*t)*(.93+energy);
+        float reflected=abs(mod(UV2.y-gate_origin+125.,250.)-125.);
+        led+=ice*.19*gloss*exp(-.38*reflected)*(.24+.76*x/3.8);
+    }
     led+=ice*(.064*exp(-8.*abs(x-1.94))+.028*exp(-4.*abs(x-2.15)))*streak;
     float portal=abs(mod(UV2.y-gate_origin+125.,250.)-125.);
     led+=ice*.34*exp(-.85*portal)*smoothstep(0.,3.8,x)*fade;

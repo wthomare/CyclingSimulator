@@ -248,6 +248,52 @@ internal partial class NightStructures : Node3D
         return new(Basis.LookingAt(Vector3.Up.Cross(side),Vector3.Up),new(st.Centre.X,st.Centre.Y,st.Centre.Z));
     }
 
+    // Each outer district has a silhouette that can be recognised from either
+    // side. Sample the road again at each arch so the gallery follows the bend.
+    internal static int GalleryCount(int link)=>link switch { 24=>6,25=>12,26=>2,27=>8,_=>0 };
+    internal const double GalleryLength=54;
+    private void Gallery(int link,Road road,double at)
+    {
+        int count=GalleryCount(link);
+        for(int i=0;i<count;i++)
+        {
+            float t=(float)i/(count-1);
+            var pose=Frame(road,at+t*GalleryLength);
+            var accent=i%3==0 ? secondary : neon;
+            if(link==24)
+            {
+                var axis=pose.RotatedLocal(Vector3.Right,.43f*Mathf.Sin(t*Mathf.Tau));
+                Ring(axis,8+1.6f*Mathf.Cos(t*Mathf.Tau),.2f,48,accent,.11f);
+                continue;
+            }
+            foreach(int s in new[]{-1,1})
+            {
+                Vector3 P(float x,float y)=>pose*new Vector3(s*x,y,0);
+                float crest=Mathf.Sin(t*Mathf.Tau+s*1.35f);
+                if(link==26)
+                {
+                    // Twin summits, split along the peak.
+                    Bar(P(11,-2),P(.55f,18),.8f,Carbon);
+                    Bar(P(10.3f,-2),P(.22f,17.4f),.25f,accent);
+                    Bar(P(12,-2),P(4,17),.12f,secondary);
+                }
+                else if(link==25)
+                {
+                    Bar(P(4.4f,-.5f),P(6,7+crest*3),.52f,Carbon);
+                    Bar(P(4.1f,0),P(5.7f,7+crest*3),.13f,accent);
+                    Bar(P(5.7f,7+crest*3),P(7.5f,7+crest*3),.16f,secondary);
+                }
+                else
+                {
+                    float h=8+crest*2;
+                    Bar(P(7,-3),P(5,h),.89f,Carbon,1.8f);
+                    Bar(P(6.5f,-3),P(4.5f,h),.11f,accent);
+                    Bar(P(4.5f,h),P(1.5f,h+1.6f),.11f,secondary);
+                }
+            }
+        }
+    }
+
     internal void Build(int link,Road road)
     {
         var style=NightRegion.For(link);
@@ -269,9 +315,13 @@ internal partial class NightStructures : Node3D
             var pose=Frame(road,at);
             if(n%3==0)
             {
-                Ring(pose,9.3f,1,36,neon,.14f);
-                Ring(pose.TranslatedLocal(new(0,0,-1.7f)),9.9f,1,36,secondary,.082f);
-                Sculpture(pose,style.Id);
+                if(link>=24) Gallery(link,road,at);
+                else
+                {
+                    Ring(pose,9.3f,1,36,neon,.14f);
+                    Ring(pose.TranslatedLocal(new(0,0,-1.7f)),9.9f,1,36,secondary,.082f);
+                    Sculpture(pose,style.Id);
+                }
             }
             else if(n%3==1) Tunnel(road,at);
             else Bridge(road,at);

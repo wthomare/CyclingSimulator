@@ -93,7 +93,7 @@ internal partial class AtlasView : Node3D
                 AddChild(gate);
             }
             if(i<4) Platform(road.At(0),19,0,i);
-            if(i>=12 && i%3==2) Platform(road.At(0),19,0,8+(i-12)/3);
+            if(i is >=12 and <24 && i%3==2) Platform(road.At(0),19,0,8+(i-12)/3);
             if(road.IsClimb)
             {
                 Sign(road.At(road.Base),"DÉPART    /    "+road.Name.ToUpperInvariant(),true);
@@ -187,6 +187,12 @@ internal partial class AtlasView : Node3D
         if(n>=0 && road.Base+78+n*750<road.Length-150)
         {
             double at=distance-n*750;
+            int count=NightStructures.GalleryCount(path.Link);
+            if(n%3==0 && count>1)
+            {
+                double spacing=NightStructures.GalleryLength/(count-1);
+                at-=Math.Clamp(Math.Round(at/spacing),0,count-1)*spacing;
+            }
             if(n%3==1) at-=Math.Clamp(at,0,65);
             if(n%3!=2 && Math.Abs(at)<Math.Abs(nearest)) nearest=-at;
         }

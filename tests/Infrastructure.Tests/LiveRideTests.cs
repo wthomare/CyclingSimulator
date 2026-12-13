@@ -370,6 +370,8 @@ public sealed class LiveRideTests
         var limits = ErgLimits.Read(Convert.FromHexString("824000000CA00000"),
             Convert.FromHexString("000020030100"))!;
         Assert.True(limits.SupportsGrade);
+        Assert.Equal(350,limits.Maximum);
+        Assert.Equal(350,limits.Quantize(800));
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var confirm = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

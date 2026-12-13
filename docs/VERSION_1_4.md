@@ -1,10 +1,24 @@
 # CyclingSimulator 1.4.0 · Premier essai
 
-Cette version réunit la physique prévue pour la 1.1, le travail graphique de la 1.2 et les analyses de la 1.4. Tu peux l’installer directement. Les 15 parcours et les quatre grands cols restent ceux de la 1.0.
+Cette version réunit la physique prévue pour la 1.1, le travail graphique de la 1.2 et les analyses de la 1.4. Tu peux l’installer directement. La révision Horizons propose 20 départs et conserve les quatre grands cols.
 
-## Guidoline et prises de main · toujours en 1.4.0
+## Horizons · toujours en 1.4.0
 
-Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis **CyclingSimulator-1.4.0-GUIDOLINE**. Le numéro affiché reste identique.
+Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis **CyclingSimulator-1.4.0-HORIZONS**. Le numéro affiché reste identique.
+
+**Pour reconnaître la révision**, ouvre **Parcours**. Le groupe Horizons apparaît en tête. Le réseau atteint 372,71 km en comptant chaque route une fois. Les quatre boucles extérieures partent des carrefours des vallées. Tu peux aussi les rejoindre depuis une autre route.
+
+| Départ | Distance | D+ | Profil |
+| --- | ---: | ---: | --- |
+| Le Lagon | 36,48 km | 110 m | Montée douce, puis près de 25 km de plat |
+| Les Douze | 38,87 km | 500 m | Douze bosses rapprochées |
+| Les Géants | 39,60 km | 1 233 m | Deux longues ascensions |
+| Les Falaises | 35,92 km | 799 m | Quatre côtes et une descente finale |
+| La Grande Traversée | 172,27 km | 2 861 m | Les quatre boucles par les piémonts |
+
+**Pour essayer la carte**, choisis La Grande Traversée. Elle commence sur Le Lagon. Laisse la direction par défaut aux jonctions pour suivre le circuit. Tu peux t’arrêter après quelques minutes. Pour voir plus vite les changements de prise, choisis Les Vallons.
+
+**Pourquoi ±2 % et 350 W ?** Ces plafonds logiciels provisoires limitent les ordres physiques. Le jeu applique la difficulté au relief puis limite le résultat à ±2 %. À 25 % de difficulté, les montées de 8 % et de 12 % demandent donc toutes deux 2 %. En ERG, le plafond est le plus petit de 350 W et du maximum FTMS, arrondi vers le bas au pas du trainer. Le diagnostic précédent annonçait 0 à 800 W par pas de 1 W. La plage est relue à la connexion. Les essais de pente de 0 à +0,20 % n’ont pas validé la réponse mécanique à des charges supérieures. Les seuils restent inchangés. L’écran signale la limite quand le trainer confirme une consigne au plafond.
 
 **Pour voir les nouvelles prises**, roule sur Les Vallons, en mode virtuel ou Bluetooth. Observe les gants en vue guidon. Au-delà de +2 % en montée assise ou de −2 % en descente, une main doit bouger puis l’autre. Attends environ deux secondes sur une pente stable. Les mains reviennent sur les cocottes aux environs du plat, en danseuse ou à l’arrêt. La guidoline microperforée va des bouchons aux bagues de finition sur le dessus du cintre. Aucun réglage à activer. Ces gestes suivent le relief même si le suivi de pente du Tacx est coupé.
 
@@ -41,9 +55,12 @@ En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et v
 
 | Chantier | Décision technique et résultat attendu | Vérification |
 | --- | --- | --- |
-| 1.4.0 · guidoline et prises | Habillage des ailes du cintre, six articulations indépendantes. Entrée à ±2 % après 0,65 s, retour vers le plat à ±1 %. Aucun changement dans le pilotage. | Vérifier les deux côtés du ruban, les trois positions des paumes, le passage par les cocottes au sommet, la pause et la danseuse. Examiner le mouvement en vue guidon sur la cible. |
+| Horizons · carte | Nouvelle ressource indépendante, conservation des indices des 15 départs et des anciennes sorties de carrefour. | Vérifier les quatre distances dans les deux sens, le retour au Lagon après un tour de la Traversée et le choix d’un col en roulant. |
+| Horizons · rendu | Fourche plus droite, haubans galbés, casque à diffuseur, index articulés. Les rubans lumineux partent de la jante. Les deux éclairages des roues et les aurores se coupent en mode Performance. | Les 36 vues de contrôle incluent les trois prises et le départ du sillage. Vérifier les mouvements sur le PC du vélo. |
+| Horizons · essai | Godot 4.7.2, RTX 4060 Ti, Mobile Auto à 1920 × 1080. | Départ de la Traversée en virtuel, 1 081 images en 18 s, 95e centile de 16,683 ms. Reste à confirmer sur N100 et Arc A380 avec la vidéo. |
+| 1.4.0 · guidoline et prises | Habillage des ailes du cintre, huit articulations pour les bras et les mains. Entrée à ±2 % après 0,65 s, retour vers le plat à ±1 %. Aucun changement dans le pilotage. | Vérifier les deux côtés du ruban, les trois positions des paumes, le passage par les cocottes au sommet, la pause et la danseuse. Examiner le mouvement en vue guidon sur la cible. |
 | 1.4.0 · affichage | Choix du moniteur, fenêtre, qualité, halos et portée de la carte dans graphics.cfg. Repli sur le moniteur principal si l’indice enregistré est absent. | Deux écrans sur le poste de développement. Plein écran sur le second, relance, retour sur le principal, immersion fenêtrée. Vérifier la vidéo simultanée sur la cible. |
-| 1.4.0 · guidon | Le masque dépend de la position sur le bras au repos, indépendamment de la cadence. La nouvelle fourche suit un arc continu. | Vérifier le masquage en mouvement et la restitution du corps en vue arrière. Dégagement avant échantillonné de 7,05 mm. |
+| 1.4.0 · guidon | Le masque dépend de la position sur le bras au repos, indépendamment de la cadence. La nouvelle fourche suit un arc continu. | Vérifier le masquage en mouvement et la restitution du corps en vue arrière. Dégagements avant et arrière échantillonnés de 6,08 et 7,82 mm. |
 | 1.4.0 · pente | Le même bouton passe du cockpit à l’immersion. Les confirmations proviennent du pilote FTMS. | Test simulé avec et sans capacité, à 49 puis 77 tr/min, attente de confirmation et pause. Valider le ressenti sur le Tacx. |
 | 1.4.0 · vélo | Les pieds suivent un cercle de rayon 172,5 mm. Les manettes, la selle et les tubes restent dans le maillage statique du vélo. | Mesure des deux axes dans le maillage, trajectoires des pédales, écart cale–pédale inférieur à 2 mm, largeur du tube supérieur, encombrement des manettes, canal et ancrages de la selle. |
 | 1.4.0 · prise route | Courbure compacte, extrémités resserrées de 19 mm par côté. Gants ajustés au maillage des commandes avant import. | Contrôler trois sections par côté du cintre et quatre zones d’appui par main. Vérifier la stabilité des appuis sur 97 poses et les deux vues en roulant. |

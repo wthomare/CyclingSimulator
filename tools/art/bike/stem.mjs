@@ -3,7 +3,7 @@ import {add,cross,ellipse,geometry,mul,spline,unit} from './glb.mjs';
 
 const X=[1,0,0], up=unit([0,1,.275]);
 const axis=(p,n,d)=>add(p,mul(n,d*.001));
-const pivot=h=>axis([0,.842,-.352],up,h);
+const pivot=h=>axis([0,.842,-.370],up,h);
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>clamp(t)**2*(3-2*clamp(t));
 
@@ -27,24 +27,20 @@ function turn(node,mat,origin,n,profile,count=24){
 export function stem(node){
     // Headset and flush cover with the fastener hidden beneath the insert.
     const stack=(mat,profile)=>turn(node,mat,pivot(0),up,profile,32);
-    stack('graphite',[[-12,23],[-1,25],[3,25],[4,24],[8,21],[9,20],[9,15]]);
-    stack('anodized',[[8.9,19.5],[9.4,20.2],[10,20.2],[10.3,18]]);
-    for(const h of [10,14])
-        stack('obsidian',[[h,18],[h+.4,19.8],[h+3.6,19.8],[h+4,18]]);
-    stack('graphite',[[18,17],[18,19],[19.4,20],[27,20],[35,18]]);
-    stack('recess',[[48,15.5],[54.8,15.5],[55,15],[55,1]]);
-    stack('anodized',[[54.8,14.9],[55.2,14.8],[55.4,14],[55.4,13]]);
-    stack('obsidian',[[55,14.1],[55.6,13.8],[55.95,12.9],[56,5],[56,.01]]);
+    stack('graphite',[[-14,20],[0,22],[3,22],[6,19],[7,18]]);
+    stack('anodized',[[6.9,18],[7.5,19],[8,19],[8.4,18]]);
+    stack('obsidian',[[8,17],[9,18],[19,18],[24,17],[36,16]]);
+    stack('graphite',[[18,17],[19,19],[23,19],[31,17],[37,16]]);
 
     // One skin across the entire T. Rows describe half-span, trailing and
     // leading edges, wing centre height and depth. Round the inside of
     // the junction using true distance to the trailing edge in plan view.
     const half=spline([
-        [0,317,481,897,10],[7,318,481,897,10],[13,321,481,897,10],
-        [17,326,481,897.2,10],[19.2,333,481,897.4,10],[20,346,481,897.5,10],
-        [20.4,368,481,897.6,10],[21.5,384,481,897.7,10],
-        [25,397,481,898,10],[32,407,481,898.5,10],[43,414,481,899,10],
-        [62,418,480,900,10],[92,417,475,902,10.2],[130,417,469,904,11],
+        [0,335,462,892,8],[9,336,463,892,8],[16,339,464,892,8],
+        [20,345,465,892,8],[20.6,354,466,892,8],[21,369,468,893,8],
+        [22,381,470,894,8],[25,392,473,895,8],
+        [32,400,476,896,8],[42,407,479,898,8],[53,413,481,899,8.5],
+        [62,418,480,900,9],[92,417,475,902,10.2],[130,417,469,904,11],
         [154,424,469,906,11],[170,437,476,907,11.7],[183,459,488,909,12]],4);
     const rows=[...half.slice(1).reverse().map(([x,...row])=>[-x,...row]),...half];
     function distance(x,r){
@@ -58,19 +54,20 @@ export function stem(node){
     }
     function surface([x,back,lead,h,depth],t){
         const r=back+t*(lead-back), w=Math.abs(x);
-        const blend=ease((r-358)/92);
-        const crown=(1-blend)*(894+.275*(r-338))+blend*(h+depth);
-        const thick=(1-blend)*(31-.065*(r-340))+blend*depth*2;
-        const radius=4.5+3*blend;
+        const blend=ease((r-366)/80);
+        // Flat centre spine and a negative-rise scallop at the wing root.
+        const crown=(1-blend)*(897-3*ease((r-350)/60))+blend*(h+depth);
+        const thick=(1-blend)*(32-9*ease((r-355)/50))+blend*depth*2;
+        const radius=6+3*blend;
         const edge=clamp(distance(w,r)/radius);
         const nose=clamp((lead-r)/(radius*1.95));
         const roll=Math.sqrt(edge*(2-edge)*nose*(2-nose));
-        const high=crown-.9*(1-ease((r-342)/76))*ease((w-10)/11);
+        const high=crown-(1-blend)*3*ease((w-8)/12);
         const mid=high-thick*.5;
         return [r,mid,thick*.5*roll];
     }
     const points=[],indices=[],uv=[];
-    const samples=21, stride=samples*2;
+    const samples=32, stride=samples*2;
     for(const [i,row] of rows.entries()){
         const x=row[0];
         // Spread the near-vertical root rows over the centre of the
@@ -99,6 +96,8 @@ export function stem(node){
             indices.push(...(start===0?[base,base+i,base+i+1]:[base,base+i+1,base+i]));
     }
     geometry(node,'carbon',points,indices,uv);
+    // Flush service hatch on the centre spine. The cover conceals the steerer bolt.
+    turn(node,'obsidian',[0,.897,-.355],[0,1,0],[[-2,12],[.2,12],[.5,11],[.6,.01]],40);
     // Mould the tape over the wing itself, including its rounded leading edge.
     // The overlap ends under each hood, leaving the central aero bridge bare.
     const covered=half.filter(([x])=>x>=70);
@@ -134,9 +133,9 @@ export function stem(node){
         for(const [k,row] of half.entries()){
             const x=row[0];
             if(x<21 || x>65)continue;
-            const width=.3+1.5*ease((x-21)/17)*ease((65-x)/12);
+            const width=.15+.72*ease((x-21)/17)*ease((65-x)/12);
             for(const d of [-width,width]){
-                const [r,mid,offset]=surface(row,.52+d/(row[2]-row[1]));
+                const [r,mid,offset]=surface(row,.69+d/(row[2]-row[1]));
                 const span=x+Math.max(0,k*1.12-x)*ease((r-390)/38);
                 strip.push([sign*span*.001,(mid+offset+.24)*.001,-r*.001]);
             }

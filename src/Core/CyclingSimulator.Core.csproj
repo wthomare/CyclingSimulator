@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="atlas-v2.bin" LogicalName="atlas-v2" />
+    <EmbeddedResource Include="atlas-v3.bin" LogicalName="atlas-v3" />
   </ItemGroup>
 </Project>

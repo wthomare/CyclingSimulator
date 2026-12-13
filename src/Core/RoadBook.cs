@@ -95,7 +95,8 @@ public static class RoadBook
     private static readonly string[] Names=["Lagune","Plateau","Balcon","Estuaire",
         "Corniche","Trois bosses","La Crête","Les Dunes","Alpe d’Huez","Mont Ventoux","Tourmalet","Galibier",
         "Le Détroit","La Digue","Les Salines","Les Prés","L’Orée","Les Vallons",
-        "La Selle","Les Lacets","Cinq Cols","Le Seuil","La Brèche","Les Balcons"];
+        "La Selle","Les Lacets","Cinq Cols","Le Seuil","La Brèche","Les Balcons",
+        "Le Lagon","Les Douze","Les Géants","Les Falaises"];
     public static readonly IReadOnlyList<Road> Roads=Read();
     public static readonly IReadOnlyList<Itinerary> Routes = [
         new("Grand anneau","Les quatre rives · roulant",[0,1,2,3]),
@@ -112,18 +113,32 @@ public static class RoadBook
         new(Names[17],"Huit ondulations · relances",[17]),
         new(Names[20],"Cinq montées de 1,8 à 2,3 km",[20]),
         new(Names[23],"Approche plate et bosses longues",[23]),
-        new("Tour des piémonts","Les quatre liaisons · sans grand col",[12,13,15,16,18,19,21,22])
+        new("Tour des piémonts","Les quatre liaisons · sans grand col",[12,13,15,16,18,19,21,22]),
+        new(Names[24],"Montée douce · 25 km de plat en altitude",[24]),
+        new(Names[25],"Douze bosses en succession",[25]),
+        new(Names[26],"Double ascension · deux longues descentes",[26]),
+        new(Names[27],"Quatre côtes et un final plongeant",[27]),
+        new("La Grande Traversée","Les quatre boucles extérieures et les piémonts",[24,13,15,25,16,18,26,19,21,27,22,12])
     ];
 
     private static IReadOnlyList<Road> Read()
     {
-        using var stream=typeof(RoadBook).Assembly.GetManifestResourceStream("atlas-v2")!;
-        if(Convert.ToHexString(SHA256.HashData(stream))!="775141B7BC1EF15EE84B3F3E219AB8D4123FEBE9ECF1DC5A3670F1E6F2815AC1")
+        var roads=new List<Road>(Names.Length);
+        Load("atlas-v2","CS05","775141B7BC1EF15EE84B3F3E219AB8D4123FEBE9ECF1DC5A3670F1E6F2815AC1",24);
+        Load("atlas-v3","CS15","B48E681DD2115BE415CFF0A465FFD21006A5246FB0FF2A27545DB1ACC7D0BB67",Names.Length);
+        return roads.AsReadOnly();
+
+        void Load(string resource,string magic,string hash,int end)
+        {
+            using var stream=typeof(RoadBook).Assembly.GetManifestResourceStream(resource)!;
+            if(Convert.ToHexString(SHA256.HashData(stream))!=hash)
             throw new InvalidDataException("Pack de routes endommagé.");
-        stream.Position=0;
-        using var reader=new BinaryReader(stream);
-        if(new string(reader.ReadChars(4))!="CS05") throw new InvalidDataException("Version de routes inconnue.");
-        return Array.AsReadOnly(Names.Select(name=>new Road(reader,name)).ToArray());
+            stream.Position=0;
+            using var reader=new BinaryReader(stream);
+            if(new string(reader.ReadChars(4))!=magic) throw new InvalidDataException("Version de routes inconnue.");
+            while(roads.Count<end) roads.Add(new Road(reader,Names[roads.Count]));
+            if(stream.Position!=stream.Length) throw new InvalidDataException("Taille de pack incorrecte.");
+        }
     }
 }
 
@@ -132,8 +147,8 @@ public static class RoadBook
 public readonly record struct Way(int Link,int Sign)
 {
     public Road Road => RoadBook.Roads[Link];
-    public bool Loop => Link>=12 && Link%3==2;
-    public int Sector => Link<12 ? Link%4 : (Link-12)/3;
+    public bool Loop => Link>=24 || Link>=12 && Link%3==2;
+    public int Sector => Link<12 ? Link%4 : Link>=24 ? Link-24 : (Link-12)/3;
     public int End => Link switch {
         <8 => (Sector+(Sign>0 ? 1 : 0))%4,
         <12 => Sign>0 ? 4+Sector : Sector,
@@ -161,7 +176,7 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
     public double Height() => Way().Road.At(Offset).Centre.Y;
     public bool Summit() => Way().Road.IsClimb && Sign>0;
     public int Options() => Summit() ? 1 : Way().Road.IsClimb ? 6 :
-        Way().End>=8 ? Way().Loop ? 3 : 2 : 4;
+        Way().End>=8 ? Way().Loop ? 4 : 3 : 4;
 
     private static Way Connector(int node,int sign) =>
         sign>0 ? new(12+3*node,1) : new(13+3*((node+3)%4),-1);
@@ -174,6 +189,9 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         if(node>=8)
         {
             int first=12+3*(node-8);
+            // Append the outer circuit after all existing choices. Old
+            // checkpoints may already contain an exit index at this hub.
+            if(index==Options()-1) return new(24+node-8,Orbit);
             if(index==1) return new(first+2,Orbit);
             int sign=index==0 ? Orbit : -Orbit;
             return sign>0 ? new(first+1,1) : new(first,-1);
@@ -197,13 +215,13 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         var links=RoadBook.Routes[Route].Links;
         if(node>=8)
         {
-            if(!way.Loop) return 0;
+            if(!way.Loop) return Goal==null && links.Length==12 ? Options()-1 : 0;
             if(Goal is int target)
             {
                 int clockwise=(target-8-way.Sector+4)%4;
                 return (clockwise is 1 or 2 ? 1 : -1)==Orbit ? 0 : 2;
             }
-            return links[0]==Link ? 1 : 0;
+            return links.Length==1 && links[0]==Link ? Link>=24 ? Options()-1 : 1 : 0;
         }
         if(Goal is int goal)
         {
@@ -211,7 +229,7 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
                 return (node+Orbit+4)%4==goal-8 || (node+2)%4==goal-8 ? 4 : 5;
             return node==goal-8 ? 2 : 3;
         }
-        if(links.Length==8) return way.Road.IsClimb ? 4 : 3;
+        if(links.Length is 8 or 12) return way.Road.IsClimb ? 4 : 3;
         return links.Length==4 && links[Exit(0).Link]>=4 ? 1 : 0;
     }
     public Way Next() => Exit(Choice<0 ? Default() : Choice);

@@ -107,7 +107,7 @@ func exercise_training(folder: String, start: Button, finish: Button) -> void:
     get_parent().find_child("Route9",true,false).pressed.emit()
     await get_tree().create_timer(0.6).timeout
     var routes := get_parent().find_child("Routes",true,false) as OptionButton
-    if routes.item_count != 15 or routes.selected != 9:
+    if routes.item_count != 20 or routes.selected != 9:
         get_tree().quit(27)
         return
     var goal := get_parent().find_child("Goal9",true,false) as Button

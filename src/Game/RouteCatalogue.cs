@@ -19,20 +19,22 @@ public partial class RideScreen
     private readonly Label guidance=new();
     private readonly Button cancelGoal=new() {Text="Annuler",Name="CancelGoal"};
     private readonly Button cockpitLink=new() {Text="Retour au cockpit",Name="ReturnRide"};
-    private readonly VBoxContainer optionsList=new() {CustomMinimumSize=new(700,0)};
+    private readonly ScrollContainer optionsList=new() {CustomMinimumSize=new(718,0),
+        HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};
     private readonly VBoxContainer rideMapInfo=new() {CustomMinimumSize=new(442,0)};
     private readonly Label currentRoad=new(),directionDetail=new();
 
     private void BuildCatalogue()
     {
         catalogue.AddThemeConstantOverride("separation",18);
-        var list=optionsList;
+        var list=ScrollPage(optionsList);
         list.AddThemeConstantOverride("separation",4);
-        catalogue.AddChild(list);
+        catalogue.AddChild(optionsList);
         var group=new ButtonGroup();
-        foreach(int i in new[]{10,11,12,13,14,6,7,8,9,0,1,2,3,4,5})
+        foreach(int i in new[]{15,16,17,18,19,10,11,12,13,14,6,7,8,9,0,1,2,3,4,5})
         {
             var route=RoadBook.Routes[i];
+            if(i==15) list.AddChild(Text("HORIZONS    /    NOUVEAUX CIRCUITS",16,Lime,Digits));
             if(i is 0 or 6 or 10)
                 list.AddChild(Text(i switch {0=>"BOUCLES    /    RÉSEAU CENTRAL",6=>"ASCENSIONS    /    PROFILS IGN",_=>"VALLÉES    /    LONGUE DISTANCE"},16,Muted,Digits));
             int id=i;
@@ -71,6 +73,7 @@ public partial class RideScreen
         }
         catalogue.AddChild(rideMapInfo);
         var info=Card(rideMapInfo,"EN SELLE");
+        info.AddChild(Text("Tracés dorés    /    Horizons",20,new("#ffe08c"),Digits));
         Format(currentRoad,34,Paper,Display);
         info.AddChild(currentRoad);
         Format(directionDetail,18,Muted);

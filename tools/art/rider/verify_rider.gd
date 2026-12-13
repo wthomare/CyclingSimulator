@@ -46,7 +46,7 @@ func _verify() -> void:
                 return
             hands.append(bone)
     var arms := rider.find_child("RoadArms", true, false) as MeshInstance3D
-    if not _check_gloves(arms.mesh, hands):
+    if not _check_gloves(arms.mesh, hands, skeleton):
         _fail("Glove contact or hood attachment changed")
         return
     var shoulders := skeleton.find_bone("Shoulders")
@@ -135,10 +135,19 @@ func _check_transfers() -> bool:
                 var anchor=Vector3(side*.194,.915,-.505)
                 var expected=pose[1]*Vector3(side,1,1)
                 if (palm*anchor).distance_to(expected)>.001: return false
+                var index=rig.get_bone_global_pose(rig.find_bone("L_Index" if side<0 else "R_Index"))
+                var joint=Vector3(side*.211,.937,-.530)
+                if (index*joint).distance_to(palm*joint)>.001: return false
+                var pad=Vector3(side*.196,.894,-.568)
+                if pose[0]<0 and -(index*pad).z>.533: return false
+                if pose[0]>0:
+                    var cuff=rig.get_bone_global_pose(rig.find_bone("L_Cuff" if side<0 else "R_Cuff"))
+                    var wrist=cuff*Vector3(side*.201,.953,-.451)
+                    if absf(wrist.x-expected.x)>.012: return false
     print("Both hands settled on tops, drops and hoods.")
     return true
 
-func _check_gloves(mesh: Mesh, hands: Array) -> bool:
+func _check_gloves(mesh: Mesh, hands: Array, rig: Skeleton3D) -> bool:
     for surface in mesh.get_surface_count():
         if mesh.surface_get_material(surface).resource_name != "Glove / woven back":
             continue
@@ -149,7 +158,8 @@ func _check_gloves(mesh: Mesh, hands: Array) -> bool:
         for i in points.size():
             var start=1 if points[i].x<0 else 4
             for k in 4:
-                if weights[4*i+k]>.001 and bones[4*i+k] not in [hands[start],hands[start+1]]:
+                var finger=rig.find_bone("L_Index" if start==1 else "R_Index")
+                if finger<0 or (weights[4*i+k]>.001 and bones[4*i+k] not in [hands[start],hands[start+1],finger]):
                     return false
         # Palm saddle, opposed thumb, index on blade, folded fingers.
         for side in [-1,1]:

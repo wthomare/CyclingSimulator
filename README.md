@@ -2,11 +2,17 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation facultative avec Tredict et Strava. CyclingSimulator est le nom de travail du projet.
 
-## 1.4.0 · Pédalage, immersion et analyse
+## 1.4.0 · Horizons
 
-[![Les Balcons au départ, avec le faisceau du vélo et les nouvelles coutures du maillot](docs/apercus/balcons-1.4.0.jpg)](docs/VERSION_1_4.md)
+[![Départ de la Grande Traversée sur Le Lagon en immersion](docs/apercus/lagon-1.4.0.jpg)](docs/VERSION_1_4.md)
 
-**[Guide de la sortie et méthodes de calcul](docs/VERSION_1_4.md)** · Une seule installation réunit les chantiers 1.1, 1.2 et 1.4. Les extensions du monde et la refonte des menus restent pour la suite.
+**[Guide de la sortie et méthodes de calcul](docs/VERSION_1_4.md)** · Les 20 départs donnent accès à **372,71 km de routes distinctes**. Les nouveaux circuits ajoutent 150,86 km au réseau des vallées. La Grande Traversée les enchaîne sur 172,27 km avec 2 861 m de D+. [Voir la sélection dans le jeu](docs/apercus/traversee-1.4.0.jpg).
+
+[![Carte des quatre boucles extérieures et profils des itinéraires](docs/apercus/horizons-1.4.0.png)](docs/apercus/horizons-1.4.0.svg)
+
+Le Lagon traverse un plateau de près de 25 km. Les Douze enchaîne les bosses. Les Géants offre deux longues ascensions et Les Falaises quatre côtes. Chaque boucle a son propre éclairage et ses ouvrages, des anneaux inclinés du Lagon aux doubles sommets des Géants.
+
+### Avant de rouler
 
 - En sortie libre Bluetooth, pédale entre 50 et 250 tr/min avec une mesure de puissance puis choisis **Suivre la pente** dans le cockpit ou en immersion. Le relief complet détermine toujours la vitesse. **Pente confirmée** indique la consigne acceptée par le Tacx. Avec la difficulté initiale de 25 % dans **Préparation → Matériel**, +2,2 % donne environ +0,55 % après la montée progressive. Le plafond reste à ±2 %. Après une pause, le suivi reste désactivé jusqu’au prochain clic.
 - Dans **Affichage**, choisis l’écran, le mode de fenêtre, la qualité, les halos et la portée de la mini-carte (650 m, 1,3 km par défaut ou 2,6 km). Clique sur **Appliquer** pour conserver ces préférences. F11 permet aussi de rouler en immersion dans une fenêtre.
@@ -21,7 +27,15 @@ Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel
 
 ![Cadre affiné et transmission, de profil sans perspective](docs/apercus/profil-1.4.0.jpg)
 
-Le cintre et la potence partagent une seule surface en carbone. Les deux retours sont raccourcis de 25 mm. À l’arrière, les bases passent de 511 à 445 mm et les haubans rejoignent le tube de selle 55 mm plus bas.
+La douille est plus fine côté triangle et la fourche plus droite. Le tube de selle conserve une section étroite près du pédalier. Les haubans rejoignent les pattes par une double courbe et les bases asymétriques conservent 445 mm d’entraxe. La potence forme une seule surface avec les ailes en carbone. Le cycliste garde le poignet dans l’axe sur le haut du cintre et replie l’index en bas.
+
+| Casque aéro | Diffuseur et feu arrière |
+| --- | --- |
+| ![Coque et prises d’air](docs/apercus/casque-1.4.0.jpg) | ![Sorties du diffuseur](docs/apercus/diffuseur-1.4.0.jpg) |
+
+Les [traînées lumineuses](docs/apercus/sillage-1.4.0.jpg) partent tangentiellement de la jante arrière. Deux sources locales colorent les chaussures, la transmission et la fourche. Les aurores et ces deux éclairages se désactivent en qualité Performance. Les effets suivent les valeurs affichées et ne produisent aucune commande Bluetooth.
+
+Références de conception pour les maillages originaux du jeu · [BMC Teammachine R](https://us.bmc-switzerland.com/products/teammachine-r-01-two-bikes-bmc-26a-000007), [Winspace G2](https://winspace.sg/frames/g2-gravel/), [Roval Rapide Cockpit](https://www.specialized.com/us/en/roval-rapide-cockpit/p/218323) et [S-Works Evade 3](https://www.specialized.com/us/en/s-works-evade-3/p/1000208835).
 
 | Ensemble aéro intégré | Triangle arrière |
 | --- | --- |
@@ -56,13 +70,13 @@ Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercu
 
 ### Contrôles du 13 décembre 2026
 
-Compilation sans avertissement, **125 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision Guidoline a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 122 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+Compilation sans avertissement, **129 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision Horizons a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 126 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
 
-Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité sur les cocottes pendant 97 poses, les trois prises et leurs transitions, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,692 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 245 Mio vidéo et 491 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 116 maillons sur 64 positions, les entraxes, les dégagements des pneus, le tube supérieur, les manettes, la courbe du cintre, les quatre appuis par gant, la stabilité sur les cocottes pendant 97 poses, les trois prises et leurs transitions, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,683 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 263 Mio vidéo et 518 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
 
 Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
 
-Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision Guidoline · SHA-256 `D2D6B12B285DA67314E927829C471A7DE18E8C79042D9EB5B2FFBD836208FA19`
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision Horizons · SHA-256 `93800477F96FA1454D8BE088569285256AD9D02AD5F4D10984886D12D6AC0AF8`
 
 Le scénario `tools/art/verify_display.gd` a vérifié le plein écran en 3440 × 1440 sur le second écran, la restauration au lancement suivant et l’immersion en fenêtre 1920 × 1080 sur le premier écran. Pour le rejouer, utiliser le même principe de dossier isolé que pour `verify_ride.gd`, avec `-- --ride-smoke --display-test`, puis ajouter `--restore` au second lancement dans le même dossier. Les préférences du test restent dans ce dossier.
 
@@ -206,9 +220,9 @@ La mise à niveau a repris puis terminé une activité interrompue en 0.4.1. Le 
 
 ## Carte du monde
 
-**221,85 km de routes distinctes** relient quatre vallées, six boucles centrales et quatre grands cols. Les 15 parcours partagent des tronçons. Chaque route compte une fois, même si on peut la parcourir dans les deux sens.
+**372,71 km de routes distinctes** relient quatre vallées, six boucles centrales, quatre circuits extérieurs et quatre grands cols. Les 20 parcours partagent des tronçons. Chaque route compte une fois, même si on peut la parcourir dans les deux sens. La [carte actuelle](docs/apercus/horizons-1.4.0.svg) est générée par [horizons.py](tools/routes/horizons.py) à partir des mêmes stations que le jeu. Le jeu charge deux ressources locales, atlas-v2 et atlas-v3. Les indices historiques de départ et de sortie de carrefour sont conservés.
 
-[![Carte du monde de CyclingSimulator avec les quatre grands cols, les vallées, les liaisons et les profils de dénivelé](docs/apercus/monde.png)](docs/apercus/monde.svg)
+### Carte des vallées d’origine · 0.4.1
 
 [Carte en grand](docs/apercus/monde.png) · [Guide de la 0.4.1](docs/VERSION_0_4_1.md) · [Choix du deuxième col](docs/apercus/duo-0.4.1.jpg) · [Carte en roulant](docs/apercus/guidage-0.4.1.jpg)
 

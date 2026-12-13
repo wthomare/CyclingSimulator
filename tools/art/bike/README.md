@@ -6,15 +6,15 @@ Les bases de 445 mm et l’attache des haubans abaissée de 55 mm donnent la sil
 
 La chape pivote autour du galet supérieur pour fermer la chaîne de 116 pas. Les bases s’écartent vers les pattes après le passage des talons. Après import, `verify-bike.gd` contrôle les entraxes, l’alignement de la cassette, la largeur du cintre et le passage des pneus sur des échantillons de la surface du cadre. La marge calculée est une estimation sur le maillage.
 
-`stem.mjs` construit la potence et les deux ailes en une surface continue. Les bords définissent la courbure du raccord et les filets lumineux suivent la surface supérieure. Le pivot incliné reçoit deux entretoises et un cache. Les retours sont raccourcis de 25 mm à hauteur constante. Le dessus du cintre reçoit une épaisseur de guidoline de 1,85 mm qui s’amincit vers les manettes. Le ruban partage la texture et la carte de relief microperforées des creux du cintre. La bague sombre et le filet métallique bordent la partie centrale en carbone. Recalculer les [gants](../rider/README.md) après toute modification des surfaces d’appui.
+`stem.mjs` construit la potence et les deux ailes en une surface continue. Les bords définissent la courbure du raccord et les filets lumineux suivent la surface supérieure. La potence creusée rejoint les ailes par une courbe continue et recouvre le pivot incliné. Un cache affleure sur le dessus. Les retours sont raccourcis de 25 mm à hauteur constante. Le dessus du cintre reçoit une épaisseur de guidoline de 1,85 mm qui s’amincit vers les manettes. Le ruban partage la texture et la carte de relief microperforées des creux du cintre. La bague sombre et le filet métallique bordent la partie centrale en carbone. Recalculer les [gants](../rider/README.md) après toute modification des surfaces d’appui.
 
 ## Reconstruction et contrôles
 
-Le contrôle complémentaire `python tools/art/bike/verify_heels.py` utilise NumPy et SciPy dans l’environnement de création des gants. Il compare le maillage de la semelle et de la tige aux bases sur 180 positions, avec un seuil de régression de 4 mm. Le 13 décembre 2026, les distances minimales échantillonnées sont de 7,67 mm à gauche et de 7,84 mm à droite. Ces valeurs concernent la pose nominale du modèle virtuel.
+Le contrôle complémentaire `python tools/art/bike/verify_heels.py` utilise NumPy et SciPy dans l’environnement de création des gants. Il compare le maillage de la semelle et de la tige aux bases sur 180 positions, avec un seuil de régression de 4 mm. Le 13 décembre 2026, les distances minimales échantillonnées sont de 8,24 mm à gauche et de 8,65 mm à droite. Ces valeurs concernent la pose nominale du modèle virtuel.
 
 Le cadre, les composants et les textures ont été dessinés pour le projet. `build-bike.mjs` contient les profils du cadre, de la fourche et du cintre, les tracés de peinture, les sections de jante et les paramètres des pièces de transmission. `glb.mjs` construit les surfaces indexées, leurs normales et leurs UV puis écrit un glTF binaire. Les cartes de couleur et de relief du carbone tissé et de la guidoline sont incluses dans le GLB.
 
-Depuis la racine du dépôt, `node tools/art/bike/build-bike.mjs` régénère `src/Game/bike/aero_assembly.glb`. Ce traitement a été exécuté avec Node 24.11.1. Godot importe le modèle avant le lancement de la séance et génère ses niveaux de détail. Les pièces statiques qui partagent un matériau sont regroupées. Le fichier contient 124 864 triangles et 62 surfaces répartis sur douze objets, en comptant chaque modèle de maillon une seule fois.
+Depuis la racine du dépôt, `node tools/art/bike/build-bike.mjs` régénère `src/Game/bike/aero_assembly.glb`. Ce traitement a été exécuté avec Node 24.11.1. Godot importe le modèle avant le lancement de la séance et génère ses niveaux de détail. Les pièces statiques qui partagent un matériau sont regroupées. Le fichier contient 134 248 triangles et 62 surfaces répartis sur douze objets, en comptant chaque modèle de maillon une seule fois.
 
 `controls.mjs` construit les deux cocottes, les leviers et les palettes. Leurs volumes s’inspirent des [leviers de route Shimano](https://bike.shimano.com/fr-CH/products/components/pdp.P-ST-R9270-L.html) et les faces des manivelles du [pédalier FC-R9200](https://bike.shimano.com/en-UK/products/components/pdp.P-FC-R9200.html). Les maillages sont originaux. `saddle.mjs` calcule le canal, la coque, les rails et les fixations de la selle. Deux cartes procédurales de 128 × 128 pixels donnent le relief alvéolé.
 
@@ -30,7 +30,7 @@ Après l’import Godot, la commande suivante vérifie la largeur et le profil d
 godot --headless --path src/Game --script (Resolve-Path tools/art/bike/verify-bike.gd)
 ```
 
-Pour enregistrer les vingt-quatre vues de contrôle avec l’éclairage du circuit, utiliser Godot .NET après compilation du jeu. Le cycliste est masqué pour les gros plans mécaniques. La vue `profile` est orthographique.
+Pour enregistrer les 36 vues de contrôle avec l’éclairage du circuit, utiliser Godot .NET après compilation du jeu. Le cycliste est masqué pour les gros plans mécaniques. La vue `profile` est orthographique.
 
 ```powershell
 $env:CYCLING_ART_OUTPUT = (New-Item -ItemType Directory -Path "artifacts/velo-$([guid]::NewGuid())").FullName

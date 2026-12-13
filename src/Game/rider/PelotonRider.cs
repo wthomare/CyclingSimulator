@@ -15,6 +15,7 @@ public partial class PelotonRider : Node3D
     private readonly int[] legs=new int[6];
     private readonly HandPlacement hands=new();
     private readonly int[] arms=new int[6];
+    private readonly int[] fingers=new int[2];
     private double leftGrip,rightGrip;
     private float stand,aero,breath,load;
     internal float Effort {get;set;}
@@ -33,6 +34,8 @@ public partial class PelotonRider : Node3D
         for(int i=0;i<legs.Length;i++) legs[i]=rig.FindBone(names[i]);
         string[] anchors=["L_Elbow","L_Cuff","L_Palm","R_Elbow","R_Cuff","R_Palm"];
         for(int i=0;i<arms.Length;i++) arms[i]=rig.FindBone(anchors[i]);
+        fingers[0]=rig.FindBone("L_Index");
+        fingers[1]=rig.FindBone("R_Index");
         _body = new[] { "RoadUpper", "RoadLower", "Portrait", "Eyes", "Eyewear" }
             .Select(name => model.FindChild(name, true, false) as MeshInstance3D
                 ?? throw new InvalidOperationException($"Maillage cycliste absent : {name}."))
@@ -72,17 +75,26 @@ public partial class PelotonRider : Node3D
         var wrist=new Vector3(side*.201f,.953f,-.451f);
         var pivot=new Vector3(side*.194f,.915f,-.505f);
         var grip=high ? new Vector3(side*.113f,.902f,-.445f) : new Vector3(side*.201f,.814f,-.484f);
-        var yaw=new Quaternion(Vector3.Up,side*(high ? 1.27f : -.25f)*t);
+        var yaw=new Quaternion(Vector3.Up,side*(high ? 1.38f : -.15f)*t);
         var rotation=yaw*new Quaternion(Vector3.Right,(high ? .03f : .28f)*t);
-        var scale=high ? new Vector3(1+.39f*t,1,1-.10f*t) : Vector3.One;
+        var scale=high ? new Vector3(1+.16f*t,1,1) : Vector3.One;
         var palm=pivot.Lerp(grip,t)+arc*clear-rotation*(pivot*scale);
         rig.SetBonePoseScale(arms[i+2],scale);
         rig.SetBonePoseRotation(arms[i+2],rotation);
         rig.SetBonePosePosition(arms[i+2],palm);
 
-        var shift=high ? new Vector3(-side*.064f,-.010f,.058f)*t+arc*clear :
+        // Curl the index independently so that it follows the brake blade
+        // in the drops and wraps around the wing on the tops.
+        var knuckle=new Vector3(side*.211f,.937f,-.530f);
+        var bend=rotation*new Quaternion(Vector3.Right,(high ? -.52f : -.43f)*t);
+        var fingerScale=scale.Lerp(new(.96f,.86f,.76f),t);
+        int finger=fingers[i/3];
+        rig.SetBonePoseScale(finger,fingerScale);
+        rig.SetBonePoseRotation(finger,bend);
+        rig.SetBonePosePosition(finger,palm+rotation*(knuckle*scale)-bend*(knuckle*fingerScale));
+        var shift=high ? new Vector3(-side*.087f,-.015f,.054f)*t+arc*clear :
             palm+rotation*wrist-wrist;
-        var turn=high ? new Quaternion(Vector3.Up,side*.33f*t) : rotation;
+        var turn=high ? new Quaternion(Vector3.Up,side*.20f*t) : rotation;
         rig.SetBonePoseRotation(arms[i+1],turn);
         rig.SetBonePosePosition(arms[i+1],shift+wrist-turn*wrist);
         // Flex the elbow behind the wrist as the reach shortens. The

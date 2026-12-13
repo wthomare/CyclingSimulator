@@ -12,10 +12,14 @@ internal sealed record NightRegion(int Id, Color Tint, Color Halo, float Relief)
         new(5,new("#31aeff"),new("#98faff"),1.57f),// Alpe
         new(6,new("#ffd184"),new("#fffbe1"),.56f), // Ventoux
         new(7,new("#93fbff"),new("#819bff"),1.9f), // Tourmalet
-        new(8,new("#907cff"),new("#62f6ff"),1.65f) // Galibier
+        new(8,new("#907cff"),new("#62f6ff"),1.65f), // Galibier
+        new(1,new("#23ffc6"),new("#00adff"),.23f),
+        new(2,new("#c0ff49"),new("#00efcc"),.94f),
+        new(7,new("#68cfff"),new("#f782ff"),2.15f),
+        new(4,new("#ff8653"),new("#ff357f"),1.37f)
     ];
     public static NightRegion For(int link) => Regions[link switch {
-        <8=>0, <12=>link-3, _=>1+(link-12)/3
+        <8=>0, <12=>link-3, <24=>1+(link-12)/3, _=>9+link-24
     }];
 
     public void Apply(ShaderMaterial sky)

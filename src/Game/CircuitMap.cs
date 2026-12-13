@@ -124,8 +124,8 @@ public partial class CircuitMap : Control
     }
     private void DrawWorld(Station here)
     {
-        float scale=Math.Min((Size.X-160)/23600,(Size.Y-52)/25100);
-        Vector2 Project(Station s) => Size/2+(Point(s)-new Vector2(1100,-2400))*scale;
+        float scale=Math.Min((Size.X-100)/31000,(Size.Y-52)/31000);
+        Vector2 Project(Station s) => Size/2+Point(s)*scale;
         Color[] valleys=[new("#6fdff4"),new("#81e2ad"),new("#ffae65"),new("#c29dfb")];
         for(int i=0;i<RoadBook.Roads.Count;i++)
         {
@@ -133,7 +133,7 @@ public partial class CircuitMap : Control
             var points=new List<Vector2>();
             for(int j=0;j<road.Steps;j+=24) points.Add(Project(road[j]));
             points.Add(Project(road[road.Steps]));
-            Color color=i>=12 ? valleys[(i-12)/3] : road.IsClimb ? new("#ff7383") : new("#a8b5cb");
+            Color color=i>=24 ? new("#ffe08c") : i>=12 ? valleys[(i-12)/3] : road.IsClimb ? new("#ff7383") : new("#a8b5cb");
             DrawPolyline(points.ToArray(),color,2,true);
         }
         if(cursor.Goal!=null)

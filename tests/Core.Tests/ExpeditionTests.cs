@@ -56,7 +56,7 @@ public class ExpeditionTests
     [Fact]
     public void FullItinerariesFollowTheRealJunctions()
     {
-        foreach(int route in Enumerable.Range(0,15))
+        foreach(int route in Enumerable.Range(0,RoadBook.Routes.Count))
         foreach(int first in Enumerable.Range(8,4))
         {
             var p=Navigation.Start(route);

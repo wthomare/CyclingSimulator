@@ -62,6 +62,11 @@ func exercise():
     routes.item_selected.emit(6)
     await shot("prep")
     button("Nav3").pressed.emit()
+    button("Route19").pressed.emit()
+    await shot("horizons")
+    if routes.selected != 19 or not button("Route19").is_visible_in_tree():
+        quit(10)
+        return
     button("Route7").pressed.emit()
     await shot("catalogue")
     if routes.selected != 7:
@@ -85,7 +90,7 @@ func exercise():
         return
     button("ReturnRide").pressed.emit()
     await shot("next")
-    if routes.item_count!=15 or not routes.disabled or not button("Pause").visible:
+    if routes.item_count!=20 or not routes.disabled or not button("Pause").visible:
         quit(4)
         return
     print("Atlas UI passed")

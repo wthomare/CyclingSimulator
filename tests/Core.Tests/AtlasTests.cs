@@ -6,6 +6,30 @@ namespace CyclingSimulator.Tests;
 public sealed class AtlasTests
 {
     [Theory]
+    [InlineData(15,36475,110)]
+    [InlineData(16,38872,500)]
+    [InlineData(17,39596,1233)]
+    [InlineData(18,35919,799)]
+    public void HorizonsPreservesTheOldExitsAndSupportsReverseTravel(int id,int metres,int gain)
+    {
+        var route=RoadBook.Routes[id];
+        Assert.InRange(route.Length,metres-1,metres+1);
+        Assert.InRange(route.Gain,gain-1,gain+1);
+        var start=Navigation.Start(id);
+        var reverse=start.Travel(200).Turn();
+        var next=reverse.Travel(route.Length);
+        Assert.Equal(reverse.Link,next.Link);
+        Assert.Equal(-1,next.Sign);
+        Assert.Equal(reverse.Offset,next.Offset,4);
+        int first=12+3*(id-15);
+        var old=new Navigation(id-5,first+2,RoadBook.Roads[first+2].Length-40);
+        Assert.Equal(new Way(first+1,1),old.Exit(0));
+        Assert.Equal(new Way(first+2,1),old.Exit(1));
+        Assert.Equal(new Way(first,-1),old.Exit(2));
+        Assert.Equal(start.Way(),old.Exit(3));
+    }
+
+    [Theory]
     [InlineData(6,13796,1135.4)]
     [InlineData(7,21646,1593.0)]
     [InlineData(8,18967,1404.9)]
@@ -35,7 +59,7 @@ public sealed class AtlasTests
     [Fact]
     public void RoutesAreContinuousAcrossEveryExitAndDirection()
     {
-        Assert.Equal(15,RoadBook.Routes.Count);
+        Assert.Equal(20,RoadBook.Routes.Count);
         for(int i=0;i<RoadBook.Roads.Count;i++)
         {
             var road=RoadBook.Roads[i];
@@ -117,7 +141,7 @@ public sealed class AtlasTests
     [Fact]
     public void AllValleysAreReachableInBothDirectionsAndCanGuideBackOut()
     {
-        for(int i=0;i<24;i++)
+        for(int i=0;i<RoadBook.Roads.Count;i++)
         foreach(int sign in new[]{1,-1})
         for(int target=8;target<12;target++)
         {
@@ -152,8 +176,9 @@ public sealed class AtlasTests
     [Fact]
     public void NewRoutesRepeatWithDistinctTerrainAndShortPasses()
     {
-        Assert.InRange(RoadBook.Roads.Sum(r=>r.Length),221850,221853);
-        for(int id=10;id<=14;id++)
+        Assert.InRange(RoadBook.Roads.Take(24).Sum(r=>r.Length),221850,221853);
+        Assert.InRange(RoadBook.Roads.Sum(r=>r.Length),372712,372715);
+        for(int id=10;id<RoadBook.Routes.Count;id++)
         {
             var route=RoadBook.Routes[id];
             var p=Navigation.Start(id);

@@ -1,4 +1,4 @@
-"""Append four junctions and twelve links to the stable 0.4.0 atlas, offline."""
+"""Build the valleys and their four outer loops from the stable 0.4.0 atlas, offline."""
 from pathlib import Path
 import math
 import hashlib
@@ -50,6 +50,7 @@ def bake(i,line,hills):
     ds=lengths(path)
     def altitude(s):
         u=(s-35)/(ds[-1]-70)
+        if callable(hills): return hills(max(0,min(1,u)))
         return sum(h*math.sin(math.pi*(u-a)/(b-a))**2 for a,b,h in hills if a<u<b)
     z=[altitude(s) for s in ds]
     s=[0]
@@ -67,7 +68,7 @@ def bake(i,line,hills):
         side=v*1j/abs(v)
         pack.extend(struct.pack('<5f',xy.real,xy.imag,h,side.real,side.imag))
     grades=[(b[1]-a[1])*100/abs(b[0]-a[0]) for a,b in zip(rows,rows[1:])]
-    print(i,round(s[-1],2),sum(h for a,b,h in hills),round(max(grades),2))
+    print(i,round(s[-1],2),round(sum(max(0,b-a) for a,b in zip(z,z[1:]))),round(max(grades),2))
 
 for i,loop in enumerate(loops):
     first=[(0,1.5),(.48,1.98),(1.12,2.05),(1.75,2.36),(2.4,2.4)]
@@ -81,4 +82,36 @@ for i,loop in enumerate(loops):
     bake(i,last,[(0,1,reliefs[i][1])])
     bake(i,loop,profiles[i])
 Path('src/Core/atlas-v2.bin').write_bytes(pack)
+print(hashlib.sha256(pack).hexdigest().upper())
+
+# Outer districts. Every previous station and exit number stays stable.
+pack=bytearray(b'CS15')
+hub=(2.4,2.4)
+outer=[
+ [hub,(2.96,3.55),(3.3,5.6),(5.1,8.2),(6.4,10.6),(7.7,12.4),(9.8,13.3),
+  (12.7,13.1),(14.6,11.4),(14.4,9.3),(12.2,8.2),(11.3,6.1),(9.5,4.0),(6.1,3.4),(3.65,2.95),hub],
+ [hub,(3.6,3.05),(4.9,5.4),(5.5,8.4),(4.1,11.1),(4.8,13.1),(7.2,13.6),
+  (8.3,11.8),(10.1,11.1),(12.1,12.2),(13.7,10.7),(12.8,8.4),(11.1,7.8),(10.2,6),
+  (8.1,4.6),(5.8,3.4),(3.6,2.48),hub],
+ [hub,(3.43,3.64),(4.4,5.4),(4.9,7.8),(6.8,9.4),(7.8,12.6),(10.1,14.4),
+  (12.5,14.1),(13.5,12.4),(12.8,10.7),(10.7,11.4),(9.9,10.1),(11.6,8.7),
+  (10.4,7.3),(8.2,7.1),(7.1,5.6),(4.9,3.3),(3.4,2.89),hub],
+ [hub,(3.12,3.38),(5.5,5.1),(7.3,8.5),(7.1,10.6),(8.1,12.1),(10.4,12.5),
+  (11.4,10.9),(13.7,10.1),(14.3,8.2),(13.4,6.4),(11.5,5.5),(10.9,4.1),
+  (9.1,3.1),(7.3,3.9),(5.7,3.6),(3.7,2.69),hub]]
+for i,line in enumerate(outer):
+    deck=[110,140,170,125][i]
+    bumps=[[],[(.08+.07*j,.15+.07*j,h) for j,h in enumerate([32,23,41,38,16,55,29,46,19,44,31,25])],
+           [(.12,.49,635),(.49,.81,428)],
+           [(.12,.26,124),(.31,.52,307),(.61,.74,148),(.76,.89,95)]][i]
+    def relief(u):
+        rise=min(1.,u/.16,(1-u)/.16)
+        height=deck*(.5-.5*math.cos(math.pi*rise))
+        for start,end,gain in bumps:
+            if start<u<end: height+=gain*math.sin(math.pi*(u-start)/(end-start))**2
+        return height
+    before=len(pack)
+    bake(i,line,relief)
+    assert struct.unpack_from('<I',pack,before)[0]<=20000
+Path('src/Core/atlas-v3.bin').write_bytes(pack)
 print(hashlib.sha256(pack).hexdigest().upper())

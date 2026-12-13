@@ -92,7 +92,7 @@ func verify_model(assembly: Node3D) -> void:
     # The top of the one-piece wing stays flat through the stem.
     var crown := points.filter(func(v): return absf(v.x)<.035 and v.z<-.420)
     check(not crown.is_empty() and crown.all(func(v): return v.y<.911), "Protruding stem clamp")
-    var cap := Vector3(0,.842,-.352) + Vector3(0,1,.275).normalized() * .0558
+    var cap := Vector3(0,.897,-.355)
     check(points.any(func(v): return v.distance_to(cap)<.003), "Missing steerer cap")
     check(points.all(func(v): return absf(v.x)<.16 or v.y>.81 or v.z<-.400),
             "Long drop extends behind the bar-end plugs")

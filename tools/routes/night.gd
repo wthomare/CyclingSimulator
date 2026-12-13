@@ -39,18 +39,23 @@ func exercise():
     print("Scene ",viewport.size)
     check(viewport.size==Vector2i(1920,1080) and find("Depart").is_visible_in_tree(),"Small viewport or missing button")
     var routes=find("Routes")
-    for route in [6,7,8,9,10,11,12,13]:
+    for route in [6,7,8,9,10,11,12,13,15,16,17,18,19]:
         routes.select(route)
         routes.item_selected.emit(route)
         await shot(str(route))
         var style=int(env.sky.sky_material.get_shader_parameter("style"))
-        check(style==((route-6+4)%8+1),"Incorrect palette "+str(route))
+        var expected=[1,2,7,4,1][route-15] if route>=15 else ((route-6+4)%8+1)
+        check(style==expected,"Incorrect palette "+str(route))
+    routes.select(13)
+    routes.item_selected.emit(13)
     var quality=find("Quality")
     for i in [0,2,1]:
         quality.select(i)
         quality.item_selected.emit(i)
         await shot("quality"+str(i))
         check(viewport.msaa_3d==i and find("NightStructures").visible==(i!=0),"Quality "+str(i))
+        check(find("RearWheelBounce").visible==(i!=0) and find("FrontWheelBounce").visible==(i!=0),"Wheel lights")
+        check(env.sky.sky_material.get_shader_parameter("curtains")==(i!=0),"Sky tier")
         check(env.ssr_enabled==(i==2 and RenderingServer.get_current_rendering_method()=="forward_plus"),"Reflections")
     var passage=OS.get_cmdline_user_args().has("--passage")
     if passage or OS.get_cmdline_user_args().has("--auto"):
@@ -61,7 +66,8 @@ func exercise():
         check(env.volumetric_fog_enabled==(level==2),"Incorrect fog tier")
         if level==3:
             check(viewport.scaling_3d_scale==1.0,"Auto must start at native scale")
-    var route_id=13 if passage else 10
+    var outer=OS.get_cmdline_user_args().has("--horizons")
+    var route_id=19 if outer else (13 if passage else 10)
     routes.select(route_id)
     routes.item_selected.emit(route_id)
     find("Cible").value=300
@@ -110,7 +116,8 @@ func exercise():
     check(find("ReturnRide").is_visible_in_tree() and not find("RideOverlay").is_visible_in_tree(),"Map transition")
     find("ReturnRide").pressed.emit()
     await shot("back")
-    check(find("Pause").is_visible_in_tree() and find("RoadTitle").text==("LES BALCONS" if passage else "LES SALINES"),"Route changed")
+    var title="LE LAGON" if outer else ("LES BALCONS" if passage else "LES SALINES")
+    check(find("Pause").is_visible_in_tree() and find("RoadTitle").text==title,"Route changed")
     var key=InputEventKey.new()
     key.pressed=true
     key.keycode=KEY_F11
