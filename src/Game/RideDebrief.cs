@@ -1,4 +1,5 @@
 using Godot;
+using CyclingSimulator.Core;
 using CyclingSimulator.Infrastructure;
 using static RideStyle;
 
@@ -13,6 +14,7 @@ public partial class RideScreen
     private const int PageSize=12;
     private int pageStart;
     private StepReview[] steps=[];
+    private TimedResult[] efforts=[];
     private void BuildReview(Container parent)
     {
         var card=Card(parent,"");
@@ -47,6 +49,7 @@ public partial class RideScreen
         foreach(var old in comparison.GetChildren()) { comparison.RemoveChild(old);old.QueueFree(); }
         pages.Visible=false;
         steps=[];
+        efforts=[];
         summaryLine.Text="Bilan de séance";
         coverage.Text="";
         if(shownRows?.ElementAtOrDefault(completed.Selected) is not {} item) return;
@@ -59,7 +62,8 @@ public partial class RideScreen
             coverage.Text=$"{Time(review.Active)} actives   ·   {Measure(review.Watts,"W")}   ·   {Measure(review.Cadence,"tr/min")}   ·   {Measure(review.Pulse,"bpm")}   ·   {review.Missing} s sans puissance"+
                 (review.Legacy ? "   ·   Détail indisponible sur cette ancienne séance" : "");
             steps=review.Steps;
-            if(steps.Length>0) RenderReview(0);
+            efforts=review.Results;
+            if(steps.Length>0 || efforts.Length>0) RenderReview(0);
         }
         catch(Exception) { if(!cancel.IsCancellationRequested && request==reviewVersion) coverage.Text="Bilan indisponible. Sortie conservée."; }
     }
@@ -69,12 +73,13 @@ public partial class RideScreen
 
     private void RenderReview(int start)
     {
-        if(start<0 || start>=steps.Length) return;
+        int count=steps.Length+efforts.Length;
+        if(start<0 || start>=count) return;
         pageStart=start;
-        pages.Visible=steps.Length>PageSize;
+        pages.Visible=count>PageSize;
         previousPage.Disabled=start==0;
-        nextPage.Disabled=start+PageSize>=steps.Length;
-        pageRange.Text=$"{start+1}–{Math.Min(start+PageSize,steps.Length)} / {steps.Length}";
+        nextPage.Disabled=start+PageSize>=count;
+        pageRange.Text=$"{start+1}–{Math.Min(start+PageSize,count)} / {count}";
         foreach(var old in comparison.GetChildren()) { comparison.RemoveChild(old);old.QueueFree(); }
         void Cell(string value,Color color,int width=110)
         {
@@ -84,6 +89,24 @@ public partial class RideScreen
             cell.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
             cell.TooltipText=value;
             comparison.AddChild(cell);
+        }
+        if(efforts.Length>0)
+        {
+            Cell("Segment",Muted,215);
+            foreach(string header in new[]{"Distance","Chrono","Puissance moy.","Ancien record","Écart","Résultat"}) Cell(header,Muted);
+            foreach(var e in efforts.Skip(start).Take(PageSize))
+            {
+                var s=TimedSection.For(e.Link)!;
+                bool improved=e.Seconds<e.Previous;
+                Cell(s.Name,Paper,215);
+                Cell(s.Length>=1000 ? $"{s.Length/1000:0.00} km" : $"{s.Length:0} m",Paper);
+                Cell(SectionDisplay.Duration(e.Seconds),Paper);
+                Cell(Measure(e.Watts,"W"),Paper);
+                Cell(e.Previous is double t ? SectionDisplay.Duration(t) : "—",Muted);
+                Cell(e.Previous is double best ? SectionDisplay.Difference(e.Seconds-best) : "—",improved ? Lime : Paper);
+                Cell(improved ? "Record" : e.Previous==null ? "Référence" : "Terminé",improved ? Lime : Paper);
+            }
+            return;
         }
         Cell("Étape",Muted,215);
         foreach(string label in new[]{"Réalisé / prévu","Plan → ajusté","Puissance moy.","Cadence / cible","Temps à ±10 %","Résultat"}) Cell(label,Muted);

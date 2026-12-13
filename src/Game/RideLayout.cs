@@ -17,7 +17,8 @@ public partial class RideScreen
     private readonly HBoxContainer buttons=new(), sendRow=new();
     private readonly VBoxContainer intervalBox=new();
     private readonly PanelContainer workoutCard=new();
-    private readonly GridContainer recentTable=new() { Columns=7 };
+    private readonly GridContainer recentTable=new() { Columns=8 };
+    private readonly Label shortPower=new();
     private int pageIndex;
 
     private void Navigate(int index)
@@ -172,6 +173,7 @@ public partial class RideScreen
         export.AddChild(sendRow);
         export.AddChild(transferMessage);
         BuildReview(archive);
+        BuildRecords(archive);
         dashboardParts.Add(Separator(page));
         var footer=Strip(page);
         dashboardParts.AddRange([nav,title,controls,footer]);
@@ -226,14 +228,14 @@ public partial class RideScreen
         history.Visible=rows.Count==0;
         history.Text="Aucune sortie terminée.";
         if(rows.Count==0) return;
-        foreach(var caption in new[]{"Départ","Source","Durée","Distance capteur","Puissance moy.","Puissance max.","FC moyenne"})
+        foreach(var caption in new[]{"Départ","Source","Durée","Circuit","Capteur","Puiss. moy.","Puiss. max.","FC moy."})
             recentTable.AddChild(Text(caption,16,Muted));
         foreach(var r in rows)
         {
             string Measure(double? n,string format,string unit)=>n is double value ? value.ToString(format)+" "+unit : "—";
             foreach(var value in new[]{r.Started.LocalDateTime.ToString("dd/MM  HH:mm"),
                 r.Source==MeasurementSource.Bluetooth ? "Bluetooth" : "Simulation",TimeSpan.FromSeconds(r.Seconds).ToString(@"hh\:mm\:ss"),
-                Measure(r.DistanceKm,"0.00","km"),Measure(r.AverageWatts,"0","W"),Measure(r.PeakWatts,"0","W"),Measure(r.AverageBpm,"0","bpm")})
+                Measure(r.CircuitKm,"0.00","km"),Measure(r.DistanceKm,"0.00","km"),Measure(r.AverageWatts,"0","W"),Measure(r.PeakWatts,"0","W"),Measure(r.AverageBpm,"0","bpm")})
                 recentTable.AddChild(Text(value,21,Paper,Digits));
         }
     }
@@ -313,7 +315,8 @@ public partial class RideScreen
         main.AddChild(power);
         main.AddChild(Text("W",31,Lime,Digits));
         main.AddChild(Spacer());
-        main.AddChild(Text("Puissance",17,Muted));
+        Format(shortPower,17,Muted,Digits);
+        main.AddChild(shortPower);
         Separator(telemetry);
         var pair=Strip(telemetry);
         Stat(pair,"Cadence",cadence,"tr/min");
@@ -348,6 +351,10 @@ public partial class RideScreen
         training.Today.Visible=pageIndex==0 && !view.HasRide && view.Plan==null;
         if(pageIndex==0) heading.Text=view.Plan?.Name ?? "Sortie libre";
         power.Text=Val(view.Trainer?.Watts);
+        var mass=Volatile.Read(ref savedProfile)?.MassKg;
+        shortPower.Text=view.Power3s is double avg
+            ? $"3 s   {avg:0} W"+(mass is >0 ? $"\n{avg/mass.Value:0.00} W/kg" : "")
+            : "3 s   —";
         cadence.Text=Val(view.Trainer?.CadenceRpm);
         pulse.Text=Val(view.Bpm);
         speed.Text=Val(view.Circuit.Speed*3.6,"0.0");

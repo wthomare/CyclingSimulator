@@ -19,7 +19,15 @@ def fit(point):
     head=(-x*.103, 1.480+(y-7.284)*.103+(z-1.25)*.008,-.253-z*.103+(y-7.284)*.008)
     d=y-5.92
     neck=(-x*.112,1.343+.097*d-.021*(z-.25),-.205-.098*d-.074*(z-.25))
-    return tuple(a+(b-a)*bend for a,b in zip(head,neck))
+    X,Y,Z=(a+(b-a)*bend for a,b in zip(head,neck))
+    # Preserve the nape under flexion. Interpolating the two upright meshes
+    # alone folds the posterior contour inwards just below the occiput.
+    def smooth(t):
+        t=max(0,min(1,t))
+        return t*t*(3-2*t)
+    nape=smooth((.52-z)/.51)*(1-smooth((y-6.78)/.38))*(1-smooth((abs(x)-.39)/.27))
+    back=-.169-.50*(Y-1.355)-.029*(X/.061)**2
+    return X,Y,Z+nape*max(0,back-Z)
 
 
 def read_head():

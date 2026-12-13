@@ -8,6 +8,55 @@ namespace CyclingSimulator.Tests;
 
 public sealed class LiveRideTests
 {
+    [Theory]
+    [InlineData(-1,80)]
+    [InlineData(3001,80)]
+    [InlineData(200,double.NaN)]
+    [InlineData(200,32767.5)]
+    public async Task CorruptFieldDisarmsWithoutWaitingForStaleTimeout(int watts,double cadence)
+    {
+        var feed=new BluetoothFeed(new Clock());
+        var started=new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        feed.OfferErg(new(0,350,1),(_,_,ct)=>{
+            started.TrySetResult(ct);
+            return Task.Delay(Timeout.Infinite,ct);
+        });
+        feed.Recording(true);
+        feed.Bike(new(20,80,200));
+        Assert.True(feed.EnableErg(100));
+        var token=await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        feed.Bike(new(null,null,0));
+        Assert.False(token.IsCancellationRequested);
+        Assert.Equal(80,feed.Read().Trainer!.CadenceRpm);
+        feed.Bike(new(double.NaN,cadence,watts));
+        Assert.True(token.IsCancellationRequested);
+        var sample=feed.Read().Trainer!;
+        Assert.Null(sample.SpeedKph);
+        Assert.True(sample.Watts==null || sample.CadenceRpm==null);
+        await feed.StandDown();
+        feed.Bike(new(20,80,200));
+        Assert.False(feed.Erg.Busy);
+    }
+
+    [Fact]
+    public async Task InvalidGradeStopsWithoutForwardingANumericFallback()
+    {
+        var feed=new BluetoothFeed(new Clock());
+        feed.OfferErg(new(0,350,1){SupportsGrade=true},(_,_,ct)=>Task.Delay(Timeout.Infinite,ct));
+        feed.Recording(true);
+        feed.Bike(new(20,80,200));
+        Assert.True(feed.EnableErg(0,true));
+        feed.SetGrade(1);
+        feed.Applied(10);
+        Assert.Equal(100,feed.Erg.Goal);
+        Assert.Equal(10,feed.Erg.Applied);
+        feed.SetGrade(double.NaN);
+        Assert.Null(feed.Erg.Goal);
+        Assert.Equal(100,feed.Requested);
+        await feed.StandDown();
+        Assert.Contains("pente indisponible",feed.Erg.Message);
+    }
+
     [Fact]
     public async Task FreeRideRequiresAnExplicitGradeRequestAndTrainerSupport()
     {

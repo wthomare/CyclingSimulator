@@ -33,7 +33,7 @@ def voxelise(tris):
     winding=crossings.cumsum(axis=0,dtype=np.int16)
     return (winding!=0) & (winding[-1:]==0)
 
-def cockpit():
+def cockpit(sections=False):
     data=(HERE.parents[2]/'src/Game/bike/aero_assembly.glb').read_bytes()
     size=struct.unpack_from('<I',data,12)[0]
     doc=json.loads(data[20:20+size])
@@ -46,7 +46,10 @@ def cockpit():
     for part in node['primitives']:
         points=array(part['attributes']['POSITION'],'<f4')*[1000,1000,-1000]
         faces=points[array(part['indices'],'<u2')]
+        if sections and doc["materials"][part["material"]]["name"]=="tape":
+            return faces[faces[:,:,0].min(axis=1)>0]
         tris.extend(faces[faces[:,:,0].max(axis=1)>130])
+    if sections: raise ValueError('Missing tape geometry')
     return voxelise(tris)
 
 def interp(keys,t):
@@ -63,7 +66,7 @@ def solid(fn,n,m):
     return voxelise(np.stack([a,b,c,a,c,d],axis=2).reshape(-1,3,3))
 
 
-def hand():
+def hand(landmarks=False,profiles=None,emit=None):
     def unit(v):
         scale=1/max(.000001,sqrt(sum(x*x for x in v)))
         return tuple(x*scale for x in v)
@@ -114,6 +117,8 @@ def hand():
          (174,903,514,8.4,7.3,-1,-.7,0),(176,901,519,6.8,6.5,-1,-.7,0),
          (178,900,521,.3,.3,-1,-.7,0)]]
 
+    if landmarks: return palm_rows,fingers
+    if profiles is not None: palm_rows,fingers=profiles
     def palm(u,v):
         reach,x,y,w,h,tilt=interp(palm_rows,v)
         a=tau*u
@@ -123,7 +128,8 @@ def hand():
         seam=1-.045*exp(-((v-.207)/.018)**2)
         return x+w*across*seam,y+high*h*seam-tilt*across,reach
 
-    volume=solid(palm,40,50)
+    if emit: emit(palm,32,40)
+    else: volume=solid(palm,40,50)
     for keys in fingers:
         end=len(keys)-1
         def digit(u,v):
@@ -142,8 +148,9 @@ def hand():
             h=depth*pad*(1-.18*fold)
             w=breadth*width*(1-.085*fold)
             return tuple(p+h*n+w*t for p,n,t in zip((x,y,r),outside,across))
-        volume |= solid(digit,20,end*4)
-    return volume
+        if emit: emit(digit,16,30)
+        else: volume |= solid(digit,20,end*4)
+    if not emit: return volume
 
 if __name__=='__main__':
     # Blend the webs more than the fingertips, then mould the palm against

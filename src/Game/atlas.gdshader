@@ -21,6 +21,8 @@ uniform vec3 accent : source_color = vec3(.005,.62,1.);
 uniform float energy = 0.;
 uniform float gate_origin = 60.;
 uniform float road_length;
+uniform vec2 timing=vec2(-100.,-100.);
+uniform float pace=-100.;
 uniform bool climb;
 uniform vec3 forward_dir;
 varying vec3 world;
@@ -91,6 +93,14 @@ void fragment(){
     led+=ice*.34*exp(-.85*portal)*smoothstep(0.,3.8,x)*fade;
     if(structures && d<135.){
         float at=UV2.y-(climb ? gate_origin-35. : 0.);
+        // The helix bathes the verge as its strands pass through deck height.
+        float s=mod(at-330.,2250.)/120.;
+        if(s<1. && road_length-UV2.y+120.*s>155.){
+            float angle=6.2831853*(2.*s-.11*sin(s*6.2831853));
+            float foot=cos(angle*3.)*sign(UV.x);
+            float spill=pow(max(0.,foot),3.)*smoothstep(.0,.095,min(s,1.-s));
+            led+=ice*spill*fade*(.085+.49*exp(-abs(x-3.1)))*streak;
+        }
         float tunnel=mod(at-828.+1125.,2250.)-1125.;
         bool entry=entry_tunnel && at<400.;
         if(entry) tunnel=at-168.;
@@ -114,6 +124,22 @@ void fragment(){
     float glint=abs(x-2.48+.021*ripple);
     led+=ice*(.013+.09*exp(-5.*glint))*near*(.78+grain)*(.42+.58*pow(abs(sin(y*.43)),3.));
     float seam=strip(x-2.78,.008,aa)*step(.17,fract(y/6.));
+    if(timing.x>0. && d<86.){
+        float delta_start=UV2.y-timing.x;
+        float delta_finish=UV2.y-timing.y;
+        float gate=abs(delta_start)<abs(delta_finish) ? delta_start : delta_finish;
+        vec3 hue=abs(delta_start)<abs(delta_finish) ? vec3(.12,.84,1.) : vec3(.72,1.,.095);
+        float tiles=step(.5,fract((floor(UV.x*4.)+floor(gate*4.))*.5));
+        float checker=mix(tiles,.5,smoothstep(.04,.25,ay));
+        float stripe=strip(gate,.5,ay)*(.08+.68*checker)+strip(abs(gate)-.58,.032,ay);
+        led+=hue*stripe*fade*(1.-smoothstep(3.,3.2,x));
+        // Gold chevrons track the rider's own best split, in road metres.
+        if(pace>0.){
+            float offset=UV2.y-pace;
+            float band=strip(offset+x*.31,.07,ay)+.52*strip(offset+x*.31+.41,.035,ay);
+            led+=vec3(1.,.51,.036)*(band*1.72+.21*exp(-abs(offset)*2.5))*fade*(1.-smoothstep(2.5,3.,x));
+        }
+    }
     led+=ice*seam*.39*fade;
     if(climb && road_length-UV2.y<5.){
         float radius=length(vec2(x,road_length-UV2.y));

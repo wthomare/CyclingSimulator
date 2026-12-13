@@ -5,7 +5,7 @@ namespace CyclingSimulator.Infrastructure;
 
 public sealed record SavedRide(string Id, long Samples, long LastSlot, MeasurementSource Source = MeasurementSource.Virtual);
 public sealed record RideSummary(DateTimeOffset Started, MeasurementSource Source, long Seconds,
-    double? AverageWatts, double? PeakWatts, double? AverageBpm, double? DistanceKm);
+    double? AverageWatts, double? PeakWatts, double? AverageBpm, double? DistanceKm, double? CircuitKm=null);
 public sealed record PairedSensors(string TrainerId, string TrainerName, string? HeartId, string? HeartName);
 
 public sealed partial class RideStore : IDisposable
@@ -34,7 +34,7 @@ public sealed partial class RideStore : IDisposable
             db.Open();
             using var version = Command("PRAGMA user_version");
             var schema = Convert.ToInt32(version.ExecuteScalar());
-            if (schema is < 0 or > 4) throw new InvalidDataException("Version de la base non prise en charge.");
+            if (schema is < 0 or > 5) throw new InvalidDataException("Version de la base non prise en charge.");
             using var settings = Command("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
             settings.ExecuteNonQuery();
             if (schema == 0)
@@ -91,6 +91,7 @@ public sealed partial class RideStore : IDisposable
             preferences.ExecuteNonQuery();
             if (schema < 3) UpgradeTraining(folder, schema);
             if (schema < 4) UpgradeSync(folder,schema);
+            if (schema < 5) UpgradeSections(folder,schema);
             using var interrupted=Command("UPDATE strava_transfer SET state='Réponse à vérifier' WHERE state='Envoi en cours'");
             interrupted.ExecuteNonQuery();
         }
@@ -171,7 +172,7 @@ public sealed partial class RideStore : IDisposable
     }
 
     public bool Append(string id, long slot, DateTimeOffset utc, TrainerSample sample, int? bpm,
-        TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null, int? stepIndex=null, int? prescribed=null)
+        TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null, int? stepIndex=null, int? prescribed=null, Passage? passage=null)
     {
         using var cmd = Command("""
             INSERT INTO sample(ride_id,slot,utc_ms,watts,cadence,speed_kph,bpm,source,mode,target)
@@ -195,6 +196,7 @@ public sealed partial class RideStore : IDisposable
                 ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",circuit.Height()),("$step",stepIndex),("$goal",prescribed));
             point.Transaction = tx;
             point.ExecuteNonQuery();
+            if(passage!=null) SavePassage(tx,id,slot,passage);
         }
         tx.Commit();
         return inserted;
@@ -222,7 +224,8 @@ public sealed partial class RideStore : IDisposable
     {
         using var cmd = Command("""
             SELECT r.started_utc,r.source,count(s.slot),avg(s.watts),max(s.watts),avg(s.bpm),
-                   sum(s.speed_kph)/3600.0
+                   sum(s.speed_kph)/3600.0,
+                   (SELECT c.metres/1000.0 FROM circuit_sample c WHERE c.ride_id=r.id ORDER BY c.slot DESC LIMIT 1)
             FROM (SELECT * FROM ride WHERE finished_utc IS NOT NULL ORDER BY started_utc DESC LIMIT 5) r
             LEFT JOIN sample s ON s.ride_id=r.id GROUP BY r.id ORDER BY r.started_utc DESC
             """);
@@ -230,7 +233,7 @@ public sealed partial class RideStore : IDisposable
         var rows = new List<RideSummary>();
         double? Number(int i) => reader.IsDBNull(i) ? null : reader.GetDouble(i);
         while (reader.Read()) rows.Add(new(DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(0)),
-            Enum.Parse<MeasurementSource>(reader.GetString(1)), reader.GetInt64(2), Number(3), Number(4), Number(5), Number(6)));
+            Enum.Parse<MeasurementSource>(reader.GetString(1)), reader.GetInt64(2), Number(3), Number(4), Number(5), Number(6), Number(7)));
         return rows;
     }
 

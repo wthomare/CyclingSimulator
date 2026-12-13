@@ -133,6 +133,7 @@ public partial class CircuitView : SubViewportContainer
     private double velocity,pitch;
     private bool automatic;
     private FrameBudget budget=new();
+    internal float RenderScale=>viewport.Scaling3DScale;
     internal void Glow(bool enabled)=>environment.GlowEnabled=enabled;
 
     public void Quality(int level)
@@ -233,6 +234,7 @@ public partial class CircuitView : SubViewportContainer
         phase = 0;
     }
     internal void Summit(int link)=>atlas.Summit(link);
+    internal void Pace(SectionTiming? timing)=>atlas.Pace(timing);
     private double crank;
     public override void _Process(double delta)
     {
@@ -240,6 +242,7 @@ public partial class CircuitView : SubViewportContainer
             ApplyQuality(budget.Step==2 ? 0 : 1);
         chase=chase.Follow(velocity,pitch,poseGoal.Lean,delta);
         phase = Math.Min(1,phase + delta);
+        atlas.MovePace(phase);
         displayed = from + (origin.HasValue && goal>=from
             ? WheelMotion.Distance(goal-from,entrySpeed,exitSpeed,phase) : (goal-from)*phase);
         neon.Animate(delta,displayed,FirstPerson);
@@ -247,7 +250,7 @@ public partial class CircuitView : SubViewportContainer
         crank = WheelMotion.Pedal(crank,rpm,velocity,delta);
         assembly.Rotation=new(0,0,Mathf.Lerp(assembly.Rotation.Z,(float)(poseGoal.Lean+.046*poseGoal.Stand*Math.Sin(crank)),1-Mathf.Exp(-5*(float)delta)));
         avatar.Effort=neon.Power;
-        avatar.Bend=(float)chase.Bank;
+        avatar.Bend=assembly.Rotation.Z;
         avatar.Pedalling=rpm>0;
         avatar.FollowBars(pitch,velocity,velocity>0,poseGoal.Stand>0,delta);
         avatar.Animate(crank,poseGoal.Stand,poseGoal.Aero,delta);
@@ -262,6 +265,7 @@ public partial class CircuitView : SubViewportContainer
         if (origin is {} start && destination is {} end)
         {
             Navigation path=phase>=1 ? end : start.Travel(Math.Max(0,displayed-from));
+            avatar.LookAhead(path,velocity);
             var pose=AtlasView.Pose(path);
             const double arc=12;
             // Blend headings over the flat junction deck. The simulation owns the actual branch.
@@ -284,6 +288,7 @@ public partial class CircuitView : SubViewportContainer
         }
         else if (lastPosition != displayed)
         {
+            avatar.LookAhead(null,0);
             double a = displayed / CircuitPosition.Radius;
             const double laneRadius = CircuitPosition.Radius + .92;
             rider.Position = new((float)(laneRadius*Math.Sin(a)), (float)CircuitPosition.Elevation(displayed),

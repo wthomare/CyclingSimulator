@@ -9,7 +9,10 @@ public sealed record StepReview(Interval Plan,bool Completed,int Seconds,double 
     public bool? Passed=>Completed && Plan.Watts!=null && Seconds>0 ? Hits>=.8*Seconds : null;
 }
 public sealed record RideReview(string Name,int Active,double? Watts,double? Cadence,double? Pulse,
-    int Missing,StepReview[] Steps,bool Legacy,bool Planned);
+    int Missing,StepReview[] Steps,bool Legacy,bool Planned)
+{
+    public TimedResult[] Results {get;init;}=[];
+}
 
 public sealed partial class RideStore
 {
@@ -35,7 +38,7 @@ public sealed partial class RideStore
             review=new(plan?.Name ?? "Sortie libre",reader.GetInt32(2),Number(3),Number(4),Number(5),
                 reader.GetInt32(6),[],false,plan?.TredictId!=null);
         }
-        if(plan==null) return review;
+        if(plan==null) return review with {Results=Results(db,id,cancel)};
         // Actual target for every second, including any intensity adjustments.
         cmd.CommandText="""
             SELECT c.step_index,count(*),max(c.metres),avg(c.prescribed),avg(s.watts),avg(s.cadence),

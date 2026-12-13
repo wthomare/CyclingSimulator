@@ -2,6 +2,36 @@
 
 Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation facultative avec Tredict et Strava. CyclingSimulator est le nom de travail du projet.
 
+## 1.5.0 · Chrono
+
+[![Le Lagon et ses hélices lumineuses, en immersion](docs/apercus/lagon-1.5.0.jpg)](docs/VERSION_1_5.md)
+
+**[Essayer Chrono](docs/VERSION_1_5.md)** · Sur Les Salines, roule 200 m pour rejoindre la ligne puis donne le rythme sur un kilomètre. Termine la sortie et repars pour battre ta référence. Un chevron doré matérialise ton meilleur passage. L’historique sépare le home trainer Bluetooth et la simulation.
+
+Les **20 secteurs** comprennent huit sprints, huit secteurs d’un kilomètre et les quatre grands cols. Pour planifier un enchaînement, choisis tes sommets sur la carte et ajuste la puissance de prévision. Le jeu estime le temps jusqu’au dernier sommet sans toucher à la résistance.
+
+### Le cycliste en mouvement
+
+En danseuse, le bassin suit l’appui sur les pédales. Les deux épaules accompagnent le transfert de poids et les coudes absorbent le mouvement. La tête anticipe la courbe. [Voir comment le squelette est animé et testé](tools/art/rider/README.md).
+
+| [Coque et aérations](docs/apercus/casque-1.5.0.jpg) | [Diffuseur arrière](docs/apercus/diffuseur-1.5.0.jpg) | [En danseuse](docs/apercus/danseuse-1.5.0.jpg) |
+| --- | --- | --- |
+| ![Casque de trois quarts](docs/apercus/casque-1.5.0.jpg) | ![Sorties d’air et molette](docs/apercus/diffuseur-1.5.0.jpg) | ![Appui sur les cocottes](docs/apercus/danseuse-1.5.0.jpg) |
+
+La main s’ouvre pendant le transfert puis les doigts épousent la guidoline. [Voir les deux appuis de face](docs/apercus/prise-haute-1.5.0.jpg) et [le placement du pouce sous le cintre](docs/apercus/pouce-1.5.0.jpg).
+
+[![En prise haute dans la montée de l’Alpe d’Huez après cinq minutes de simulation](docs/apercus/alpe-1.5.0.jpg)](docs/apercus/alpe-1.5.0.jpg)
+
+### Sur la route
+
+| [Poursuivre sa référence](docs/apercus/chrono-1.5.0.jpg) | [Comparer ses chronos](docs/apercus/records-1.5.0.jpg) | [Enchaîner les cols](docs/apercus/itineraire-1.5.0.jpg) |
+| --- | --- | --- |
+| ![Repère doré sur Les Salines](docs/apercus/chrono-1.5.0.jpg) | ![Deux passages et record battu](docs/apercus/records-1.5.0.jpg) | ![Alpe d’Huez et Ventoux à puissance constante](docs/apercus/itineraire-1.5.0.jpg) |
+
+[![Premier chrono sur Les Douze en vue guidon, 70 minutes après le départ de la Grande Traversée](docs/apercus/eclipse-1.5.0.jpg)](docs/apercus/eclipse-1.5.0.jpg)
+
+**F3** affiche la cadence du rendu et l’échelle 3D pendant la sortie. **F11** bascule entre cockpit et immersion. [Consulter les décisions et les résultats des essais](docs/VALIDATION_1_5.md).
+
 ## 1.4.0 · Horizons
 
 [![Départ de la Grande Traversée sur Le Lagon en immersion](docs/apercus/lagon-1.4.0.jpg)](docs/VERSION_1_4.md)

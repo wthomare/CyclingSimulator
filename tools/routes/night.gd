@@ -78,6 +78,17 @@ func exercise():
         await create_timer(.1).timeout
     check(find("WheelTrails").visible and find("Pause").is_visible_in_tree(),"No motion or pause")
     check(find("Fin").is_visible_in_tree() and find("DemiTour").is_visible_in_tree(),"Missing ride controls")
+    var toggle=InputEventKey.new()
+    toggle.pressed=true
+    toggle.keycode=KEY_F3
+    root.push_input(toggle)
+    await create_timer(.8).timeout
+    var panel=find("FrameReadout")
+    check(panel.is_visible_in_tree() and panel.text.contains("P95"),"Missing frame diagnostics")
+    await shot("diagnostics")
+    root.push_input(toggle)
+    await process_frame
+    check(not panel.visible and not panel.is_processing(),"Hidden diagnostics still sampling")
     if OS.get_cmdline_user_args().has("--cross"):
         var times=[]
         var before=Time.get_ticks_usec()

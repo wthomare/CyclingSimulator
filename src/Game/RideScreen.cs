@@ -126,6 +126,7 @@ public partial class RideScreen : MarginContainer
         {
             ride.Finish();
             commands.Enqueue((_, store) => {
+                Volatile.Write(ref personalBests,store.PersonalBests());
                 Volatile.Write(ref summaries, store.Recent());
                 Volatile.Write(ref completedRows,store.Finished());
             });
@@ -209,6 +210,7 @@ public partial class RideScreen : MarginContainer
             using var store = new RideStore(folder);
             Volatile.Write(ref savedProfile, store.LoadProfile());
             Interlocked.Increment(ref profileRevision);
+            Volatile.Write(ref personalBests,store.PersonalBests());
             Volatile.Write(ref summaries, store.Recent());
             Volatile.Write(ref completedRows,store.Finished());
             Volatile.Write(ref savedPair, store.LoadSensors());
@@ -304,6 +306,7 @@ public partial class RideScreen : MarginContainer
         if (view.Riding && displayed is {Riding:false}) Navigate(0);
         if (!view.HasRide && displayed is {HasRide:true}) Navigate(2);
         Announce(displayed,view);
+        circuit.Pace(view.Timing);
         displayed = view;
         bool bluetooth = view.Source == MeasurementSource.Bluetooth;
         training.ShowRide(view);
@@ -346,10 +349,16 @@ public partial class RideScreen : MarginContainer
         release.Disabled = !busy && !view.WorkoutErg;
         release.Visible = !release.Disabled;
         release.Text=view.Erg?.Grade==true ? "Arrêter la pente" : "Arrêter l’ERG";
-        ergState.Text = view.Erg?.Applied is {} w && busy && view.Erg.Message != "Arrêt en cours…"
-            ? view.Erg.Grade ? $"Pente confirmée · {w/100.0:+0.00;−0.00;0.00} %" + (Math.Abs(w)==200 ? " · limite atteinte" : "")
-            : view.Erg.Relieving ? $"Cadence basse · {w} W acquittés"
-            : $"{w} W acquittés" + (w==limits?.Maximum ? " · plafond ERG" : "") : view.Erg?.Message ?? "";
+        ergState.Text = view.Erg?.Message ?? "";
+        if(view.Erg is {Busy:true,Applied:int w,Goal:int goal})
+        {
+            if(view.Erg.Grade)
+                ergState.Text=$"Pente confirmée · {w/100.0:+0.00;−0.00;0.00} %"+
+                    (w!=goal ? $"   →   cible {goal/100.0:+0.00;−0.00;0.00} %" : Math.Abs(w)==200 ? " · limite atteinte" : "");
+            else
+                ergState.Text=view.Erg.Relieving ? $"Cadence basse · {w} W acquittés" :
+                    $"{w} W acquittés"+(w!=goal ? $"   →   cible {goal} W" : w==limits?.Maximum ? " · plafond ERG" : "");
+        }
         if (bluetooth && freeRide && view.Riding && !busy && ergState.Text.Length==0)
             ergState.Text=limits?.SupportsGrade!=true ? "Lecture seule · suivi de pente indisponible" :
                 difficulty.Value==0 ? "Pente inactive · difficulté à 0 %" :
@@ -393,6 +402,7 @@ public partial class RideScreen : MarginContainer
         {
             displayedSummaries = rows;
             ShowHistory(rows);
+            ShowRecords();
         }
     }
 

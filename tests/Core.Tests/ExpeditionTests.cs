@@ -5,6 +5,36 @@ namespace CyclingSimulator.Tests;
 
 public class ExpeditionTests
 {
+    [Theory]
+    [InlineData(0,8,180,75,175)]
+    [InlineData(6,10,250,62,165)]
+    [InlineData(16,11,330,94,189)]
+    public void ForecastTracksRecordedSimulation(int route,int goal,int watts,double kg,double height)
+    {
+        var path=Navigation.Start(route).GuideTo(goal);
+        var estimate=Expedition.Estimate(path,watts,kg,height);
+        Assert.True(estimate.Metres>1000);
+        var state=new CircuitPosition(Path:path);
+        int elapsed=0;
+        while(state.Metres<estimate.Metres && elapsed<86400)
+        {
+            state=state.Advance(watts,kg,height);
+            elapsed++;
+        }
+        Assert.InRange(Math.Abs(estimate.Duration.TotalSeconds-elapsed),0,.01*elapsed+2);
+    }
+
+    [Fact]
+    public void ForecastRespondsToSizeEffortAndCancellation()
+    {
+        var start=Navigation.Start(0).GuideTo(8);
+        var normal=Expedition.Estimate(start,180,75,175);
+        Assert.True(Expedition.Estimate(start,180,75,190).Duration>normal.Duration);
+        Assert.True(Expedition.Estimate(start,220,75,175).Duration<normal.Duration);
+        Assert.Throws<OperationCanceledException>(()=>Expedition.Estimate(start,180,75,cancel:new(true)));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>Expedition.Estimate(start,double.NaN,75));
+    }
+
     [Fact]
     public void HandsFollowSustainedGradesOneAtATime()
     {

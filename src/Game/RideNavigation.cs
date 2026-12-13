@@ -107,6 +107,7 @@ public partial class RideScreen
             k.CtrlPressed || k.AltPressed || k.MetaPressed || GetViewport().GuiGetFocusOwner() is LineEdit) return;
         int choice=(int)k.Keycode-(int)Key.Key1;
         if(k.Keycode==Key.F11 || (immersive && k.Keycode==Key.Escape)) SetImmersion(!immersive);
+        else if(k.Keycode==Key.F3) diagnostics.Visible=!diagnostics.Visible;
         else if(k.Keycode==Key.U) Reverse();
         else if(fork.Visible && choice>=0 && choice<exits.Length) Pick(choice);
         else return;
@@ -115,6 +116,7 @@ public partial class RideScreen
 
     private void ShowRoute(RideView view)
     {
+        chrono.Observe(view.Timing,immersive);
         var pos=view.Circuit;
         slope.Text=pos.Slope().ToString("+0.0;−0.0;0");
         elevation.Observe(pos);

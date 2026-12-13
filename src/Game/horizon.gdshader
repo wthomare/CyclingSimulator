@@ -75,6 +75,24 @@ void sky(){
     col+=gold*(2.5*exp(-760.*dr)+.35*exp(-120.*dr)+.08*exp(-36.*dr));
     col+=gold*.55*(1.-smoothstep(.00045,.0015,abs(d-.145)));
     col+=gold*.14*(1.-smoothstep(.0001,.0013,abs(d-.174)));
+    // A tilted debris belt in the same celestial frame as the eclipse.
+    // Occlude the far arc with the planet and illuminate the near arc separately.
+    if(curtains && d<.36){
+        vec3 east=normalize(cross(sun,vec3(0.,1.,0.)));
+        vec3 up=cross(east,sun);
+        vec2 p=vec2(dot(v,east),dot(v,up));
+        float tilt=.26+.19*sin(style*2.);
+        vec2 q=mat2(vec2(cos(tilt),sin(tilt)),vec2(-sin(tilt),cos(tilt)))*p;
+        float orbit=length(vec2(q.x,q.y*4.2));
+        float front=mix(smoothstep(R-.001,R+.001,d),1.,step(q.y,0.));
+        float dust=smoothstep(.185,.222,orbit)*(1.-smoothstep(.244,.315,orbit));
+        float fine=.46+.23*sin(orbit*307.)+.21*cos(orbit*133.);
+        float outer=exp(-648.*abs(orbit-.286))+.57*exp(-519.*abs(orbit-.302));
+        float band=exp(-344.*abs(orbit-.213))+.29*exp(-186.*abs(orbit-.246));
+        vec3 colour=mix(gold,cyan,smoothstep(-.19,.25,q.x));
+        col+=front*colour*(dust*fine*.34+outer*.67+band*.91);
+        col+=colour*.07*exp(-122.*abs(orbit-.229))*front;
+    }
     col+=(vec3(.016,.004,.005)+tint*.186)*exp(-33.*abs(h-.023));
     for(int i=0;i<3;i++){
         float f=float(i);

@@ -36,9 +36,9 @@ def knit(i,j,u,v):
     return tuple(int(c+weave-vent*11) for c in base)
 
 
-def fit_gloves(mesh,cloth):
+def fit_gloves(mesh,cloth,targets):
     vertices,faces=[],[]
-    for line in Path(__file__).with_name('glove.obj').read_text().splitlines():
+    for line in Path(__file__).with_name('grips.obj').read_text().splitlines():
         kind,*values=line.split()
         if kind=='v': vertices.append(tuple(map(float,values)))
         if kind=='f':
@@ -47,6 +47,15 @@ def fit_gloves(mesh,cloth):
             faces.append([(k,k+offset) for k in ids])
     uv=[((x-136+.14*(y-950))/256,1-(r-400-.10*(y-950))/200) for x,y,r in vertices]
     uv.extend((.5+(r-400)/400,1-(y-865)/100) for x,y,r in vertices)
+    tops=[tuple(map(float,line.split())) for line in Path(__file__).with_name('tops.xyz').read_text().splitlines()]
+    if len(vertices)!=len(tops): raise ValueError('Rebuild both grips with prepare_tops.py')
     for side in (-1,1):
         pts=[(x*side*.001,y*.001,-r*.001) for x,y,r in vertices]
-        mesh.indexed(pts,uv,[f[::-1] for f in faces] if side>0 else faces,cloth)
+        winding=[f[::-1] for f in faces] if side>0 else faces
+        mesh.indexed(pts,uv,winding,cloth)
+        for k,shape in enumerate(targets):
+            alt=pts
+            if (-1,1)[k%2]==side:
+                start=3*(k//2)
+                alt=[((p[start]+81)*side*.001,(p[start+1]+13)*.001,-(p[start+2]+60)*.001) for p in tops]
+            shape.indexed(alt,uv,winding,cloth)

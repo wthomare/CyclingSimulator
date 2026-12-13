@@ -23,7 +23,8 @@ public sealed record ErgLimits(int Minimum, int Maximum, int Increment)
     }
 }
 
-public sealed record ErgFeedback(ErgLimits? Limits, bool Busy, int? Applied, string Message, bool Grade = false, bool Relieving = false);
+public sealed record ErgFeedback(ErgLimits? Limits, bool Busy, int? Applied, string Message, bool Grade = false, bool Relieving = false,
+    int? Goal=null);
 public delegate Task RunErg(BluetoothFeed feed, ErgLimits limits, CancellationToken token);
 
 public static class LiveErg

@@ -100,10 +100,18 @@ def fit(point):
             # Shoulder, elbow and cuff. Keep shared vertices of the sleeve
             # and torso identical, even when only one arm reaches out.
             joint=8 if s<0 else 11
-            fore=max(0,min(1,(t_arm-1)/.84))
-            weights=((7,joint,joint+1,0),(swing,(1-swing)*(1-fore),(1-swing)*fore,0))
+            root=1-smooth(t_arm/.46)
+            fore=smooth((t_arm-.77)/.46)
+            cuff=smooth((t_arm-1.80)/.18)
+            weights=((20 if s<0 else 21,18 if s<0 else 19,joint,joint+1),
+                     (root,(1-root)*(1-fore),fore*(1-cuff),cuff))
         else:
-            weights=((7,6,0,0),(swing,1-swing,0,0))
+            # Feather the clavicle into the sternum, leaving the collar and
+            # lower ribs on the thorax. Arm roots meet this field at weight 1.
+            shoulder=max(smooth((x-.65)/1.21)*smooth((y-3.85)/1.4),
+                         smooth((t_arm+.54)/.54))
+            weights=((7,6,20 if s<0 else 21,0),
+                     (swing*(1-shoulder),1-swing,swing*shoulder,0))
     else:
         weights=((bone,bone+1,bone+2,6),(1-seat-knee,knee-foot,foot,seat))
     return (s*X,Y,Z),weights,(-px,y,z,t_arm)

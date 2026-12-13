@@ -52,12 +52,10 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
     public CircuitPosition Advance(double watts, double massKg, double heightCm, bool measured=true)
     {
         var cursor=Path;
-        double mass = (double.IsFinite(massKg) ? Math.Clamp(massKg,25,300) : 75) + 8.5;
-        if(!double.IsFinite(heightCm)) heightCm=175;
+        var (mass,cda)=RoadDynamics.Rider(massKg,heightCm);
         measured &= double.IsFinite(watts) && watts is >=0 and <=3000;
         double wheelPower=measured ? .975*watts : 0;
         double speed = double.IsFinite(Speed) ? Math.Max(0,Speed) : 0, metres = Metres, ascent = Ascent;
-        double cda = Math.Clamp(0.32 * heightCm / 175 * Math.Sqrt(mass / 83.5), 0.22, 0.55);
         for (int i = 0; i < 30; i++)
         {
             double grade = (cursor?.Grade() ?? Grade(metres)) / 100;

@@ -9,10 +9,13 @@ internal partial class NightStructures : Node3D
     private readonly List<Transform3D> falls=[];
     private readonly List<MultiMeshInstance3D> spans=[];
     private readonly List<MultiMeshInstance3D> landmarks=[];
+    private readonly List<MeshInstance3D> helices=[];
+    private ShaderMaterial ribbon=null!;
     internal void Detail(int tier)
     {
         foreach(var group in spans) group.VisibilityRangeEnd=tier switch {0=>300,2=>1150,_=>720};
         foreach(var group in landmarks) group.VisibilityRangeEnd=tier switch {0=>320,2=>1300,_=>850};
+        foreach(var group in helices) group.VisibilityRangeEnd=tier==2 ? 520 : 340;
     }
     private readonly List<(Transform3D Pose, Color Tint)> pieces=new(540);
     private static readonly Color Carbon=new(.023f,.057f,.102f,0);
@@ -22,6 +25,7 @@ internal partial class NightStructures : Node3D
         Name="NightStructures";
         streams.Material=new ShaderMaterial {Shader=GD.Load<Shader>("res://cascade.gdshader")};
         beam.Material=new ShaderMaterial {Shader=GD.Load<Shader>("res://structure.gdshader")};
+        ribbon=new ShaderMaterial {Shader=GD.Load<Shader>("res://helix.gdshader")};
     }
 
     private void Bar(Vector3 a,Vector3 b,float width,Color tint,float depth=0)
@@ -294,15 +298,81 @@ internal partial class NightStructures : Node3D
         }
     }
 
+    // Three strands on a common indexed surface. Local frames follow the actual
+    // road, including its bends. Only the light travels, entirely on the GPU.
+    private void Helix(Road road,double at)
+    {
+        const int steps=80, strands=3;
+        var points=new Vector3[(steps+1)*strands*2];
+        var uv=new Vector2[points.Length];
+        var colours=new Color[points.Length];
+        var indices=new int[steps*strands*6];
+        var centre=Frame(road,at+60).Origin;
+        for(int i=0;i<=steps;i++)
+        {
+            float t=(float)i/steps;
+            var pose=Frame(road,at+t*120);
+            float bend=Mathf.Tau*(2*t-.11f*Mathf.Sin(t*Mathf.Tau));
+            for(int j=0;j<strands;j++)
+            {
+                int k=2*(i*strands+j);
+                for(int side=0;side<2;side++)
+                {
+                    float a=bend+j*Mathf.Tau/strands+(side-.5f)*.34f;
+                    float r=6.3f+2.9f*Mathf.Pow(2*t-1,4)+.48f*Mathf.Sin(3*a);
+                    points[k+side]=pose*new Vector3(Mathf.Cos(a)*r,1.3f+Mathf.Sin(a)*r,0)-centre;
+                    colours[k+side]=j==1 ? secondary : neon;
+                    uv[k+side]=new(t,side);
+                }
+                if(i==steps) continue;
+                int p=3*k;
+                indices[p]=k; indices[p+1]=k+1; indices[p+2]=k+2*strands;
+                indices[p+3]=k+1; indices[p+4]=k+2*strands+1; indices[p+5]=k+2*strands;
+            }
+        }
+        using var arrays=new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex]=points;
+        arrays[(int)Mesh.ArrayType.TexUV]=uv;
+        arrays[(int)Mesh.ArrayType.Color]=colours;
+        arrays[(int)Mesh.ArrayType.Index]=indices;
+        var geometry=new ArrayMesh();
+        geometry.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        var node=new MeshInstance3D {Mesh=geometry,MaterialOverride=ribbon,Position=centre,
+            VisibilityRangeEnd=340,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+        helices.Add(node);
+        AddChild(node);
+    }
+
     internal void Build(int link,Road road)
     {
         var style=NightRegion.For(link);
         neon=style.Tint.SrgbToLinear();
         secondary=style.Halo.SrgbToLinear();
+        if(TimedSection.For(link) is {Mountain:false} section)
+        {
+            foreach(double marker in new[]{section.Start,section.Finish})
+            {
+                var gate=Frame(road,marker);
+                Color hue=marker==section.Start ? new(.12f,.84f,1) : new(.72f,1,.095f);
+                foreach(int side in new[]{-1,1})
+                {
+                    Vector3 P(float x,float y)=>gate*new Vector3(side*x,y,0);
+                    Bar(P(4.1f,0),P(4.1f,4.7f),.37f,Carbon);
+                    Bar(P(3.88f,0),P(3.88f,4.4f),.075f,hue);
+                    Bar(P(3.88f,4.4f),P(2.4f,5.2f),.09f,hue);
+                    for(int i=0;i<5;i++)
+                        Bar(P(3.18f+i*.21f,4.3f-i*.11f),P(3.08f+i*.21f,4.13f-i*.11f),.072f,hue);
+                }
+                Flush(gate.Origin);
+            }
+        }
         int n=0;
-        int section=0;
+        int spanIndex=0;
+        for(double at=road.Base+330;at<road.Length-155;at+=2250)
+            Helix(road,at);
         for(double at=road.Base+124;at<road.Length-80;at+=1100)
-            Aqueduct(Frame(road,at),style.Id,section++);
+            Aqueduct(Frame(road,at),style.Id,spanIndex++);
         if(road.Length-road.Base>600)
         {
             double approach=road.Base+168;

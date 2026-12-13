@@ -14,10 +14,13 @@ public partial class RideScreen
     private readonly OptionButton quality=new(){Name="Quality",FitToLongestItem=false,FocusMode=FocusModeEnum.None};
     private readonly Control overlay=new(){Name="RideOverlay",Visible=false,MouseFilter=MouseFilterEnum.Ignore};
     private readonly HBoxContainer actions=new();
+    private Label powerUnit=null!;
+    private readonly FrameReadout diagnostics=new(){ Name="FrameReadout",Visible=false,MouseFilter=MouseFilterEnum.Ignore };
     private readonly Label[] metrics=Enumerable.Range(0,8).Select(_=>new Label()).ToArray();
     private readonly Label overlayState=new(),overlayInterval=new();
     private readonly RouteProfile nextKm=new();
     private readonly Label overlayForecast=new();
+    private readonly SectionDisplay chrono=new(){Name="SectionWatch",Visible=false,MouseFilter=MouseFilterEnum.Ignore};
     private readonly PanelContainer award=new(){Visible=false,Name="Milestone",MouseFilter=MouseFilterEnum.Ignore};
     private readonly Label awardTitle=new(){HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=MouseFilterEnum.Ignore};
     private Tween? celebration;
@@ -78,6 +81,9 @@ public partial class RideScreen
             "Qualité graphique  ·  Pour les reflets avancés, utiliser le raccourci Ultra du menu Démarrer.";
         ConfigureGraphics(forward);
         stage.AddChild(overlay);
+        Place(stage,chrono,LayoutPreset.TopLeft,24,111,286,122);
+        diagnostics.Source=circuit;
+        Place(stage,diagnostics,LayoutPreset.CenterBottom,-242,-61,484,39);
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         HBoxContainer Floating(int x,int width,Color hue)
         {
@@ -102,7 +108,9 @@ public partial class RideScreen
             col.AddThemeConstantOverride("separation",0);
             if(i==7) col.CustomMinimumSize=new(126,0);
             (i<3 ? watts : road).AddChild(col);
-            col.AddChild(Text(units[i],16,i<3 ? new("#c2d8ab") : new("#a8d7f0"),Digits));
+            var unit=Text(units[i],16,i<3 ? new("#c2d8ab") : new("#a8d7f0"),Digits);
+            if(i==0) powerUnit=unit;
+            col.AddChild(unit);
             Format(metrics[i],i==0 ? 45 : 36,i switch {0=>Lime,2=>new("#ff98a4"),3=>new("#72ecff"),_=>Paper},i==0 ? Display : Digits);
             col.AddChild(metrics[i]);
         }
@@ -161,6 +169,7 @@ public partial class RideScreen
     {
         if(enabled==immersive || pageIndex!=0) return;
         immersive=enabled;
+        chrono.Observe(displayed?.Timing,enabled);
         overlay.Visible=enabled;
         immersion.Text=enabled ? "Cockpit   Échap" : "Immersion   F11";
         mini.OffsetLeft=enabled ? -310 : -250;
@@ -207,7 +216,8 @@ public partial class RideScreen
     private void UpdateImmersion()
     {
         if(!immersive || displayed is not {} view) return;
-        metrics[0].Text=power.Text;
+        metrics[0].Text=view.Power3s?.ToString("0") ?? power.Text;
+        powerUnit.Text=view.Power3s.HasValue ? "WATTS 3 S" : "WATTS";
         metrics[1].Text=cadence.Text;
         metrics[2].Text=pulse.Text;
         metrics[3].Text=speed.Text;

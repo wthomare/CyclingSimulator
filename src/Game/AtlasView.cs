@@ -62,6 +62,28 @@ internal partial class AtlasView : Node3D
         m.SetShaderParameter("forward_dir",heading);
         m.SetShaderParameter("energy",watts);
     }
+    private SectionTiming? pacing;
+    private float fromMark,toMark;
+    private ShaderMaterial? paceRoad;
+    internal void Pace(SectionTiming? timing)
+    {
+        if(pacing==timing) return;
+        if(timing is {Phase:TimingPhase.Running, ReferenceMetres:double cursor})
+        {
+            var road=surfaces[timing.Section.Link];
+            toMark=(float)(timing.Section.Start+cursor);
+            fromMark=paceRoad==road && pacing?.ReferenceMetres is double old
+                ? (float)(timing.Section.Start+old) : (float)timing.Section.Start;
+            paceRoad=road;
+        }
+        else if(paceRoad!=null)
+        {
+            paceRoad.SetShaderParameter("pace",-100f);
+            paceRoad=null;
+        }
+        pacing=timing;
+    }
+    internal void MovePace(double phase)=>paceRoad?.SetShaderParameter("pace",Mathf.Lerp(fromMark,toMark,(float)phase));
     private Way? marked;
     private Way? current;
     private static Vector3 V(System.Numerics.Vector3 p) => new(p.X,p.Y,p.Z);
@@ -78,6 +100,15 @@ internal partial class AtlasView : Node3D
             surface.SetShaderParameter("gate_origin",GateStart(road));
             surface.SetShaderParameter("road_length",road.Length);
             surface.SetShaderParameter("climb",road.IsClimb);
+            if(TimedSection.For(i) is {} segment)
+            {
+                surface.SetShaderParameter("timing",new Vector2((float)segment.Start,(float)segment.Finish));
+                if(!road.IsClimb)
+                {
+                    Sign(road.At(segment.Start),$"CHRONO    /    {segment.Length:0} M",gate:true);
+                    Sign(road.At(segment.Finish),"ARRIVÉE",gate:true);
+                }
+            }
             surface.SetShaderParameter("entry_tunnel",NightRegion.For(i).Id is not (1 or 2 or 6) && road.Length-road.Base>600);
             monuments.Build(i,road);
             int trim=(int)Math.Ceiling(16/road.Spacing);
@@ -105,12 +136,15 @@ internal partial class AtlasView : Node3D
         }
     }
 
-    private void Sign(Station p,string text,bool summit=false)
+    private void Sign(Station p,string text,bool summit=false,bool gate=false)
     {
+        // A billboard turns through the rear camera at close range. Align the
+        // lettering with the road and put long signs above the line of sight.
         var label=new Label3D { Text=text, Font=RideStyle.Digits,FontSize=64,OutlineSize=12,
-            PixelSize=summit ? .014f : .011f, Modulate=RideStyle.Lime,OutlineModulate=RideStyle.Ink,
-            Billboard=BaseMaterial3D.BillboardModeEnum.Enabled,VisibilityRangeEnd=95,
-            Position=V(p.Centre)+Vector3.Up*(summit ? 3.5f : 1.4f)+V(p.Right)*(summit ? 0 : 3.4f) };
+            PixelSize=gate ? .009f : summit ? .011f : .008f, Modulate=RideStyle.Lime,OutlineModulate=RideStyle.Ink,
+            Basis=Basis.LookingAt(Vector3.Up.Cross(V(p.Right)),Vector3.Up),DoubleSided=false,
+            VisibilityRangeBegin=6,VisibilityRangeEnd=95,
+            Position=V(p.Centre)+Vector3.Up*(gate ? 4.65f : summit ? 3.5f : 1.6f)+V(p.Right)*(summit || gate ? 0 : 4.35f) };
         AddChild(label);
     }
 

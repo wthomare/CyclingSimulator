@@ -14,7 +14,11 @@ public partial class RideScreen
     private readonly Button[] goals=new Button[4];
     private readonly Button undoGoal=new(){Name="UndoGoal",Text="Retirer le dernier"};
     private readonly Label estimate=new(){Name="Estimate"};
-    private (Navigation,int,double)? lastEstimate;
+    private readonly HBoxContainer predictionBar=new();
+    private readonly OptionButton paceChoice=new(){Name="ForecastWatts",FitToLongestItem=false,CustomMinimumSize=new(170,0),
+        TooltipText="Effort constant simulé pour estimer le temps. Aucune commande au home trainer."};
+    private (Navigation,int,double,double,double)? lastEstimate;
+    private Task<Expedition>? routeForecast;
     private HBoxContainer stats=null!;
     private readonly Label guidance=new();
     private readonly Button cancelGoal=new() {Text="Annuler",Name="CancelGoal"};
@@ -112,7 +116,12 @@ public partial class RideScreen
         planRow.AddChild(undoGoal);
         undoGoal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(null,undo:true));
         Format(estimate,17,Paper,Digits);
-        card.AddChild(estimate);
+        card.AddChild(predictionBar);
+        predictionBar.AddChild(estimate);
+        predictionBar.AddChild(Spacer());
+        predictionBar.AddChild(paceChoice);
+        paceChoice.AddItem("Auto",0);
+        for(int w=50;w<=450;w+=10) paceChoice.AddItem($"{w} W",w);
         var rowGoals=Strip(card);
         for(int j=0;j<4;j++)
         {
@@ -137,19 +146,39 @@ public partial class RideScreen
             goals[j].SetPressedNoSignal(chosen);
         }
         cancelGoal.Disabled=path.Goal==null;
-        undoGoal.Visible=estimate.Visible=path.Goal!=null;
+        undoGoal.Visible=predictionBar.Visible=path.Goal!=null;
         if(path.Goal is int goal)
         {
             var names=path.Stops.Select(c=>RoadBook.Roads[8+c-'0'].Name).Prepend(RoadBook.Roads[goal].Name);
             guidance.Text=string.Join("   ›   ",names);
             var athlete=Volatile.Read(ref savedProfile);
-            int watts=athlete is null ? 160 : (int)Math.Round(athlete.FtpWatts*.7);
+            int automatic=athlete is null ? 160 : (int)Math.Clamp(Math.Round(athlete.FtpWatts*.7),1,3000);
+            string autoLabel=$"Auto · {automatic} W";
+            if(paceChoice.GetItemText(0)!=autoLabel) paceChoice.SetItemText(0,autoLabel);
+            int watts=paceChoice.Selected<=0 ? automatic : paceChoice.GetSelectedId();
             double kg=athlete?.MassKg ?? 75;
-            if(pageIndex==3 && lastEstimate!=(path,watts,kg))
+            double height=athlete?.HeightCm ?? 175;
+            double speed=view.Circuit.Speed;
+            if(routeForecast is {IsCompleted:true} done)
             {
-                lastEstimate=(path,watts,kg);
-                var e=Expedition.Estimate(path,watts,kg);
-                estimate.Text=$"Jusqu’au dernier sommet    {e.Metres/1000:F1} km    ·    +{e.Ascent:F0} m    ·    ≈ {(int)e.Duration.TotalHours} h {e.Duration.Minutes:00} à {watts} W";
+                routeForecast=null;
+                if(done.IsCompletedSuccessfully)
+                {
+                    var e=done.Result;
+                    string time=e.Duration==TimeSpan.MaxValue ? "Durée indisponible" :
+                        $"≈ {(int)e.Duration.TotalHours} h {e.Duration.Minutes:00}";
+                    estimate.Text=$"Dernier sommet    {e.Metres/1000:F1} km    ·    +{e.Ascent:F0} m    ·    {time}";
+                }
+                else { _=done.Exception; estimate.Text="Estimation indisponible"; }
+            }
+            if(pageIndex==3 && lastEstimate!=(path,watts,kg,height,speed) && routeForecast is null)
+            {
+                if(lastEstimate is not {} old || old.Item1.Goal!=path.Goal || old.Item1.Stops!=path.Stops ||
+                    old.Item1.Route!=path.Route || old.Item2!=watts)
+                    estimate.Text="Calcul du parcours…";
+                lastEstimate=(path,watts,kg,height,speed);
+                var token=stop.Token;
+                routeForecast=Task.Run(()=>Expedition.Estimate(path,watts,kg,height,speed,token),token);
             }
         }
         else guidance.Text="ENCHAÎNER    /    Ajouter les cols dans l’ordre souhaité";

@@ -3,6 +3,8 @@
 **/.godot/
 .vs/
 artifacts/
+__pycache__/
+*.pyc
 TestResults/
 *.user
 .env

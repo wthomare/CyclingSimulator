@@ -45,11 +45,17 @@ func shoot():
         ["rider",Vector3(2.75,1.14,1.48),Vector3(0,.855,0),37.],
         ["helmet",Vector3(.65,1.81,-.65),Vector3(0,1.487,-.305),29.,0],
         ["tail",Vector3(.28,1.68,.22),Vector3(0,1.526,-.30),26.,0],
+        ["temple",Vector3(.71,1.49,-.30),Vector3(0,1.482,-.308),27.,0],
+        ["crown",Vector3(.19,1.77,-1.02),Vector3(0,1.481,-.31),26.,0],
+        ["exhaust",Vector3(-.06,1.513,.429),Vector3(0,1.49,-.31),24.,0],
         ["bar",Vector3(.64,.863,-.446),Vector3(.19,.867,-.446),.246],
         ["profile",Vector3(2.4,.532,-.068),Vector3(0,.532,-.068),1.22],
         ["wake",Vector3(1.98,.49,.79),Vector3(0,.36,.78),34.],
         ["tops",Vector3(.018,1.306,-.318),Vector3(0,.916,-.45),40.,5],
         ["topsfront",Vector3(.024,.906,-.763),Vector3(.12,.910,-.445),31.,5],
+        ["topspad",Vector3(.057,.655,-.50),Vector3(.107,.908,-.444),32.,5],
+        ["topspair",Vector3(.146,1.077,-.899),Vector3(0,.923,-.443),28.,5],
+        ["topsarm",Vector3(.49,1.39,-.77),Vector3(.16,.967,-.405),36.,5],
         ["topsside",Vector3(.59,1.05,-.24),Vector3(.15,.915,-.428),36.,5],
         ["topsview",Vector3(0,1.53,.05),Vector3(0,.59,-2.35),70.,5],
         ["low",Vector3(.54,.835,-.535),Vector3(.19,.835,-.466),35.,-6],
@@ -57,6 +63,7 @@ func shoot():
         ["lowview",Vector3(0,1.53,.05),Vector3(0,.59,-2.35),70.,-6],
         ["lowbody",Vector3(2.05,.94,-.621),Vector3(0,.975,-.210),33.,-6],
     ]:
+        if OS.get_cmdline_user_args().has("--tops") and not shot[0].begins_with("tops"): continue
         var rider=assembly.get_child(1)
         var wake=assembly.get_node("WheelTrails")
         wake.visible=shot[0]=="wake"

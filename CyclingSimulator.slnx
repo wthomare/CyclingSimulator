@@ -3,6 +3,7 @@
   <Project Path="src/Infrastructure/CyclingSimulator.Infrastructure.csproj" />
   <Project Path="src/Game/CyclingSimulator.csproj" />
   <Project Path="tools/BleProbe/BleProbe.csproj" />
+  <Project Path="tools/Endurance/Endurance.csproj" />
   <Project Path="tests/Core.Tests/Core.Tests.csproj" />
   <Project Path="tests/Infrastructure.Tests/Infrastructure.Tests.csproj" />
   <Project Path="tools/TredictProbe/TredictProbe.csproj" />

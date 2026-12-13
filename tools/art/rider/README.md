@@ -10,6 +10,36 @@ Le modèle utilise le mètre, Y vers le haut et −Z vers l’avant. Le boîtier
 
 La reconstruction utilise l’extrait local `portrait/head.obj` et son atlas de 768 × 1 056 pixels. Les boucles d’arêtes des paupières, des lèvres, des narines et des oreilles sont conservées et subdivisées. Le générateur ajuste la nuque au col, incline le regard et applique des sourcils sur le relief de l’arcade. Pour refaire l’extraction à partir de la base hm08 et de la peau Bronze d’origine, utiliser `prepare_portrait.py` avec leurs deux chemins en arguments et Pillow dans l’environnement de création.
 
+## Casque et mouvement en 1.5.0
+
+`aero.py` interpole treize sections longitudinales. Les ponts entre les quatre entrées et les quatre sorties sont ouverts sur une doublure en retrait. Des lèvres arrondies, une arête centrale, des ailettes arrière, deux lignes rouges et la molette de réglage donnent des repères lisibles en vue arrière. La coque et les lunettes partagent le repère du crâne. Le modèle complet compte 133 230 triangles et 27 surfaces. Le [guide aéro KASK](https://www.kask.com/en-us/aero-guide.html) a servi de référence visuelle pour étudier le profil d’un casque de route. La géométrie est originale.
+
+Le clip GLB sert à vérifier les appuis de base. En course, `PelotonRider.Animate` résout directement les articulations. Les coordonnées sont en mètres. L’animation reste locale au rendu et n’intervient ni dans la vitesse du circuit ni dans les commandes du trainer.
+
+1. Deux impulsions alternées suivent la phase des pédales. Le transfert de poids déplace le bassin et précède la réponse du thorax. Le niveau d’effort module la respiration, avec une décroissance plus lente que la mise en charge.
+2. Des ressorts à amortissement critique suivent les cibles de position et d’orientation. Chaque sous-pas dure au plus 1/120 s. L’avancement est plafonné à 100 ms pour éviter un rattrapage brutal après un blocage du rendu.
+3. Chaque clavicule pivote près du sternum. Le déplacement de sa main et la charge du côté concerné modifient l’orientation. Le poignet suit la prise calculée sur le cintre. Le coude est placé par intersection de deux sphères avec une direction de flexion préférentielle. La jambe est résolue dans les trois axes, y compris lorsque le bassin oscille de côté.
+4. La base du cou reste attachée au thorax. La longueur de la nuque est fixe. Le crâne compense une partie du roulis du vélo immédiatement et le reste progressivement. Le regard anticipe la direction sur environ 1,1 s, entre 4 et 19 m, dans la limite du tronçon en cours. Les angles et amplitudes sont des choix d’animation à ajuster visuellement.
+
+La distinction entre posture du tronc et sollicitations des bras s’appuie sur des [travaux sur la posture du haut du corps](https://pubmed.ncbi.nlm.nih.gov/31718522/) et sur [l’influence de la position et de la puissance sur les membres supérieurs](https://pubmed.ncbi.nlm.nih.gov/26575861/). Le solveur constitue une approximation visuelle. Il ne reconstitue ni les forces articulaires du joueur ni une capture de ses gestes.
+
+Après import, `verify_rider.gd` teste aussi 4 200 poses à 30, 60 et 120 Hz et 2 880 poses avec balancement du vélo, prise basse, changement de cadence et roue libre. Pour reproduire la vidéo, préparer le dossier isolé de [l’essai Godot](../../../docs/VALIDATION_1_5.md), puis lancer les commandes suivantes. FFmpeg ne sert qu’à la production de l’aperçu.
+
+```powershell
+& $godot --path src/Game --rendering-method mobile --resolution 1920x1080 --script (Resolve-Path tools/art/rider/motion.gd).Path -- --ride-smoke
+ffmpeg -n -framerate 60 -i (Join-Path $dir.FullName 'body%04d.jpg') -frames:v 1440 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709' -vcodec libx264 -preset fast -crf 17 -pix_fmt yuv420p -colorspace bt709 -movflags +faststart -an (Join-Path $dir.FullName 'Cycliste.mp4')
+```
+
+Le film de 24 s utilise une caméra de démonstration et des valeurs de pente et de cadence imposées. Ajouter `--proof` après `--ride-smoke` pour produire seulement seize vues de contrôle.
+
+### Les mains sur le haut du cintre
+
+Chaque gant utilise les mêmes sommets dans les trois configurations dessinées, sur la cocotte, main ouverte et sur l’aile. `RoadArms` porte quatre cibles de déformation, deux par main. Le passage par la position ouverte permet au pouce de quitter son appui pendant le transfert. Le poignet suit le mouvement du coude et la manchette absorbe une partie de la rotation. Le haut du cintre n’impose plus une rotation de 79° et un agrandissement de 16 % à la paume.
+
+La reconstruction avec la bibliothèque standard charge `grips.obj` et les positions correspondantes de `tops.xyz` en millimètres. Après une modification de la géométrie du cintre, utiliser les dépendances de création listées plus bas, puis lancer `python tools/art/rider/prepare_tops.py` et `python tools/art/rider/build.py`. Le premier outil reprend les sections de la paume et les cinq chaînes de phalanges définies dans `prepare_gloves.py`. Il projette les appuis sur le champ de distance des cocottes et les sections convexes de la guidoline extraites du GLB. Les triangles qui traversent un angle du cintre sont subdivisés dans toutes les poses.
+
+Contrôle de la prise haute sur les sommets et les centres des faces. Le seuil de pénétration locale autorisée est de 0,8 mm dans ce modèle approché. Les zones de la paume, du pouce et des autres doigts doivent présenter chacune au moins 15 points à moins de 1 mm. Le test Godot vérifie que les deux mains s’ouvrent successivement et reviennent à leur prise. Les vues `tops`, `topspad`, `topsfront`, `topspair`, `topsside`, `topsarm` et `topsview` sont produites par `tools/art/bike/studio.gd` avec `--tops`. Les contrôles ne couvrent pas chaque collision pendant le geste.
+
 ## Appui des mains en 1.4.0
 
 La reconstruction habituelle utilise la bibliothèque standard et le gant droit déjà ajusté dans `glove.obj`. Les coordonnées de cet objet sont en millimètres, avec une profondeur positive vers l’avant. `gloves.py` le convertit, le réfléchit pour la main gauche et dessine le tissu et les renforts dans deux zones de la même texture. Les gants partagent une surface. Chaque côté dispose de quatre articulations, `Elbow`, `Cuff`, `Palm` et `Index`. Les poids des sommets relient le poignet à la paume et les bras aux épaules. `HandPlacement` sélectionne la prise selon la pente du circuit. `PelotonRider` fait passer chaque main au-dessus de la cocotte ou à l’extérieur du levier. L’index fléchit autour de sa propre articulation sur le dessus du cintre et en prise basse. Le contrôle vérifie que sa base reste attachée à la main et que le poignet se place dans l’axe de l’appui haut. Le levier reste fixe. La coque du casque comporte deux paires d’entrées d’air et cinq sorties sur un diffuseur court. Le modèle complet compte 115 138 triangles et 24 surfaces.

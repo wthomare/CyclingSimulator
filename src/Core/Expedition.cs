@@ -15,9 +15,17 @@ public readonly record struct Expedition(double Metres,double Ascent,TimeSpan Du
         throw new InvalidDataException("Guidage sans issue.");
     }
 
-    public static Expedition Estimate(Navigation start,double watts,double kg)
+    // Same forces, corners, junction braking and posture as the live simulation.
+    // Four midpoint steps per simulated second are sufficient for a planning estimate.
+    public static Expedition Estimate(Navigation start,double watts,double kg,double heightCm=175,
+        double initialSpeed=0,CancellationToken cancel=default)
     {
+        if(watts is not (>0 and <=3000)) throw new ArgumentOutOfRangeException(nameof(watts));
+        var (mass,cda)=RoadDynamics.Rider(kg,heightCm);
+        double speed=double.IsFinite(initialSpeed) ? Math.Max(0,initialSpeed) : 0;
         double metres=0,ascent=0,seconds=0;
+        const double dt=.25;
+        int count=0;
         foreach(var p in Legs(start))
         {
             var road=p.Way().Road;
@@ -25,23 +33,27 @@ public readonly record struct Expedition(double Metres,double Ascent,TimeSpan Du
             double up=road.AscentTo(end)-road.AscentTo(p.Offset);
             ascent+=p.Sign>0 ? up : road.At(end).Centre.Y-p.Height()-up;
             metres+=p.Remaining();
-            // Constant-effort cruise estimate over 100 m slices. No changes to the trainer.
-            for(double d=0;d<p.Remaining();d+=100)
+            if(double.IsInfinity(seconds)) continue;
+            var cursor=p;
+            while(cursor.Remaining()>1e-6)
             {
-                double span=Math.Min(100,p.Remaining()-d);
-                double s=p.Offset+p.Sign*d;
-                double grade=(road.At(s+p.Sign*span).Centre.Y-road.At(s).Centre.Y)/span;
-                double low=.35,high=20;
-                for(int j=0;j<10;j++)
+                if((count++ & 255)==0) cancel.ThrowIfCancellationRequested();
+                double next=Math.Min(cursor.Limit(),RoadDynamics.Step(speed,cursor.Grade()/100,.975*watts,mass,cda,dt));
+                double delta=(speed+next)*.5*dt;
+                // Insufficient power to restart or a prediction beyond a useful planning horizon.
+                if(delta<1e-8 || seconds>7*86400) { seconds=double.PositiveInfinity; break; }
+                speed=next;
+                if(delta>=cursor.Remaining())
                 {
-                    double v=(low+high)*.5;
-                    if(v*((kg+8.5)*9.81*(grade+.0035)+.196*v*v)<watts*.975) low=v;
-                    else high=v;
+                    seconds+=dt*cursor.Remaining()/delta;
+                    break;
                 }
-                seconds+=span/Math.Max(.35,Math.Min(road.CornerLimit(s,p.Sign),low));
+                seconds+=dt;
+                cursor=cursor with {Offset=cursor.Offset+cursor.Sign*delta};
             }
+            if(p.Summit()) speed=0;
         }
-        return new(metres,ascent,TimeSpan.FromSeconds(seconds));
+        return new(metres,ascent,double.IsFinite(seconds) ? TimeSpan.FromSeconds(seconds) : TimeSpan.MaxValue);
     }
 }
 

@@ -76,6 +76,19 @@ func exercise():
     await create_timer(.48).timeout
     button("Goal9").pressed.emit()
     await shot("chain")
+    var time_label=button("Estimate")
+    var watts=button("ForecastWatts")
+    var limit=Time.get_ticks_msec()+4000
+    while not time_label.text.contains("km") and Time.get_ticks_msec()<limit:
+        await create_timer(.1).timeout
+    var initial=time_label.text
+    watts.select(watts.get_item_index(310))
+    await create_timer(.8).timeout
+    if not initial.contains("km") or not time_label.text.contains("km") or initial==time_label.text or button("Cible").value==310:
+        push_error("Forecast did not update independently")
+        quit(11)
+        return
+    await shot("prediction")
     button("Depart").pressed.emit()
     await shot("climb")
     button("Nav3").pressed.emit()
