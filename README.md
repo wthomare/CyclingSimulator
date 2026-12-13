@@ -14,6 +14,16 @@ Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel
 
 ### Le vélo en détail · révision de la 1.4.0
 
+![Cadre affiné et transmission, de profil sans perspective](docs/apercus/profil-1.4.0.jpg)
+
+| Manettes et palettes | Manivelles de 172,5 mm |
+| --- | --- |
+| ![Levier et cocotte](docs/apercus/manettes-1.4.0.jpg) | ![Étoile et pédalier](docs/apercus/pedalier-1.4.0.jpg) |
+| **Selle courte à canal central** | **Rails et fixation** |
+| ![Revêtement alvéolé](docs/apercus/selle-1.4.0.jpg) | ![Rails carbone et chariot](docs/apercus/rails-1.4.0.jpg) |
+
+[Prise des cocottes](docs/apercus/prise-1.4.0.jpg) · [Vue au guidon](docs/apercus/cocottes-1.4.0.jpg)
+
 | Dérailleur initial | Nouvelle transmission |
 | --- | --- |
 | ![Premier dérailleur](docs/apercus/derailleur-avant-1.4.0.jpg) | ![Chape ajourée, galets et maillons](docs/apercus/derailleur-1.4.0.jpg) |
@@ -22,13 +32,13 @@ Les [vues du vélo](docs/apercus/velo-1.4.0.jpg) et des [chaussures](docs/apercu
 
 ### Contrôles du 13 décembre 2026
 
-Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La première 1.4.0 avait repris une sortie de la 1.0.0. La révision vélo a repris une sortie de la première 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 102 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
+Compilation sans avertissement, **123 tests .NET réussis**. Les tests incluent la physique, le pilotage simulé, la séparation des sources, les trous de mesure et les comparaisons de périodes. La révision avec cadre affiné a repris une sortie de la précédente 1.4.0 sans migration de schéma dans une installation temporaire. Le test a vérifié l’interruption, la reprise, une séance virtuelle, le bilan, la file hors ligne et la découverte BLE. Les 106 fichiers témoins ont conservé leur empreinte après réinstallation et désinstallation.
 
-Avec la nouvelle transmission, les tests Godot 4.7.2 .NET ont vérifié les 128 maillons sur 64 positions, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,699 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,685 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 242 Mio vidéo et 489 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
+Godot 4.7.2 .NET a mesuré les deux manivelles à 172,5 mm d’axe à axe dans le maillage importé. Les tests ont contrôlé les 128 maillons sur 64 positions, le tube supérieur, les manettes, la selle, les deux caméras, le contact cale–pédale et le bilan. Sur 120 images par moteur (Mobile, Compatibility et Forward+), l’écart maximal mesuré en mouvement est inférieur à 0,4 mm. Le test du modèle seul sur 97 poses donne 1,734 mm au maximum. En immersion sur RTX 4060 Ti, 1 081 images en 18 s sous Mobile Auto à 1920 × 1080, échelle 100 %, p95 de 16,696 ms pour une cible de 16,7 ms. Dernier relevé ponctuel de 243 Mio vidéo et 489 appels de dessin. Le N100 avec Arc A380 et vidéo, la tenue dans la durée et les commandes sur le Tacx physique restent à vérifier.
 
 Un lancement de `tools/routes/tour.gd` a terminé ses vérifications puis signalé une erreur native à la fermeture de Godot (signal 11). Cause non établie. La relance isolée et la fermeture Windows de l’export ont réussi. Les scénarios `tour.gd` et `tools/art/verify_ride.gd` utilisent désormais la notification de fermeture du jeu pour laisser finir le travail de la séance. Les deux ont été rejoués avec succès sur Mobile. Pour reproduire le second, définir `CYCLINGSIMULATOR_DATA_DIR` sur un répertoire neuf contenant uniquement un fichier vide `isolated-ui-test`, puis lancer Godot .NET avec `--path src/Game --resolution 1920x1080 --script <chemin absolu vers tools/art/verify_ride.gd> -- --ride-smoke`.
 
-Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · révision vélo · SHA-256 `08AEF4F8C3DFC1B6F2DBACE251A627E564565CDAE9AFE0D1A5CC860A822B605D`
+Installateur Windows x64 non signé `CyclingSimulator-1.4.0-win-x64.exe` · cadre affiné et selle courte · SHA-256 `DC06F0D147D429A056AB51A0A4DD96912CAD2BE49CA23262FC655E5D216996C1`
 
 ## 1.0.0 · La nuit des cols
 

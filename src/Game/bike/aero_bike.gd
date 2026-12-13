@@ -12,6 +12,7 @@ extends Node3D
 @onready var tension: MeshInstance3D = $Assembly/TensionPulley
 
 const PITCH := .0127
+const CRANK_LENGTH := .1725
 const LINKS := 128
 const SAMPLES := 64
 const TEETH := [50, 20, -12, 16]
@@ -100,7 +101,7 @@ func set_motion(metres: float, phase: float) -> void:
     front_wheel.rotation.x = wheel_angle
     rear_wheel.rotation.x = wheel_angle
     crank.rotation.x = -phase
-    var offset := Vector3(0, 0.17 * cos(phase), -0.17 * sin(phase))
+    var offset := Vector3(0, CRANK_LENGTH * cos(phase), -CRANK_LENGTH * sin(phase))
     right_pedal.position = Vector3(0.105, 0.31, 0) + offset
     left_pedal.position = Vector3(-0.105, 0.31, 0) - offset
     # Keep turns across a wrapped crank phase. The freehub is independent of wheel travel.

@@ -1,7 +1,8 @@
 // Mechanical parts in millimetres. Axles are parallel to +X, profiles in Y/Z.
-import {add,beam,geometry,lathe,part,tau} from './glb.mjs';
+import {add,beam,geometry,lathe,part,tau,spline} from './glb.mjs';
 
 const mm=(x,y,z)=>[x*.001,y*.001,z*.001];
+export const crankLengthMm=172.5;
 const at=(c,x,r,a)=>add(c,mm(x,r*Math.cos(a),r*Math.sin(a)));
 function turn(node,mat,c,profile,n=24){
     lathe(node,mat,c,profile.map(([x,r])=>[x*.001,r*.001]),n);
@@ -157,27 +158,110 @@ function chainLinks(){
     }
 }
 
+// One swept web per quadrant. Each closed section joins a rounded window
+// to the perimeter of the quadrant on the dished face of the chainring.
+function spider(node,c){
+    const r0=24, r1=89;
+    const window=spline([[37,-.09],[39,-.29],[49,-.41],[64,-.46],[71,-.40],[73,-.24],
+        [73,.04],[73,.28],[70,.42],[62,.43],[49,.33],[41,.22],[37,.07]],3,true);
+    for(let i=0;i<4;i++){
+        const base=i*tau/4+.06;
+        const pts=[],idx=[],uv=[];
+        const n=window.length;
+        const rows=[[1,0],[.45,0],[.14,0],[.06,-.25],[0,-1.7],[0,-5],[.09,-6],[1,-6]];
+        for(const [t,h] of rows){
+            for(let j=0;j<n;j++){
+                const [r,a]=window[j];
+                const u=(r-56)/32,v=a/(tau/8), l=Math.max(Math.abs(u),Math.abs(v));
+                const radius=r+t*((r0+r1+(r1-r0)*u/l)/2-r);
+                const angle=base+a+t*(v/l*tau/8-a)+.0036*(radius-55);
+                const depth=3+(r1-radius)*.121+h;
+                pts.push(at(c,depth,radius,angle));
+                uv.push([radius/68,angle]);
+                const k=pts.length-1, next=(j+1)%n+k-j;
+                if(k>=n)idx.push(k-n,next-n,k,next-n,next,k);
+            }
+        }
+        geometry(node,'graphite',pts,idx,uv);
+        // Sweep across the filled region between two cut-outs.
+        const a=base+tau/8;
+        const inset=(mat,x,outline,w)=>blade(node,mat,add(c,mm(x,0,0)),a,outline,w);
+        inset('carbon',7,[[25,-9],[43,-10],[72,1],[82,9],[70,14],[46,7],[28,4]],2.25);
+        inset('titanium',9.15,[[40,-7],[54,-3],[74,6],[69,6],[50,-2]],.28);
+        bolt(node,at(c,-5,55,a),4.8);
+    }
+    turn(node,'anodized',c,[[11,16],[11,25],[10,28],[7,31],[0,30],[-5,26],[-5,16]],48);
+    turn(node,'carbon',c,[[5.4,78],[4,87],[2.5,91],[-2,91],[-2,78]],96);
+    turn(node,'titanium',c,[[4.35,87],[3.9,88.25],[2,88.25],[2,87]],96);
+    turn(node,'graphite',c,[[3,90],[1.2,96],[-1.3,96],[-1.5,90]],100);
+    for(let i=0;i<4;i++){
+        // Integral supports for the small ring on the inner face.
+        blade(node,'anodized',add(c,mm(-5,0,0)),i*tau/4+.06+tau/8,
+            [[21,-9],[51,-9],[64,-4],[64,6],[52,8],[21,6]],2.6);
+    }
+}
+
+function arm(node,bb,s){
+    // Axial offset, radial station, sweep, half thickness, half width.
+    const stations=spline([[58,-22,0,2,3],[59,-19,0,6,13],[61,-12,0,9,21],
+        [62,4,0,10,25],[64,30,0,10,24],[67,51,0,9.5,20],
+        [70,85,0,9,18.3],[73,131,0,8.5,16.9],[74,crankLengthMm-9,0,8.3,16],
+        [74,crankLengthMm+1,0,8.3,15.9],[74,crankLengthMm+9,0,8,13.3],
+        [74,crankLengthMm+14,0,7.4,8.3],[74,crankLengthMm+16,0,6,2]],3);
+    // Broad forged face, two folded shoulders and a rounded pedal eye.
+    const section=[[.90,-.67],[1,-.29],[1,.29],[.93,.62],[.77,.8],[.45,.94],
+        [.18,1],[-.71,.96],[-1,.78],[-1,-.78],[-.71,-.96],[.18,-1],[.5,-.94],[.8,-.81]];
+    const point=([x,r,z,w,d],[u,v])=>add(bb,mm(s*(x+w*u),s*r,z+d*v));
+    for(let j=0;j<section.length;j++){
+        const pts=[],idx=[],uv=[];
+        for(const row of stations){
+            const k=pts.length;
+            pts.push(point(row,section[j]),point(row,section[(j+1)%section.length]));
+            uv.push([row[1]/68,0],[row[1]/68,.53]);
+            if(k)idx.push(k-2,k,k-1,k-1,k,k+1);
+        }
+        geometry(node,j===4||j===11?'anodized':'obsidian',pts,idx,uv);
+    }
+    for(const row of [stations[0],stations.at(-1)]){
+        const pts=section.map(p=>point(row,p)),idx=[];
+        for(let i=2;i<pts.length;i++)idx.push(0,i-1,i);
+        geometry(node,'graphite',row===stations[0]?pts:pts.reverse(),idx);
+    }
+    // The fixing is accessible on the non-drive side.
+    if(s<0){
+        const axis=add(bb,mm(-71,0,0));
+        boss(node,'graphite',axis,17,2.4,40);
+        beam(node,'recess',add(axis,mm(-4,0,0)),axis,.0108,.0108,40);
+        bolt(node,add(axis,mm(-3,0,0)),6,'anodized');
+    }
+    const cap=add(bb,mm(s*78,s*crankLengthMm,0));
+    boss(node,'anodized',cap,9,5.2);
+    beam(node,'titanium',cap,add(cap,mm(s*29,0,0)),.006,.005,16);
+    for(let j=0;j<3;j++){
+        const pts=[],idx=[];
+        for(const [r,v] of [[62,-4],[68,-4],[74,4],[68,4]]){
+            const y=r+9*j;
+            const k=stations.findIndex(row=>row[1]>=y);
+            const [a,b]=[stations[k-1],stations[k]];
+            const x=a[0]+a[3]+(b[0]+b[3]-a[0]-a[3])*(y-a[1])/(b[1]-a[1]);
+            pts.push(add(bb,mm(s*(x+.18),s*y,v)));
+        }
+        idx.push(0,1,2,0,2,3);
+        geometry(node,'titanium',pts,idx);
+    }
+}
+
 export function drive(frame,crank,bb,rear){
     transmissionBody(frame);
     cassette(rear);
     chainLinks();
     const c=add(bb,mm(51,0,0));
     gear(crank,c,50,82,'anodized',-.0305356);
-    gear(crank,add(bb,mm(44,0,0)),34,58,'titanium');
-    turn(crank,'carbon',c,[[2.5,78],[2.5,85],[1.7,87],[-2,87],[-2,78]],80);
-    turn(crank,'titanium',c,[[1.2,93],[1.2,95],[-1.2,95],[-1.2,93]],96);
-    boss(crank,'anodized',c,27,6,40);
-    for(let i=0;i<4;i++){
-        const a=i*tau/4+.48;
-        blade(crank,'carbon',c,a,[[13,-15],[48,-14],[86,-4],[82,21],[55,13],[15,13]],5);
-        blade(crank,'anodized',add(c,mm(5,0,0)),a,[[24,-10],[53,-8],[82,1],[81,8],[54,2]],1);
-        bolt(crank,at(c,6,72,a+.105),5.7);
-    }
-    boss(crank,'anodized',mm(65,310,0),18,2.9);
-    bolt(crank,mm(69,310,0),11);
-    plate(crank,'anodized',mm(85,310,0),[[115,-10],[164,-9],[178,-4],[177,7],[162,10],[125,9]],2.8);
-    bolt(crank,mm(89,480,0),7);
+    gear(crank,add(bb,mm(44,0,0)),34,58,'anodized');
+    spider(crank,c);
+    for(const s of [-1,1])arm(crank,bb,s);
     // Front shifter, guide plates on either side of the upper run and anchor bolts.
+    plate(frame,'graphite',mm(21,0,0),[[466,35],[460,52],[434,42],[427,24],[438,21]],8);
     plate(frame,'anodized',mm(34,0,0),[[460,15],[466,42],[441,57],[426,51],[430,19]],10);
     plate(frame,'graphite',mm(44,0,0),[[461,21],[450,19],[416,43],[422,53],[460,43]],6);
     for(const x of [40,57])

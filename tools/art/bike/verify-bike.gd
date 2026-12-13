@@ -50,6 +50,42 @@ func verify_drive(bike) -> void:
         var expected: Basis = before[i-1].rotated(Vector3.RIGHT, -.04 * 50 / teeth[i])
         check(gears[i].basis.is_equal_approx(expected), "Drive jumps on phase wrap")
 
+func verify_model(assembly: Node3D) -> void:
+    # Measure the actual end faces of both pedal spindles in the imported
+    # crank, independently of the pedal origins driven by set_motion.
+    var crank: MeshInstance3D = assembly.get_node("Crank")
+    var lower := [Vector2.INF,Vector2.INF]
+    var upper := [-Vector2.INF,-Vector2.INF]
+    for v in crank.mesh.get_faces():
+        if absf(absf(v.x) - .107) < .0001:
+            var side := int(v.x > 0)
+            lower[side] = lower[side].min(Vector2(v.y,v.z))
+            upper[side] = upper[side].max(Vector2(v.y,v.z))
+    for i in 2:
+        check(lower[i].is_finite(), "Pedal spindle missing")
+        if lower[i].is_finite():
+            var axis: Vector2 = (lower[i] + upper[i]) * .5
+            check(axis.distance_to(Vector2((i*2-1)*.1725,0)) < .0001, "Spindle centre off by more than 0.1 mm")
+            print("Spindle radius (mm) ", snapped(axis.length() * 1000, .001))
+    var cockpit: MeshInstance3D = assembly.get_node("Cockpit")
+    check(cockpit.get_aabb().end.y < .965 and cockpit.get_aabb().position.z > -.585,
+            "Control envelope too tall or too far forward")
+    var chassis: MeshInstance3D = assembly.get_node("Chassis")
+    var top := Array(chassis.mesh.get_faces()).filter(func(v): return absf(v.z+.142)<.005 and v.y>.75)
+    check(not top.is_empty() and top.all(func(v): return absf(v.x)<.018), "Top tube width")
+    # Exclude the seat post, whose bevel reaches 910.44 mm.
+    var seat := Array(chassis.mesh.get_faces()).filter(func(v): return v.y>.915 and v.z>.06)
+    check(not seat.any(func(v): return absf(v.x)<.006 and v.z>.15 and v.z<.24), "Saddle channel blocked")
+    for sign_x in [-1,1]:
+        for mount in [Vector3(.011,.93,.089),Vector3(.043,.936,.253)]:
+            mount.x *= sign_x
+            check(seat.any(func(v): return v.distance_to(mount)<.005), "Missing saddle rail mount")
+    var points := Array(cockpit.mesh.get_faces())
+    for sign_x in [-1, 1]:
+        for point in [Vector3(.187,.957,-.557), Vector3(.213,.809,-.533), Vector3(.194,.861,-.528)]:
+            point.x *= sign_x
+            check(points.any(func(v): return v.distance_to(point) < .005), "Missing hood, brake or paddle")
+
 func verify() -> void:
     var bike = load("res://bike/AeroBike.tscn").instantiate()
     root.add_child(bike)
@@ -63,10 +99,11 @@ func verify() -> void:
         check(absf(wheel.get_aabb().position.y + wheel.position.y) < 0.001, "Tyre misses road")
         check(absf(wheel.get_aabb().size.y - 0.68) < 0.001, "Unexpected wheel diameter")
     check(is_equal_approx(rear.position.z - front.position.z, 1.02), "Unexpected wheelbase")
+    verify_model(assembly)
     verify_drive(bike)
     for phase: float in [0.0, PI / 2, PI, TAU, 31.7]:
         bike.set_motion(1.7, phase)
-        var target := Vector3(0.105, 0.17 * cos(phase), -0.17 * sin(phase))
+        var target := Vector3(0.105, 0.1725 * cos(phase), -0.1725 * sin(phase))
         check(right.position.is_equal_approx(centre + target), "Right pedal contact lost")
         check(left.position.is_equal_approx(centre - target), "Left pedal contact lost")
         var crank: Node3D = assembly.get_node("Crank")
@@ -86,6 +123,6 @@ func verify() -> void:
             check(component.visible == (not first_person or component.name == &"Cockpit"),
                     "Wrong visibility for " + str(component.name))
     if not failed:
-        print("Bike passed: 64 x 128 links, 4 gears, full revolution, contact, wheelbase, coasting, camera visibility.")
+        print("Bike passed: spindles, frame, saddle, controls, 64 x 128 links, 4 gears, full revolution, contact, wheelbase, coasting, camera visibility.")
     bike.free()
     quit(1 if failed else 0)

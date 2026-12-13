@@ -85,7 +85,8 @@ public partial class PelotonRider : Node3D
             rig.SetBonePosePosition(legs[j],hip);
             // Add a small lateral knee excursion around the hip–ankle axis.
             // Undo it at the shoe to keep the cleat fixed on the pedal.
-            var pedal=new Vector3(side*.105f,.31f+side*.17f*(float)Math.Cos(phase),-side*.17f*(float)Math.Sin(phase));
+            const float crankLength = .1725f;
+            var pedal=new Vector3(side*.105f,.31f+side*crankLength*(float)Math.Cos(phase),-side*crankLength*(float)Math.Sin(phase));
             float pitch=side*.095f*(float)Math.Sin(phase)-.045f-.32f*stand;
             var ankle=pedal+new Vector3(0,.077f,.105f).Rotated(Vector3.Right,pitch);
             var axis=ankle-hip;

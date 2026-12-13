@@ -88,7 +88,7 @@ func _verify() -> void:
             if bone < 0:
                 _fail("Missing ankle")
                 return
-            var pedal := Vector3(side * .105, .31 + side * .17 * cos(turns * TAU), -side * .17 * sin(turns * TAU))
+            var pedal := Vector3(side * .105, .31 + side * .1725 * cos(turns * TAU), -side * .1725 * sin(turns * TAU))
             var actual := skeleton.get_bone_global_pose(bone) * cleat
             max_error = maxf(max_error, actual.distance_to(pedal))
     print("97 poses, both cleats, maximum pedal error ", snapped(max_error * 1000, .001), " mm.")

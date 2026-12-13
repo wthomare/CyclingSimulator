@@ -412,7 +412,8 @@ def rotate_x(p,a):
 
 def pedal_pose(side,angle):
     hip=(side*.105,1.005,.148)
-    pedal=(side*.105,.31+side*.17*cos(angle),-side*.17*sin(angle))
+    crank_length=.1725
+    pedal=(side*.105,.31+side*crank_length*cos(angle),-side*crank_length*sin(angle))
     foot_pitch=side*.095*sin(angle)-.045
     ankle=add(pedal,rotate_x((0,.077,.105),foot_pitch))
     dy,dz=sub(ankle,hip)[1:]

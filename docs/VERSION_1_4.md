@@ -4,7 +4,9 @@ Cette version réunit la physique prévue pour la 1.1, le travail graphique de l
 
 ## Révision graphique du vélo · toujours en 1.4.0
 
-Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis le dossier dont le nom se termine par **-VELO**. Le numéro affiché reste identique.
+Si tu as déjà installé la 1.4.0, ferme le jeu et lance le nouvel installateur dans le même dossier, sans désinstaller. Sur la clé, choisis **CyclingSimulator-1.4.0-VELO-FIN**. Le numéro affiché reste identique.
+
+Le cadre et la fourche ont été affinés. Les deux manivelles mesurent 172,5 mm d’axe à axe. La selle courte présente un canal central et des rails carbone. Passe en vue guidon pour vérifier les appuis des gants sur les cocottes. Les leviers et les palettes sont des détails visuels.
 
 Pour regarder le vélo, une sortie virtuelle suffit. En vue arrière, fais glisser la souris vers le côté transmission et rapproche la caméra avec la molette. Repère la chape ajourée, les deux galets et les maillons. En roue libre, une fois les pédales stabilisées, la chaîne et la cassette doivent s’arrêter tandis que la roue continue de tourner. Un double-clic recentre la caméra.
 
@@ -25,6 +27,7 @@ En cas de résistance inattendue ou d’arrêt incertain, cesse de pédaler et v
 
 | Chantier | Décision technique et résultat attendu | Vérification |
 | --- | --- | --- |
+| 1.4.0 · vélo | Les pieds suivent un cercle de rayon 172,5 mm. Les manettes, la selle et les tubes restent dans le maillage statique du vélo. | Mesure des deux axes dans le maillage, trajectoires des pédales, écart cale–pédale inférieur à 2 mm, largeur du tube supérieur, encombrement des manettes, canal et ancrages de la selle. |
 | 1.4.0 · transmission | Deux groupes de maillons réutilisent des positions précalculées. La rotation des pignons et des galets suit le pédalier. Les roues suivent la distance. | Continuité des 128 maillons sur 64 positions, passage par un tour complet, sens des galets, immobilité de la cassette en roue libre et masquage en vue guidon. |
 | 1.1 · déplacement | Intégration au point milieu à 30 Hz, inertie équivalente des roues de 1,2 kg ajoutée uniquement à l’accélération, force motrice bornée au départ à 0,45 fois le poids. Interpolation du carré des vitesses de virage entre stations. | Roue libre ralentie sur le plat, accélération en descente, départ borné, quatre sommets suivis d’une descente, sortie virtuelle de trois heures. |
 | 1.1 · pilotage | Difficulté de 0 à 100 % appliquée avant le plafond. 0 % demande une pente nulle. Le bouton d’arrêt libère le contrôle. Seul le pilote FTMS émet des commandes. | À puissance identique, la distance reste inchangée. Un second clic en cours de pilotage ne change pas le facteur. Les mesures périmées et la pause désarment le contrôle. |
