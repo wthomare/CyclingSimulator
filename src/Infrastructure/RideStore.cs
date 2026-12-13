@@ -34,7 +34,7 @@ public sealed partial class RideStore : IDisposable
             db.Open();
             using var version = Command("PRAGMA user_version");
             var schema = Convert.ToInt32(version.ExecuteScalar());
-            if (schema is < 0 or > 3) throw new InvalidDataException("Version de la base non prise en charge.");
+            if (schema is < 0 or > 4) throw new InvalidDataException("Version de la base non prise en charge.");
             using var settings = Command("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;");
             settings.ExecuteNonQuery();
             if (schema == 0)
@@ -90,6 +90,9 @@ public sealed partial class RideStore : IDisposable
                 """);
             preferences.ExecuteNonQuery();
             if (schema < 3) UpgradeTraining(folder, schema);
+            if (schema < 4) UpgradeSync(folder,schema);
+            using var interrupted=Command("UPDATE strava_transfer SET state='Réponse à vérifier' WHERE state='Envoi en cours'");
+            interrupted.ExecuteNonQuery();
         }
         catch { Dispose(); throw; }
     }
@@ -168,7 +171,7 @@ public sealed partial class RideStore : IDisposable
     }
 
     public bool Append(string id, long slot, DateTimeOffset utc, TrainerSample sample, int? bpm,
-        TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null)
+        TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null, int? stepIndex=null, int? prescribed=null)
     {
         using var cmd = Command("""
             INSERT INTO sample(ride_id,slot,utc_ms,watts,cadence,speed_kph,bpm,source,mode,target)
@@ -188,8 +191,8 @@ public sealed partial class RideStore : IDisposable
                 """, ("$id",id), ("$p",System.Text.Json.JsonSerializer.Serialize(progress)), ("$c",System.Text.Json.JsonSerializer.Serialize(circuit)));
             checkpoint.Transaction = tx;
             checkpoint.ExecuteNonQuery();
-            using var point = Command("INSERT INTO circuit_sample VALUES($id,$slot,$m,$v,$z)",
-                ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",circuit.Height()));
+            using var point = Command("INSERT INTO circuit_sample(ride_id,slot,metres,speed,elevation,step_index,prescribed) VALUES($id,$slot,$m,$v,$z,$step,$goal)",
+                ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",circuit.Height()),("$step",stepIndex),("$goal",prescribed));
             point.Transaction = tx;
             point.ExecuteNonQuery();
         }
@@ -199,9 +202,20 @@ public sealed partial class RideStore : IDisposable
 
     public void Finish(string id, DateTimeOffset utc)
     {
+        using var tx=db.BeginTransaction();
         using var cmd = Command("UPDATE ride SET finished_utc=$utc WHERE id=$id AND finished_utc IS NULL",
             ("$utc",utc.ToUnixTimeMilliseconds()), ("$id",id));
+        cmd.Transaction=tx;
         if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Activité déjà terminée.");
+        // Opt-in applies to new Bluetooth recordings only. Build the FIT later, after the ride.
+        using var auto=Command("""
+            INSERT INTO strava_transfer(ride_id,owner,state)
+            SELECT id,owner,'En attente' FROM ride CROSS JOIN strava_preference
+            WHERE id=$id AND source='Bluetooth' AND owner>0 AND EXISTS(SELECT 1 FROM sample WHERE ride_id=$id)
+            """,("$id",id));
+        auto.Transaction=tx;
+        auto.ExecuteNonQuery();
+        tx.Commit();
     }
 
     public IReadOnlyList<RideSummary> Recent()

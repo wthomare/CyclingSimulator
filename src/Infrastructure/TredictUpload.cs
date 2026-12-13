@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace CyclingSimulator.Infrastructure;
 
-public sealed record UploadResult(string State, string? RemoteId = null, TimeSpan? RetryAfter = null);
+public sealed record UploadResult(string State, string? RemoteId = null, TimeSpan? RetryAfter = null,string? UploadId=null);
 public sealed class TredictUpload(HttpClient client)
 {
     public async Task<UploadResult> Send(Transfer job, string token, CancellationToken ct)
@@ -20,6 +20,7 @@ public sealed class TredictUpload(HttpClient client)
         {
             using var response = await client.SendAsync(req,ct);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return new("Autorisation requise");
+            if(job.Attempts>=3 && ((int)response.StatusCode>=500 || (int)response.StatusCode==408)) return new("Réponse à vérifier");
             if ((int)response.StatusCode >= 500 || (int)response.StatusCode is 429 or 408)
                 return new("En attente", RetryAfter: response.Headers.RetryAfter?.Delta ??
                     (response.Headers.RetryAfter?.Date - DateTimeOffset.UtcNow));
@@ -35,7 +36,7 @@ public sealed class TredictUpload(HttpClient client)
                 return new("Synchronisée",remote);
             return new("Réponse à vérifier");
         }
-        catch (JsonException) { return new("Réponse à vérifier"); }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { return new("En attente"); }
+        catch (Exception e) when(e is JsonException or InvalidOperationException) { return new("Réponse à vérifier"); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException) { return job.Attempts<3 ? new("En attente") : new("Réponse à vérifier"); }
     }
 }

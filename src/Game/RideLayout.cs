@@ -11,7 +11,7 @@ public partial class RideScreen
     private readonly Label intervalLine=new(), nextLine=new(), linkState=new();
     private readonly RouteProfile elevation=new();
     private readonly IntervalChart workoutChart=new();
-    private readonly Button[] navigation=new Button[5];
+    private readonly Button[] navigation=new Button[6];
     private readonly Button camera=new(){Name="RideCamera",Text="Vue guidon",ToggleMode=true};
     private readonly Button setupLink=new(){Text="Choisir les capteurs"};
     private readonly HBoxContainer buttons=new(), sendRow=new();
@@ -24,11 +24,14 @@ public partial class RideScreen
     {
         if(index!=0 && immersive) SetImmersion(false);
         pageIndex=index;
+        training.Today.Visible=index==0 && displayed is {HasRide:false,Plan:null};
+        if(index==2) LoadReview();
         cockpit.Visible=index==0;
         preparation.Visible=index==1;
         journal.Visible=index==2;
         catalogue.Visible=index==3;
         performance.Visible=index==4;
+        connections.Visible=index==5;
         if(index==4) RefreshPerformance();
         for(int i=0;i<navigation.Length;i++)
         {
@@ -36,7 +39,7 @@ public partial class RideScreen
             btn.SetPressedNoSignal(i==index);
             btn.AddThemeColorOverride("font_pressed_color",Lime);
         }
-        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",4=>"Performance",_=>displayed?.Plan?.Name ?? "Sortie libre"};
+        heading.Text=index switch {1=>"Préparation",2=>"Historique",3=>"Parcours",4=>"Performance",5=>"Synchronisation",_=>displayed?.Plan?.Name ?? "Sortie libre"};
     }
     private static VBoxContainer ScrollPage(ScrollContainer scroll)
     {
@@ -84,7 +87,7 @@ public partial class RideScreen
             StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         nav.AddChild(Text("CyclingSimulator",26,Paper,Display));
         nav.AddChild(Spacer());
-        string[] names=["Cockpit","Préparation","Historique","Parcours","Performance"];
+        string[] names=["Cockpit","Préparation","Historique","Parcours","Performance","Synchro"];
         var group=new ButtonGroup();
         for(int i=0;i<names.Length;i++)
         {
@@ -106,6 +109,9 @@ public partial class RideScreen
         heading.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         heading.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         title.AddChild(heading);
+        training.Today.CustomMinimumSize=new(365,38);
+        title.AddChild(training.Today);
+        training.Today.Pressed+=()=>training.LoadToday(()=>Navigate(1));
         Format(status,17,Lime);
         title.AddChild(status);
         page.AddChild(cockpit);
@@ -115,6 +121,7 @@ public partial class RideScreen
         page.AddChild(catalogue);
         BuildCatalogue();
         BuildPerformance(page);
+        BuildConnections(page);
         var body=Strip(cockpit);
         body.SizeFlagsVertical=SizeFlags.ExpandFill;
         body.AddThemeConstantOverride("separation",16);
@@ -152,11 +159,12 @@ public partial class RideScreen
         var details=new Button {Text="Bilan détaillé et courbe de puissance"};
         recent.AddChild(details);
         details.Pressed+=()=>{ simulationStats.ButtonPressed=displayed?.Source==MeasurementSource.Virtual; Navigate(4); };
-        var export=Card(archive,"Ressenti et synchronisation");
+        var export=Card(archive,"Ressenti et synchronisation Tredict");
         export.AddChild(completed);
         completed.FitToLongestItem=false;
         export.AddChild(sendRow);
         export.AddChild(transferMessage);
+        BuildReview(archive);
         dashboardParts.Add(Separator(page));
         var footer=Strip(page);
         dashboardParts.AddRange([nav,title,controls,footer]);
@@ -328,6 +336,7 @@ public partial class RideScreen
     private void UpdateDashboard(RideView view)
     {
         static string Val(double? n,string f="0")=>n?.ToString(f) ?? "—";
+        training.Today.Visible=pageIndex==0 && !view.HasRide && view.Plan==null;
         if(pageIndex==0) heading.Text=view.Plan?.Name ?? "Sortie libre";
         power.Text=Val(view.Trainer?.Watts);
         cadence.Text=Val(view.Trainer?.CadenceRpm);

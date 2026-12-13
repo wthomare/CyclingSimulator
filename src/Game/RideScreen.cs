@@ -134,7 +134,7 @@ public partial class RideScreen : MarginContainer
         sendRow.AddChild(rpe);
         sendRow.AddChild(rate);
         sendRow.AddChild(sync);
-        completed.ItemSelected+=_=>ShowRating();
+        completed.ItemSelected+=_=>{ ShowRating();LoadReview(); };
         void Submit(bool send)
         {
             if (shownRows is null || completed.Selected<0) return;
@@ -205,11 +205,13 @@ public partial class RideScreen : MarginContainer
             Volatile.Write(ref summaries, store.Recent());
             Volatile.Write(ref completedRows,store.Finished());
             Volatile.Write(ref savedPair, store.LoadSensors());
+            Interlocked.Exchange(ref autoOwner,store.AutoOwner());
             var ride = session = new RideSession(store, TimeProvider.System, preferred);
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));
             DateTimeOffset check = DateTimeOffset.MinValue;
             Task<UploadResult>? upload=null;
             Transfer? job=null;
+            bool stravaJob=false,preferStrava=false;
             do
             {
                 bool end = closing;
@@ -217,17 +219,43 @@ public partial class RideScreen : MarginContainer
                 while (commands.TryDequeue(out var command)) command(ride, store);
                 if (upload?.IsCompleted==true && job is not null)
                 {
-                    var result=await upload;
+                    UploadResult result;
+                    try { result=await upload; }
+                    catch(Exception) { result=new("Réponse à vérifier"); }
                     var delay=result.RetryAfter ?? TimeSpan.FromSeconds(Math.Min(3600,15*Math.Pow(2,Math.Min(8,job.Attempts))));
-                    store.SetTransfer(job.Id,result,DateTimeOffset.UtcNow+delay);
+                    var retry=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds,2,86400));
+                    if(stravaJob) store.SetStrava(job.Id,result,retry);
+                    else store.SetTransfer(job.Id,result,retry);
+                    Volatile.Write(ref latestSync,$"{(stravaJob ? "Strava" : "Tredict")}    /    {result.State}    ·    {DateTime.Now:HH:mm}");
                     Volatile.Write(ref completedRows,store.Finished());
                     upload=null;
                 }
-                if (!end && upload==null && DateTimeOffset.UtcNow>=check && training.Token is {} key)
+                if (!end && !ride.View.Riding && upload==null && DateTimeOffset.UtcNow>=check)
                 {
-                    check=DateTimeOffset.UtcNow.AddSeconds(5);
-                    job=store.NextTransfer(DateTimeOffset.UtcNow);
-                    if (job is not null) upload=new TredictUpload(TrainingPanel.Http).Send(job,key,stop.Token);
+                    check=DateTimeOffset.UtcNow.AddSeconds(3);
+                    long owner=strava.Athlete;
+                    string? key=training.Token;
+                    job=null;
+                    for(int i=0;i<2 && job==null;i++)
+                    {
+                        stravaJob=i==0 ? preferStrava : !preferStrava;
+                        if(stravaJob && owner>0)
+                        {
+                            try { job=store.ClaimStrava(owner,DateTimeOffset.UtcNow); }
+                            catch(InvalidDataException)
+                            {
+                                Volatile.Write(ref transferError,"Fichier FIT indisponible pour Strava. La sortie reste sur ce PC.");
+                                Volatile.Write(ref completedRows,store.Finished());
+                            }
+                        }
+                        if(!stravaJob && key!=null) job=store.NextTransfer(DateTimeOffset.UtcNow);
+                    }
+                    if(job!=null)
+                    {
+                        preferStrava=!stravaJob;
+                        if(stravaJob) Volatile.Write(ref completedRows,store.Finished());
+                        upload=stravaJob ? strava.Send(job,owner,stop.Token) : new TredictUpload(TrainingPanel.Http).Send(job,key!,stop.Token);
+                    }
                 }
                 if (end) { ride.Pause(); return; }
                 Volatile.Write(ref snapshot, ride.View);
@@ -313,7 +341,7 @@ public partial class RideScreen : MarginContainer
         var t = TimeSpan.FromSeconds(view.Seconds);
         duration.Text = $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}";
         start.Text = view.HasRide ? "Reprendre" : "Démarrer";
-        start.Disabled = view.Riding || busy || !view.CanStart;
+        start.Disabled = view.Riding || busy || training.Preparing || !view.CanStart;
         pause.Disabled = !view.Riding;
         finish.Disabled = !view.HasRide;
         UpdateImmersion();
@@ -322,12 +350,17 @@ public partial class RideScreen : MarginContainer
         {
             string? id=records.FirstOrDefault()?.Id==shownRows?.FirstOrDefault()?.Id
                 ? shownRows?.ElementAtOrDefault(completed.Selected)?.Id : null;
+            var previous=shownRows?.ElementAtOrDefault(completed.Selected);
+            ListDeliveries(records);
             shownRows=records;
             completed.Clear();
             foreach(var item in records) completed.AddItem(item.Caption+" · "+item.Status);
             if (records.Count>0) completed.Select(Math.Max(0,records.FindIndex(r=>r.Id==id)));
-            ShowRating();
+            var current=shownRows.ElementAtOrDefault(completed.Selected);
+            if(previous?.Id!=current?.Id || previous?.Rpe!=current?.Rpe || current?.Status!="Locale") ShowRating();
+            if(pageIndex==2 && previous?.Id!=current?.Id) LoadReview();
         }
+        UpdateConnections(view);
         var selected=shownRows?.ElementAtOrDefault(completed.Selected);
         sync.Disabled=view.Riding || selected?.Status is not ("Locale" or "Autorisation requise");
         rate.Disabled=view.Riding || selected?.Status!="Locale";

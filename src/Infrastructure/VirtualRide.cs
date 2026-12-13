@@ -234,7 +234,7 @@ public class RideSession
         var erg = view.Erg;
         if (store.Append(ride.Id, slot, clock.GetUtcNow(), sample, view.Bpm,
             IsLive ? (erg?.Applied is null ? null : erg.Grade ? TrainerMode.GradePercent : TrainerMode.ErgWatts) : mode,
-            IsLive ? (erg?.Grade == true ? erg.Applied / 100.0 : erg?.Applied) : target,progress,next))
+            IsLive ? (erg?.Grade == true ? erg.Applied / 100.0 : erg?.Applied) : target,progress,next,plan==null ? null : training.Index,plan==null ? null : training.Target(plan)))
         {
             ride = ride with { LastSlot = slot, Samples = ride.Samples + 1 };
             training = progress;

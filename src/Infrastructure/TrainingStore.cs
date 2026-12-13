@@ -4,8 +4,9 @@ using Microsoft.Data.Sqlite;
 
 namespace CyclingSimulator.Infrastructure;
 
-public sealed record CompletedRide(string Id, string Caption, string Status, int? Rpe);
-public sealed record Transfer(string Id, byte[] Fit, string Name, int? Rpe, int Attempts);
+public sealed record CompletedRide(string Id, string Caption, string Status, int? Rpe,
+    string StravaState="Locale",string? StravaId=null,long? Owner=null,bool Simulated=false,string? RemoteId=null);
+public sealed record Transfer(string Id, byte[] Fit, string Name, int? Rpe, int Attempts,string? UploadId=null);
 public sealed partial class RideStore
 {
     private void UpgradeTraining(string folder, int previous)
@@ -55,20 +56,23 @@ public sealed partial class RideStore
     public List<CompletedRide> Finished()
     {
         using var cmd = Command("""
-            SELECT r.id,r.started_utc,r.source,coalesce(t.state,'Locale'),w.rpe,w.plan,w.progress,w.position
+            SELECT r.id,r.started_utc,r.source,coalesce(t.state,'Locale'),w.rpe,w.plan,w.progress,w.position,coalesce(s.state,'Locale'),s.remote_id,s.owner,t.remote_id
             FROM ride r LEFT JOIN transfer t ON t.ride_id=r.id LEFT JOIN training w ON w.ride_id=r.id
+            LEFT JOIN strava_transfer s ON s.ride_id=r.id
             WHERE r.finished_utc IS NOT NULL ORDER BY r.started_utc DESC
             """);
         using var r = cmd.ExecuteReader();
         var rows = new List<CompletedRide>();
         while (r.Read())
         {
-            string caption=$"{DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(1)).LocalDateTime:dd/MM/yyyy HH:mm} · {r.GetString(2)}";
+            string caption=$"{DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(1)).LocalDateTime:dd/MM/yyyy HH:mm} · {(r.GetString(2)=="Virtual" ? "Simulation" : r.GetString(2))}";
             if (!r.IsDBNull(7) && JsonSerializer.Deserialize<CircuitPosition>(r.GetString(7)) is {} circuit)
                 caption+=$" · {(circuit.Path is {} nav ? RoadBook.Routes[nav.Route].Name : "Anneau")} · {circuit.Metres/1000:F2} km · D+ {circuit.Ascent:F0} m";
             if (!r.IsDBNull(5) && !r.IsDBNull(6) && JsonSerializer.Deserialize<TrainingProgress>(r.GetString(6)) is {} p)
                 caption+=$" · {p.Passed}/{p.Scored} intervalles réussis";
-            rows.Add(new(r.GetString(0),caption,r.GetString(3),r.IsDBNull(4) ? null : r.GetInt32(4)));
+            rows.Add(new(r.GetString(0),caption,r.GetString(3),r.IsDBNull(4) ? null : r.GetInt32(4),
+                r.GetString(8),r.IsDBNull(9) ? null : r.GetString(9),r.IsDBNull(10) ? null : r.GetInt64(10),
+                r.GetString(2)!=nameof(MeasurementSource.Bluetooth),r.IsDBNull(11) ? null : r.GetString(11)));
         }
         return rows;
     }
@@ -89,9 +93,9 @@ public sealed partial class RideStore
         using var exists = Command("SELECT state FROM transfer WHERE ride_id=$id", ("$id",id));
         if (exists.ExecuteScalar() is string previous)
         {
-            if (previous == "Autorisation requise")
+            if (previous is "Autorisation requise" or "Envoi refusé" or "Réponse à vérifier" or "Fichier refusé")
             {
-                using var retry = Command("UPDATE transfer SET state='En attente',after_utc=0 WHERE ride_id=$id", ("$id",id));
+                using var retry = Command("UPDATE transfer SET state='En attente',after_utc=0,attempts=0 WHERE ride_id=$id", ("$id",id));
                 retry.ExecuteNonQuery();
             }
             return;

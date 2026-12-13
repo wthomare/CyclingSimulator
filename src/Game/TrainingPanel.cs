@@ -31,6 +31,65 @@ public partial class TrainingPanel : VBoxContainer
     public event Action<TrainingPlan?>? Selected;
     private Button load = null!, refresh = null!;
     private bool busy, locked;
+    internal bool Preparing { get; private set; }
+    private DateTime today,confirmedDay;
+    private EntryChoice? todayChoice;
+    private sealed record EntryChoice(TredictReadProbe.Entry Entry,bool Cached);
+    internal readonly Button Today=new(){Name="Today",Text="Séance du jour",CustomMinimumSize=new(255,38),ClipText=true};
+    internal readonly Label TodayStatus=new(){AutowrapMode=TextServer.AutowrapMode.WordSmart};
+    internal void OpenConnection()
+    {
+        if(!locked) connection.Visible=true;
+    }
+    private readonly VBoxContainer connection=new(){Visible=false};
+    private void ShowToday()
+    {
+        today=DateTime.Today;
+        var item=(confirmedDay==today ? entries : choices).FirstOrDefault(e=>e.Date.LocalDateTime.Date==today && string.IsNullOrEmpty(e.ExecutedId)
+            && !entries.Any(current=>current.Id==e.Id && (current.Revision!=e.Revision || !string.IsNullOrEmpty(current.ExecutedId))));
+        todayChoice=item==null ? null : new(item,downloaded.Contains(item));
+        Today.Text=item==null ? Token==null ? "Configurer Tredict" : "Actualiser la journée" :
+            $"Aujourd’hui   ·   {item.Name}";
+        Today.TooltipText=item==null ? "Séance du jour" : Today.Text;
+        TodayStatus.Text=item==null ? Token==null ? "Connecte Tredict dans Préparation." : "Aucune séance à préparer dans le calendrier local." :
+            $"{item.Date.LocalDateTime:HH:mm}   ·   {item.Name}"+(todayChoice!.Cached ? "   ·   hors ligne" : "");
+    }
+    internal void LoadToday(Action settingsPage)
+    {
+        if(busy || locked) return;
+        ShowToday();
+        if(Ftp<=0 && (todayChoice!=null || Token!=null))
+        {
+            settingsPage();
+            info.Text="Renseigne ta FTP dans le profil avant de préparer une séance.";
+            return;
+        }
+        if(todayChoice==null && Token!=null)
+        {
+            _=Execute(async()=>{ await FetchToday(); if(todayChoice!=null) await PrepareToday(); else settingsPage(); });
+            return;
+        }
+        if(todayChoice==null || (!todayChoice.Cached && Token==null)) { settingsPage(); OpenConnection(); return; }
+        _=Execute(PrepareToday);
+    }
+    private async Task PrepareToday()
+    {
+        if(todayChoice==null || locked) return;
+        plans.Select(4+Array.IndexOf(choices,todayChoice.Entry));
+        await Prepare();
+    }
+    private async Task FetchToday()
+    {
+        if(Token is not {} key) return;
+        var day=DateTime.Today;
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        var list=await api.Calendar(key,day,day.AddDays(1),timeout.Token);
+        confirmedDay=day;
+        entries=list.Concat(entries.Where(e=>e.Date.LocalDateTime.Date!=day)).DistinctBy(e=>e.Id).OrderBy(e=>e.Date).ToArray();
+        await Save(IO.Path.Combine(Cache,"calendar.json"),JsonSerializer.SerializeToUtf8Bytes(entries));
+        Populate();
+    }
     private static string Cache => IO.Path.Combine(Folder,"workouts");
     private static string Credential => IO.Path.Combine(Folder,"tredict-user.bin");
 
@@ -46,7 +105,6 @@ public partial class TrainingPanel : VBoxContainer
         load.Name="PrepareWorkout";
         var toggle = new Button {Text="Calendrier Tredict"};
         row.AddChild(toggle);
-        var connection = new VBoxContainer {Visible=false};
         settings.AddChild(connection);
         toggle.Pressed += () => connection.Visible = !connection.Visible;
         var auth = new HBoxContainer();
@@ -81,6 +139,8 @@ public partial class TrainingPanel : VBoxContainer
                 HttpRequestException or TaskCanceledException => "Tredict indisponible. Les séances déjà téléchargées restent accessibles.",
                 InvalidDataException => e.Message,
                 _ => "Lecture impossible. Vérifie le jeton, la date et les fichiers locaux." };
+            TodayStatus.Text=info.Text;
+            Today.TooltipText=info.Text;
         }
         catch (Exception) when (stop.IsCancellationRequested) { }
         finally { busy=false; }
@@ -98,6 +158,8 @@ public partial class TrainingPanel : VBoxContainer
             byte[] encrypted = await IO.File.ReadAllBytesAsync(Credential,stop.Token);
             var plain = await new DataProtectionProvider().UnprotectAsync(encrypted.AsBuffer()).AsTask(stop.Token);
             Volatile.Write(ref token,Encoding.UTF8.GetString(plain.ToArray()));
+            ShowToday();
+            await FetchToday();
         }
     }
     private async Task SaveToken()
@@ -109,6 +171,7 @@ public partial class TrainingPanel : VBoxContainer
         Volatile.Write(ref token,input);
         secret.Clear();
         info.Text="Jeton protégé sur ce PC.";
+        await FetchToday();
     }
     private async Task Save(string path,byte[] data)
     {
@@ -118,6 +181,8 @@ public partial class TrainingPanel : VBoxContainer
     }
     private void Populate()
     {
+        int previous=plans.Selected;
+        var selected=previous>=4 ? choices.ElementAtOrDefault(previous-4) : null;
         plans.Clear();
         plans.AddItem("Sortie libre");
         plans.AddItem("Séance locale · 3 × 10 min");
@@ -125,6 +190,9 @@ public partial class TrainingPanel : VBoxContainer
         plans.AddItem("Test FTP · rampe");
         choices=entries.Concat(downloaded).DistinctBy(e=>(e.Id,e.Revision)).ToArray();
         foreach (var e in choices) plans.AddItem($"{e.Date.LocalDateTime:dd/MM HH:mm} · {e.Name}"+(downloaded.Contains(e) ? " · hors ligne" : ""));
+        if(selected!=null && Array.IndexOf(choices,selected) is int index && index>=0) plans.Select(index+4);
+        else if(previous>=0 && previous<4) plans.Select(previous);
+        ShowToday();
     }
     private async Task Refresh()
     {
@@ -134,11 +202,18 @@ public partial class TrainingPanel : VBoxContainer
         var fetched=await api.Calendar(key,start,start.AddDays(21),stop.Token);
         await Save(IO.Path.Combine(Cache,"calendar.json"),JsonSerializer.SerializeToUtf8Bytes(fetched));
         entries=fetched;
+        confirmedDay=start<=DateTime.Today && DateTime.Today<start.AddDays(21) ? DateTime.Today : default;
         Populate();
         if (entries.Length>0) plans.Select(4);
         info.Text=$"{entries.Length} séance(s) cycliste(s). Sélectionne une séance puis prépare-la.";
     }
     private async Task Prepare()
+    {
+        Preparing=true;
+        try { await ReadPlan(); }
+        finally { Preparing=false; }
+    }
+    private async Task ReadPlan()
     {
         if (locked) return;
         int choice=plans.Selected;
@@ -160,7 +235,7 @@ public partial class TrainingPanel : VBoxContainer
                 if (Token is not {} key) { info.Text="Jeton requis pour le premier téléchargement."; return; }
                 bytes=await api.Download(key,entry.Id,stop.Token);
             }
-            plan=await Task.Run(()=>WorkoutPlanReader.Read(bytes,entry.Name,ftp),stop.Token);
+            plan=(await Task.Run(()=>WorkoutPlanReader.Read(bytes,entry.Name,ftp),stop.Token)) with {TredictId=entry.Id};
             if (!IO.File.Exists(path)) await Save(path,bytes);
             if (!downloaded.Contains(entry))
             {
@@ -181,6 +256,8 @@ public partial class TrainingPanel : VBoxContainer
     public void ShowRide(RideView view)
     {
         locked=view.HasRide;
+        if(today!=DateTime.Today) ShowToday();
+        Today.Disabled=busy || locked;
         settings.Visible=!locked;
         load.Disabled=busy;
         refresh.Disabled=busy;

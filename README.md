@@ -1,6 +1,41 @@
 # CyclingSimulator
 
-Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation Tredict facultative. CyclingSimulator est le nom de travail du projet.
+Simulateur cycliste solo pour Windows 11, avec home trainer Bluetooth ou virtuel, entraînements structurés, sauvegarde locale et synchronisation facultative avec Tredict et Strava. CyclingSimulator est le nom de travail du projet.
+
+## 0.9.0 · Du calendrier au bilan
+
+[![Séance du jour sur le cockpit nocturne](docs/apercus/today-0.9.0.jpg)](docs/VERSION_0_9.md)
+
+**[Guide pour le PC du home trainer](docs/VERSION_0_9.md)** · [Configurer Strava](https://www.strava.com/settings/api) · [Connecter ChatGPT à Tredict](https://www.tredict.com/faq/connect-chatgpt-with-tredict/)
+
+Charge la séance Tredict depuis le cockpit. Après la sortie, le bilan compare les objectifs à la puissance réelle, intervalle par intervalle. Dans cet exemple fictif, le second bloc de tempo atteint 169 W de moyenne pour 178 W demandés après ajustement. La moyenne seule masque une baisse de puissance. Seulement 66 % du temps se trouve dans la zone demandée.
+
+| Bilan des cinq intervalles | Destinations et état des envois |
+| --- | --- |
+| [![Bilan dans Godot](docs/apercus/review-0.9.0.jpg)](docs/apercus/review-0.9.0.jpg) | [![Écran de synchronisation](docs/apercus/sync-0.9.0.jpg)](docs/apercus/sync-0.9.0.jpg) |
+
+### Exigences et validations du 13 décembre 2026
+
+| Priorité | Livraison | Vérification |
+| --- | --- | --- |
+| P1 | Strava en direct, envoi FIT manuel ou automatique sur option pour les sorties Bluetooth | Retour OAuth sur le PC, état et droits, renouvellement, compte propriétaire, quota et suivi après redémarrage avec serveur simulé |
+| P2 | Tredict conserve le FIT en attente et le ressenti en notes | Réponse de doublon avec identifiant, interruption des relances ambiguës après quatre essais, relance manuelle avec le même fichier |
+| P3 | Onglet Synchro avec deux destinations indépendantes et lien vers l’activité Strava créée | Une acceptation suivie d’une interrogation après redémarrage, sans second envoi du FIT. Simulation exclue de Strava |
+| P4 | Raccourci du jour depuis le cockpit et conservation des téléchargements | Chargement hors ligne d’un FIT synthétique dans Godot, profil et FTP locaux |
+| P5 | ChatGPT accompagne la planification et l’analyse via Tredict | Lecture du calendrier par le connecteur Tredict réussie. Parcours FIT testé avec réponses simulées. Création et publication réelles à confirmer sur le compte de l’utilisateur |
+| P6 | Bilan prévu et réalisé avec intensité ajustée, temps dans la cible et données absentes | Test avec 25 secondes sans puissance et une étape interrompue. Vérification graphique de cinq étapes dont une hors cible |
+
+### Décisions techniques
+
+- Le jeu communique directement avec [Tredict](https://www.tredict.com/blog/oauth_docs/) et [Strava](https://developers.strava.com/docs/reference/#api-Uploads-createUpload). ChatGPT est facultatif et extérieur à la boucle de contrôle. Les envois démarrent hors pédalage.
+- Pour cette version personnelle, l’utilisateur autorise sa propre application [OAuth Strava](https://developers.strava.com/docs/authentication/). Windows protège les accès par utilisateur. Aucun secret partagé n’est intégré à l’exécutable. L’automatisme est désactivé par défaut. Une requête de publication interrompue avant confirmation nécessite une vérification manuelle.
+- La migration SQLite v4 sauvegarde la base v3 avant modification. Elle ajoute les deux colonnes facultatives d’étape et de cible ainsi que la file et le réglage Strava. Les anciens enregistrements incomplets restent lisibles avec leur bilan global. Le bilan s’ouvre en lecture seule et affiche douze étapes par page.
+
+Compilation sans avertissement et **108 tests .NET réussis**. Captures issues de Godot 4.7.2 .NET en 1920 × 1080 sur RTX 4060 Ti, avec données fictives. Les tests ne valident ni la régulation physique du Tacx, ni les performances de l’Arc A380, ni la publication sur les services réels.
+
+L’essai Windows isolé a repris une sortie de la 0.8.0 après sauvegarde et migration, vérifié le lancement des deux moteurs par le raccourci PowerShell, détecté trois périphériques BLE et testé la file hors ligne. Après réinstallation et désinstallation, les 91 fichiers témoins vérifiés par SHA-256 sont restés intacts.
+
+Installateur Windows x64 non signé `CyclingSimulator-0.9.0-win-x64.exe` · SHA-256 `2F0B962D8F9134E223D70263ECE5DF0AFFEA37FBDD9DBA44E6C6041B30F92E6D`
 
 ## 0.8.0 · De l’Alpe au Ventoux
 

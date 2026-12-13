@@ -21,7 +21,7 @@ public sealed partial class TredictReadProbe(HttpClient client)
         return new(calendar.Length, WorkoutFit.Inspect(await Download(token, calendar[0].Id, cancellation), cancellation));
     }
 
-    public sealed record Entry(string Id, DateTimeOffset Date, string Name, string? Revision = null);
+    public sealed record Entry(string Id, DateTimeOffset Date, string Name, string? Revision = null,string? ExecutedId=null);
 
     public async Task<Entry[]> Calendar(string token, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellation)
     {
@@ -33,7 +33,8 @@ public sealed partial class TredictReadProbe(HttpClient client)
             .Where(item => item.GetProperty("sportType").GetString() == "cycling")
             .Select(item => new Entry(item.GetProperty("id").GetString() ?? "", item.GetProperty("date").GetDateTimeOffset(),
                 item.TryGetProperty("title", out var title) ? title.GetString() ?? "Cyclisme" : "Cyclisme",
-                item.TryGetProperty("updatedAt", out var revision) ? revision.GetString() : null)).OrderBy(e => e.Date).ToArray();
+                item.TryGetProperty("updatedAt", out var revision) ? revision.GetString() : null,
+                item.TryGetProperty("executedTrainingId",out var done) ? done.GetString() : null)).OrderBy(e => e.Date).ToArray();
     }
 
     public async Task<byte[]> Download(string token, string id, CancellationToken cancellation)

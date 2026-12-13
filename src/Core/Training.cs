@@ -2,7 +2,7 @@ namespace CyclingSimulator.Core;
 
 public sealed record Interval(string Name, double Length, bool Distance, int? Watts, int? Cadence = null);
 public enum FtpTest { None, Twenty, Ramp }
-public sealed record TrainingPlan(string Name, Interval[] Steps, int Ftp, FtpTest Test = FtpTest.None)
+public sealed record TrainingPlan(string Name, Interval[] Steps, int Ftp, FtpTest Test = FtpTest.None, string? TredictId=null)
 {
     public static TrainingPlan Example(int ftp)
     {
