@@ -1,0 +1,4 @@
+interface:
+  display_name: "Décors de parcours"
+  short_description: "Créer des paysages et des silhouettes propres aux régions de CyclingSimulator."
+  default_prompt: "Utilise $cycling-environment pour ce travail dans CyclingSimulator."

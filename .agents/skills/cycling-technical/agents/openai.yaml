@@ -1,0 +1,4 @@
+interface:
+  display_name: "Matériaux et géométrie"
+  short_description: "Développer les shaders de chaussée et les lots MultiMesh de CyclingSimulator."
+  default_prompt: "Utilise $cycling-technical pour ce travail dans CyclingSimulator."

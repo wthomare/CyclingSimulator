@@ -18,6 +18,7 @@ void fragment() {
     float ticks=(1.-smoothstep(.006,.021,abs(abs(offset)-3.39)))*(1.-smoothstep(15.,70.,view_dist));
     surface+=vec3(.19,.18,.20)*(ticks+shoulder*.09*hatch);
     ALBEDO=surface;
-    ROUGHNESS=.86;
+    ROUGHNESS=clamp(.68+.19*aggregate-.16*rubber,.32,.88);
+    EMISSION=vec3(.019,.051,.084)*(.55+aggregate+grain*.25)*(.4+rubber+shoulder);
     SPECULAR=.20;
 }

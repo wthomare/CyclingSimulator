@@ -41,7 +41,8 @@ public sealed record TrainingProgress(int Index = 0, double Progress = 0, int In
 
 // A null path preserves the original 0.3.x circle for existing checkpoints.
 public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double Ascent = 0, Navigation? Path = null,
-    double ClimbWatts = 0, int ClimbSamples = 0, int? FtpAtStart = null)
+    double ClimbWatts = 0, int ClimbSamples = 0, int? FtpAtStart = null,
+    BikeKit Kit=BikeKit.Road,double PacerKmh=0,double Gap=0,double PacerSpeed=0)
 {
     public const double Radius = 110;
     public const double Length = 2 * Math.PI * Radius;
@@ -49,18 +50,36 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
     public static double Grade(double metres) => 400 / Radius * Math.Cos(metres / Radius);
     public double Slope() => Path?.Grade() ?? Grade(Metres);
     public double Height() => Path?.Height() ?? Elevation(Metres);
-    public CircuitPosition Advance(double watts, double massKg, double heightCm, bool measured=true)
+    public RoadSurface Surface() => Path is {} p ? RoadDynamics.Surface(p.Link,p.Offset) : RoadSurface.Asphalt;
+    public double AirDensity() => Path is {} p ? RoadDynamics.AirDensity(p.Height()+p.Way().Road.Datum) : 1.225;
+    public double Draft() => PacerKmh>0 && Path.HasValue ? RoadDynamics.Draft(Gap,PacerSpeed) : 0;
+    public CircuitPosition Advance(double watts, double massKg, double heightCm, bool measured=true,double rpm=80,IRoadMotor? motor=null)
     {
         var cursor=Path;
-        var (mass,cda)=RoadDynamics.Rider(massKg,heightCm);
+        var (mass,cda)=RoadDynamics.Rider(massKg,heightCm,Kit);
         measured &= double.IsFinite(watts) && watts is >=0 and <=3000;
-        double wheelPower=measured ? .975*watts : 0;
+        if(!measured) watts=0;
+        bool pacing=Path.HasValue && PacerKmh is >=5 and <=60;
+        double gap=pacing ? Gap : 0, pacer=pacing ? PacerSpeed : 0;
         double speed = double.IsFinite(Speed) ? Math.Max(0,Speed) : 0, metres = Metres, ascent = Ascent;
         for (int i = 0; i < 30; i++)
         {
-            double grade = (cursor?.Grade() ?? Grade(metres)) / 100;
-            double next=RoadDynamics.Step(speed,grade,wheelPower,mass,cda);
-            if(cursor is {} road) next=Math.Min(next,road.Limit());
+            double stand=cursor is {} road ? RidingPose.Standing(road.Grade(),rpm,watts,massKg) : 0;
+            double next=RoadDynamics.Step(speed,cursor,metres,watts,mass,cda,1d/30,Kit,
+                pacing ? RoadDynamics.Draft(gap,pacer) : 0,stand,motor);
+            if(pacing && cursor is {} lane)
+            {
+                // A soft pace target. Ease off when the rider falls behind, regroup after a pass.
+                double target=PacerKmh/3.6;
+                double desired=Math.Clamp(target,Math.Max(0,speed-.7*gap),Math.Max(0,speed+.7*(16-gap)));
+                double limit=lane.Travel(Math.Max(0,gap)).Limit(Kit);
+                if(lane.Summit() && gap>=lane.Remaining()) limit=0;
+                double updated=Math.Min(limit,pacer+Math.Clamp(desired-pacer,-3d/30,2d/30));
+                gap+=(pacer+updated-speed-next)/60;
+                // The guide waits at the top, then restarts in the downhill direction.
+                if(lane.Summit()) gap=Math.Min(gap,lane.Remaining()-(speed+next)/60-1e-5);
+                pacer=updated;
+            }
             double end = metres + (speed + next) / 60;
             if(cursor is {} before)
             {
@@ -69,6 +88,7 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
                 {
                     ascent+=Math.Max(0,before.Way().Road.At(before.Way().Road.Length).Centre.Y-before.Height());
                     next=0;
+                    if(pacing) { gap=3; pacer=0; }
                 }
                 else ascent+=Math.Max(0,after.Height()-before.Height());
                 cursor=after;
@@ -79,6 +99,6 @@ public sealed record CircuitPosition(double Metres = 0, double Speed = 0, double
         }
         bool up=cursor is { Sign:1 } c && c.Summit() && c.Offset>=c.Way().Road.Base;
         bool count=up && measured && watts>=0;
-        return new(metres,speed,ascent,cursor,up ? ClimbWatts+(count ? watts : 0) : 0,up ? ClimbSamples+(count ? 1 : 0) : 0,FtpAtStart);
+        return new(metres,speed,ascent,cursor,up ? ClimbWatts+(count ? watts : 0) : 0,up ? ClimbSamples+(count ? 1 : 0) : 0,FtpAtStart,Kit,PacerKmh,gap,pacer);
     }
 }

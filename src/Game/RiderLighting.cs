@@ -20,7 +20,8 @@ internal partial class RiderLighting : Node3D
         key.LightColor = new("#a3ddff");
         key.LightEnergy = 3.1f;
         key.SpotRange = 8;
-        key.SpotAngle = 46;
+        key.SpotAngle = 32;
+        key.ShadowCasterMask = SubjectLayer;
         key.SpotAttenuation = .95f;
         key.LightCullMask = 3;
         key.ShadowEnabled = true;
@@ -29,14 +30,14 @@ internal partial class RiderLighting : Node3D
         AddChild(key);
 
         var edge = new SpotLight3D {
-            Name = "CoolEdge", Position = new(1.4f, 1.8f, .95f), LightColor = new("#00c9ff"),
-            LightEnergy = 3.35f, SpotRange = 5, SpotAngle = 53, LightCullMask = SubjectLayer
+            Name = "CoolEdge", Position = new(1.4f, 1.8f, .95f), LightColor = new("#48c7ef"),
+            LightEnergy = 2.45f, SpotRange = 5, SpotAngle = 53, LightCullMask = SubjectLayer
         };
         Aim(edge, new(0, .85f, 0));
         AddChild(edge);
         var back=new SpotLight3D {
-            Name="AmberRim",Position=new(-1.6f,1.9f,-1.3f),LightColor=new("#ff7026"),
-            LightEnergy=6,SpotRange=4,SpotAngle=52,LightCullMask=SubjectLayer
+            Name="AmberRim",Position=new(-1.6f,1.9f,-1.3f),LightColor=new("#ff9160"),
+            LightEnergy=4.2f,SpotRange=4,SpotAngle=52,LightCullMask=SubjectLayer
         };
         Aim(back,new(0,.96f,0));
         AddChild(back);
@@ -50,7 +51,19 @@ internal partial class RiderLighting : Node3D
         Travel(0);
     }
 
-    public void Shadows(bool enabled) => key.ShadowEnabled=enabled;
+    // One dynamic map for the bike and rider only. The road receives it without
+    // drawing the entire surrounding route into the light's depth pass.
+    public void Shadows(int quality)
+    {
+        key.ShadowEnabled=quality>0;
+        key.ShadowBlur=quality==2 ? 1.15f : .76f;
+        key.SpotAngle=quality==2 ? 36 : 32;
+    }
+    internal void Daylight(float day,float storm)
+    {
+        key.LightColor=new Color("#d2e7ff").Lerp(new Color("#fff1da"),day*(1-.38f*storm));
+    }
+
     public void Tint(Color colour) => portal.LightColor=colour.Lerp(Colors.White,.36f);
 
     private static void Aim(SpotLight3D light, Vector3 target) =>

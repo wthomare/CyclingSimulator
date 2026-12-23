@@ -215,7 +215,8 @@ public partial class RideScreen : MarginContainer
             Volatile.Write(ref completedRows,store.Finished());
             Volatile.Write(ref savedPair, store.LoadSensors());
             Interlocked.Exchange(ref autoOwner,store.AutoOwner());
-            var ride = session = new RideSession(store, TimeProvider.System, preferred);
+            using var motor = new JoltRoadMotor();
+            var ride = session = new RideSession(store, TimeProvider.System, preferred, motor);
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));
             DateTimeOffset check = DateTimeOffset.MinValue;
             Task<UploadResult>? upload=null;
@@ -305,6 +306,7 @@ public partial class RideScreen : MarginContainer
         if (displayed?.Source != view.Source || (view.HasRide && displayed is { HasRide: false })) trace.Reset();
         if (view.Riding && displayed is {Riding:false}) Navigate(0);
         if (!view.HasRide && displayed is {HasRide:true}) Navigate(2);
+        if(displayed?.HasRide==true && !view.HasRide) circuit.ResetEffort();
         Announce(displayed,view);
         circuit.Pace(view.Timing);
         displayed = view;
@@ -312,7 +314,7 @@ public partial class RideScreen : MarginContainer
         training.ShowRide(view);
         circuit.ShowZone(view.WorkoutErg && view.Plan is {} active && view.Training.Target(active) is int watts
             ? watts/(double)active.Ftp : null);
-        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding,view.Trainer?.Watts ?? 0,Volatile.Read(ref savedProfile)?.MassKg ?? 75);
+        circuit.Follow(view.Circuit,view.Trainer?.CadenceRpm ?? 0,view.Riding,view.Trainer?.Watts ?? 0,Volatile.Read(ref savedProfile)?.MassKg ?? 75,!bluetooth);
         UpdateDashboard(view);
         adjustments.Visible=view.Plan is {Test:FtpTest.None};
         if (!loadedPair)

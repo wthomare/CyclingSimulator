@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform bool mountain=false;
+uniform sampler2D skyline : filter_linear,repeat_disable;
+uniform float mirror_weight=0.;
 uniform float burst=-1.;
 uniform vec3 hue : source_color=vec3(.01,.63,1.);
 uniform vec2 towards = vec2(0.);
@@ -36,6 +38,19 @@ void fragment() {
         METALLIC=.72;
         ROUGHNESS=.25;
         EMISSION=hue*(.056+spokes*.56+rail+surge*2.35);
+    }
+    float fleck=fract(52.9829*fract(dot(floor(deck*55.),vec2(.06711,.005837))));
+    float pores=(fleck-.5)*(1.-smoothstep(4.,17.,length(VERTEX)));
+    EMISSION+=mix(hue,vec3(.29,.39,.61),.65)*(.021+.038*pores);
+    ROUGHNESS+=.14*pores;
+    if(mirror_weight>0.){
+        vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+vec2(.007,.046)*pores;
+        vec3 reflection=.5*texture(skyline,uv).rgb+.25*texture(skyline,uv+vec2(.0,.009)).rgb
+            +.25*texture(skyline,uv-vec2(.0,.009)).rgb;
+        float wet=mirror_weight*(1.-smoothstep(20.,75.,length(VERTEX)));
+        ALBEDO*=1.-wet*.76;
+        ROUGHNESS-=wet*.2;
+        EMISSION+=reflection*reflection*wet*(.21+.18*pores);
     }
     vec3 delta=world-bike;
     float z=dot(delta,forward_dir);

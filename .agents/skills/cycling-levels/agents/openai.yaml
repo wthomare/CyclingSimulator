@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lecture de la route"
+  short_description: "Concevoir les enchaînements de virages, ouvrages et points de repère de CyclingSimulator."
+  default_prompt: "Utilise $cycling-levels pour ce travail dans CyclingSimulator."

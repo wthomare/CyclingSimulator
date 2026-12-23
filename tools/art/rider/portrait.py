@@ -59,7 +59,8 @@ def read_head():
         descend=.019*exp(-((y-7.345)/.057)**2)
         lift=.005*exp(-((y-7.226)/.042)**2)
         lids.append((x,y+eye*(lift-descend),z))
-    return subdivide(lids,uv,faces)
+    points,uv,faces=subdivide(lids,uv,faces)
+    return subdivide(points,uv,faces)
 
 
 def subdivide(points,uv,faces):

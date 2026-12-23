@@ -36,6 +36,10 @@ func exercise():
     await shot("cockpit")
     find("Immersion").pressed.emit()
     await shot("central")
+    var verge=find("Roadside")
+    check(verge.get_child(0).multimesh.visible_instance_count>0,"Missing road detail")
+    check(verge.get_child(1).multimesh.visible_instance_count>0,"Missing light volumes")
+    check(env.glow_hdr_threshold>=1.0,"Glow leaking into midtones")
     print("Scene ",viewport.size)
     check(viewport.size==Vector2i(1920,1080) and find("Depart").is_visible_in_tree(),"Small viewport or missing button")
     var routes=find("Routes")
@@ -56,6 +60,8 @@ func exercise():
         check(viewport.msaa_3d==i and find("NightStructures").visible==(i!=0),"Quality "+str(i))
         check(find("RearWheelBounce").visible==(i!=0) and find("FrontWheelBounce").visible==(i!=0),"Wheel lights")
         check(env.sky.sky_material.get_shader_parameter("curtains")==(i!=0),"Sky tier")
+        check(verge.visible==(i!=0),"Roadside tier")
+        check(env.volumetric_fog_enabled==(i==2 and RenderingServer.get_current_rendering_method()=="forward_plus"),"Fog tier")
         check(env.ssr_enabled==(i==2 and RenderingServer.get_current_rendering_method()=="forward_plus"),"Reflections")
     var passage=OS.get_cmdline_user_args().has("--passage")
     if passage or OS.get_cmdline_user_args().has("--auto"):
@@ -111,6 +117,9 @@ func exercise():
         var first=rider.global_position
         find("RideCamera").button_pressed=true
         var deadline=Time.get_ticks_msec()+42000
+        while rider.global_position.distance_to(first)<62 and Time.get_ticks_msec()<deadline:
+            await create_timer(.2).timeout
+        await shot("bridge")
         while rider.global_position.distance_to(first)<177 and Time.get_ticks_msec()<deadline:
             await create_timer(.2).timeout
         check(rider.global_position.distance_to(first)>=177 and not find("WheelTrails").visible,"Tunnel or first person")

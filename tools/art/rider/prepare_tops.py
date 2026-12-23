@@ -154,6 +154,15 @@ for name,p,fn in [('hood',P,distance),('top',q,clearance)]:
                           ('fingers',(r>463)&(y<916))]:
             print(area,np.count_nonzero((d<1)&mask))
             if np.count_nonzero((d<1)&mask)<15: raise ValueError(f'Missing contact at {area}')
+from join_glove import fuse
+P,F,q,release=fuse(P,F,q,release)
+# Recheck the fitted surface after fusing the webs.
+for _ in range(6):
+    d=clearance(q)
+    gradient=np.stack([clearance(q+v)-clearance(q-v) for v in np.eye(3)],axis=1)
+    q+=np.maximum(0,.14-d)[:,None]*gradient*.5
+print("Fitted tops, minimum clearance mm",clearance(q).min())
+assert clearance(q).min()>-.2
 with (here/'grips.obj').open('w',encoding='ascii') as out:
     for point in P: out.write('v %.3f %.3f %.3f\n'%tuple(point))
     for f in F: out.write('f %d %d %d\n'%tuple(f+1))

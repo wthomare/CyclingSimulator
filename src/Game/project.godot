@@ -2,9 +2,10 @@ config_version=5
 
 [application]
 config/name="CyclingSimulator"
+config/version="1.6.0"
 config/icon="res://cycling.svg"
 run/main_scene="res://Start.tscn"
-config/features=PackedStringArray("4.7", "C#", "Mobile")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=60
 
 [display]
@@ -17,9 +18,12 @@ window/stretch/mode="canvas_items"
 [dotnet]
 project/assembly_name="CyclingSimulator"
 
+[physics]
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 environment/defaults/default_clear_color=Color(0.067, 0.082, 0.11, 1)
-renderer/rendering_method="mobile"
+renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="vulkan"
 
 [debug]

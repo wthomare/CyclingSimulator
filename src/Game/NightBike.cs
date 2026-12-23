@@ -11,6 +11,27 @@ internal sealed class NightBike
     private MultiMeshInstance3D ribbons=null!, particles=null!;
     private readonly ShaderMaterial kit=new();
     internal ShaderMaterial Kit=>kit;
+    private readonly ShaderMaterial faceFinish=new();
+    private float perspiration,wetKit,mouthFree=1;
+
+    internal void RiderFinish(PelotonRider avatar,float rain,float seconds)
+    {
+        float hot=Mathf.SmoothStep(0,1,avatar.Effort*.77f+avatar.Fatigue*.46f);
+        perspiration=Mathf.MoveToward(perspiration,hot,seconds*(hot>perspiration ? .058f : .012f));
+        wetKit=Mathf.MoveToward(wetKit,rain,seconds*(rain>wetKit ? .38f : .038f));
+        var finish=new Vector2(perspiration,wetKit);
+        kit.SetShaderParameter("moisture",finish);
+        faceFinish.SetShaderParameter("moisture",finish);
+        faceFinish.SetShaderParameter("skull",avatar.HeadPose);
+        mouthFree=Mathf.MoveToward(mouthFree,avatar.Drinking ? 0 : 1,seconds*3);
+        var expression=avatar.Expression;
+        expression.Y*=mouthFree;
+        var motion=avatar.Secondary;
+        expression.Y*=1-motion.Y;
+        faceFinish.SetShaderParameter("expression",expression);
+        faceFinish.SetShaderParameter("secondary",motion);
+        kit.SetShaderParameter("secondary",motion);
+    }
     private readonly HashSet<StandardMaterial3D> threads=[];
     private Color? rimHue;
     private float speed,effort,boost,wind;
@@ -46,7 +67,11 @@ internal sealed class NightBike
         rim.Shader=GD.Load<Shader>("res://bike/turbine.gdshader");
         coat.Shader=GD.Load<Shader>("res://bike/coat.gdshader");
         SetRimEnergy();
+        faceFinish.Shader=GD.Load<Shader>("res://rider/complexion.gdshader");
         kit.Shader=GD.Load<Shader>("res://rider/race.gdshader");
+        var dermis=GD.Load<Texture2D>("res://rider/dermis.png");
+        kit.SetShaderParameter("dermis",dermis);
+        faceFinish.SetShaderParameter("dermis",dermis);
         const float lateral=.016f;
         var ring=new TorusMesh {InnerRadius=.293f,OuterRadius=.309f,Rings=96,RingSegments=8,Material=rim};
         foreach(var part in assembly.FindChildren("*","MeshInstance3D",true,false).Cast<MeshInstance3D>())
@@ -68,12 +93,31 @@ internal sealed class NightBike
                         kit.SetShaderParameter("number_plate",mat.AlbedoTexture);
                         part.SetSurfaceOverrideMaterial(i,kit);
                         break;
+                    case "Portrait / Bronze skin":
+                        faceFinish.SetShaderParameter("portrait",mat.AlbedoTexture);
+                        faceFinish.SetShaderParameter("base_tone",mat.AlbedoColor);
+                        part.SetSurfaceOverrideMaterial(i,faceFinish);
+                        break;
+                    case "Curved panoramic shield":
+                        var lens=new ShaderMaterial { Shader=GD.Load<Shader>("res://rider/shield.gdshader") };
+                        lens.SetShaderParameter("coating",mat.AlbedoTexture);
+                        part.SetSurfaceOverrideMaterial(i,lens);
+                        break;
+                    case "Glove / woven back":
+                        var glove=(StandardMaterial3D)mat.Duplicate();
+                        glove.Roughness=.6f;
+                        glove.RimEnabled=true;
+                        glove.Rim=.17f;
+                        part.SetSurfaceOverrideMaterial(i,glove);
+                        break;
                     case "Ceramic pearl helmet":
-                        mat.AlbedoColor=new("#73879d");
+                        mat=(StandardMaterial3D)mat.Duplicate();
+                        part.SetSurfaceOverrideMaterial(i,mat);
+                        mat.AlbedoColor=new("#2b4157");
                         mat.Roughness=.30f;
                         mat.ClearcoatEnabled=true;
                         mat.Clearcoat=.6f;
-                        mat.ClearcoatRoughness=.21f;
+                        mat.ClearcoatRoughness=.14f;
                         break;
                     case "lacquer":
                         part.SetSurfaceOverrideMaterial(i,coat);
@@ -95,7 +139,7 @@ internal sealed class NightBike
                 var fill=new OmniLight3D { Name=part.Name+"Bounce", OmniRange=.78f,
                     Position=assembly.ToLocal(part.GlobalPosition)+Vector3.Up*.14f,
                     LightCullMask=RiderLighting.SubjectLayer, LightColor=new("#1ee0ff"),
-                    LightEnergy=.85f, LightSpecular=.54f };
+                    LightEnergy=.53f, LightSpecular=.37f };
                 assembly.AddChild(fill);
                 bounce.Add(fill);
                 foreach(int sign in new[]{-1,1})

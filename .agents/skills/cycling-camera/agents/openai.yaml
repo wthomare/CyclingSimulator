@@ -1,0 +1,4 @@
+interface:
+  display_name: "Caméras de course"
+  short_description: "Ajuster cadrage, mouvements et transitions des caméras du simulateur cycliste."
+  default_prompt: "Utilise $cycling-camera pour ce travail dans CyclingSimulator."

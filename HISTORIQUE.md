@@ -4,6 +4,19 @@
 
 Les guides, décisions et résultats ci-dessous correspondent à chaque version au moment de sa publication.
 
+## 1.6.0 · Sillage
+
+- La simulation intègre l’aspiration, le revêtement, les virages, l’altitude, l’équipement et la posture. Le départ et les accélérations sont progressifs.
+- Le cycliste articulé change de prise, boit et se met en danseuse. Le visage, les mains et les muscles réagissent à l’effort et aux irrégularités du sol.
+- Néopolis associe quartiers, métro, canaux et lumière dynamique. Les routes de montagne alternent crêtes, falaises, bosquets et cascades. Les 28 tronçons bénéficient des nouveaux matériaux et de la météo.
+- Les réglages graphiques modulent la portée du décor, les ombres et les reflets. L’édition portable conserve les données du profil Windows.
+
+[Guide de la 1.6](docs/VERSION_1_6.md) · [Physique](docs/PHYSIQUE_16.md) · [Paysages](docs/PAYSAGES.md) · [Tests](docs/VALIDATION_1_6.md)
+
+Le contrôle depuis une copie propre a réussi avec 187 tests .NET. Les essais de démarrage, de reprise et de fin d’entraînement depuis le ZIP ont réussi sur profil isolé. Un premier import à froid a subi un arrêt natif de Godot. Le second essai sur une copie vierge a réussi dès le premier import.
+
+Archive portable Windows x64 testée de 266 971 305 octets, SHA-256 `4088409BAF6C8E946B0419C04A89E627349869F21818BE28ADB45EA7A64C38C3`.
+
 ## 1.5.0 · Chrono
 
 [![Le Lagon et ses hélices lumineuses, en immersion](docs/apercus/lagon-1.5.0.jpg)](docs/VERSION_1_5.md)

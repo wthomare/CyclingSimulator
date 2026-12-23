@@ -1,0 +1,4 @@
+interface:
+  display_name: "Validation visuelle"
+  short_description: "Vérifier les régressions graphiques de CyclingSimulator sur un paquet ou un changement de rendu."
+  default_prompt: "Utilise $cycling-visual-qa pour ce travail dans CyclingSimulator."

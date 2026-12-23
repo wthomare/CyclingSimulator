@@ -9,28 +9,74 @@ public partial class PelotonRider : Node3D
     private AnimationPlayer? _pedalling;
     private MeshInstance3D[] _body = Array.Empty<MeshInstance3D>();
     private bool _firstPerson;
+    private AnatomyMesh? anatomy;
+    private int view;
+    public Vector3 FibreState(int index)
+    {
+        var f=body.Dynamics.Fibres[index];
+        return new(f.Start.DistanceTo(f.End),f.Radius,f.Tension);
+    }
+
+    public void CycleAnatomy()
+    {
+        view=(view+1)%3;
+        anatomy??=new(this);
+        SetFirstPerson(_firstPerson);
+    }
     private double _phase;
     private Skeleton3D rig=null!;
+    private BodyRig tree=null!;
     private MeshInstance3D sleeves=null!;
     private int shoulders,pelvis,neck,head,lumbar,thoracic,cervicalMid,cervicalUpper;
     private readonly int[] blades=new int[2];
     private readonly int[] eyes=new int[2];
     internal ShaderMaterial? Fabric {get;set;}
+    internal Vector4 Expression=>torso.Expression;
+    internal Vector4 Secondary=>torso.Secondary;
     private static readonly StringName LeftLeg="left_leg",RightLeg="right_leg",Trunk="trunk";
     public Vector4 MuscleLoad(bool right)=>torso.Leg(right ? 1 : 0);
     public Vector4 RespiratoryLoad()=>torso.Breathing;
+    private readonly int[] hinges=new int[2];
     private readonly int[] humerus=new int[2];
+    private readonly int[] glutes=new int[2];
+    private readonly int[] deltoids=new int[2];
     private readonly int[] clavicles=new int[2];
-    private readonly RiderKinematics torso=new();
-    private readonly Vector3[] wristShift=new Vector3[2];
-    private readonly Quaternion[] gripRotation=[Quaternion.Identity,Quaternion.Identity];
+    private RiderBiomechanics body=new();
+    private RiderKinematics torso=>body.Torso;
+    private readonly RiderBottle bottle=new();
+    private readonly RiderPortrait face=new();
+    private static readonly StringName Airflow="airflow";
+    private float airSpeed,airPhase;
+    public float Fatigue=>torso.Fatigue;
+    public bool Drinking=>body.Support.Drinking;
+    public bool DrinkQueued=>body.Support.Pending;
+    internal float Stand=>torso.Stand;
+    public float StandingAmount=>Stand;
+    internal void Express(CyclingSimulator.Core.RideExpression motion)
+    {
+        torso.Surge=(float)motion.Surge;
+        torso.Sprint=(float)motion.Sprint;
+        torso.Impact=(float)motion.Impact;
+        torso.Stretch=Drinking ? 0 : (float)motion.Stretch;
+    }
+    internal void ResetEffort(){ body.Dispose(); body=new RiderBiomechanics(); }
+    public override void _ExitTree()=>body.Dispose();
+    public float Roll=>body.Bank;
+    internal float Bank(float target){ body.BankTarget=target; return body.Bank; }
+    public void RequestDrink()=>body.Support.Request();
+
+    internal bool EditingFace=>face.Visible;
+    internal Transform3D HeadPose=>torso.Head;
+    public void EditFace()=>face.Toggle(this);
     private readonly int[] legs=new int[6];
-    private readonly HandPlacement hands=new();
     private readonly int[] arms=new int[6];
     private readonly int[] fingers=new int[2];
-    private double leftGrip,rightGrip;
-    private float stand;
     public float Effort {get;set;}
+    internal void Drive(double watts,double kg)
+    {
+        Effort=double.IsFinite(watts) ? (float)Math.Clamp(watts/400,0,7.5) : 0;
+        torso.RiderMass=double.IsFinite(kg) ? (float)Math.Clamp(kg,25,300) : 75;
+    }
     public float Bend {get;set;}
     public bool Pedalling {get;set;}
     internal void LookAhead(Navigation? path,double speed)=>torso.LookAhead(path,speed);
@@ -41,6 +87,8 @@ public partial class PelotonRider : Node3D
         AddChild(model);
         rig=(Skeleton3D)model.FindChild("Skeleton3D",true,false);
         sleeves=(MeshInstance3D)model.FindChild("RoadArms",true,false);
+        for(int i=0;i<2;i++) hinges[i]=rig.AddBone(i==0 ? "L_Hinge" : "R_Hinge");
+        GloveMotion.Attach(sleeves,rig,hinges);
         shoulders=rig.FindBone("Shoulders");
         pelvis=rig.FindBone("Pelvis");
         neck=rig.FindBone("Neck");
@@ -49,6 +97,10 @@ public partial class PelotonRider : Node3D
         thoracic=rig.FindBone("Thoracic");
         cervicalMid=rig.FindBone("CervicalMid");
         cervicalUpper=rig.FindBone("CervicalUpper");
+        glutes[0]=rig.FindBone("L_Glute");
+        glutes[1]=rig.FindBone("R_Glute");
+        deltoids[0]=rig.FindBone("L_Deltoid");
+        deltoids[1]=rig.FindBone("R_Deltoid");
         blades[0]=rig.FindBone("L_Scapula");
         blades[1]=rig.FindBone("R_Scapula");
         eyes[0]=rig.FindBone("L_Eye");
@@ -67,7 +119,10 @@ public partial class PelotonRider : Node3D
             .Select(name => model.FindChild(name, true, false) as MeshInstance3D
                 ?? throw new InvalidOperationException($"Maillage cycliste absent : {name}."))
             .ToArray();
+        tree=new(rig);
         SetFirstPerson(_firstPerson);
+        bottle.Mount(this);
+        face.Bind(_body[2]);
         _pedalling = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer
             ?? throw new InvalidOperationException("AnimationPlayer absent du modèle cycliste.");
         _pedalling.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
@@ -85,63 +140,31 @@ public partial class PelotonRider : Node3D
 
     public void FollowBars(double grade,double speed,bool riding,bool standing,double delta)
     {
-        hands.Advance(grade,speed,riding,standing,delta);
-        if(leftGrip!=hands.Left) Reach(0,-1,(float)(leftGrip=hands.Left));
-        if(rightGrip!=hands.Right) Reach(3,1,(float)(rightGrip=hands.Right));
-    }
-
-    private void Reach(int i,int side,float travel)
-    {
-        // Joint transforms are relative to the original hood grip. Lift over
-        // the hoods for the tops and pass outside the brake lever for the drops.
-        float progress=Mathf.Abs(travel);
-        float t=progress*progress*(3-2*progress);
-        float arc=4*t*(1-t);
-        bool high=travel>0;
-        var clear=high ? new Vector3(0,.088f,.024f) : new Vector3(side*.068f,.011f,.040f);
-        var wrist=new Vector3(side*.201f,.953f,-.451f);
-        var pivot=new Vector3(side*.194f,.915f,-.505f);
-        var grip=high ? new Vector3(side*.113f,.902f,-.445f) : new Vector3(side*.201f,.814f,-.484f);
-        // Change from a hood grip to a pronated open palm over the flat wing.
-        // Both shapes share topology. Keep the glove and cuff in the same frame.
-        float open=high ? Mathf.SmoothStep(0,.40f,t) : 0;
-        float wrap=high ? Mathf.SmoothStep(.61f,1,t) : 0;
-        sleeves.SetBlendShapeValue(i/3,wrap);
-        sleeves.SetBlendShapeValue(i/3+2,open-wrap);
-        var rotation=high ? Quaternion.Identity : new Quaternion(Vector3.Up,-side*.15f*t)*new Quaternion(Vector3.Right,.28f*t);
-        var palm=pivot.Lerp(grip,t)+arc*clear-rotation*pivot;
-        rig.SetBonePoseRotation(arms[i+2],rotation);
-        rig.SetBonePosePosition(arms[i+2],palm);
-
-        // The finger follows the brake blade on the drops. The tops use
-        // the sculpted shape of each finger, including the opposing thumb.
-        var knuckle=new Vector3(side*.211f,.937f,-.530f);
-        var bend=high ? Quaternion.Identity : rotation*new Quaternion(Vector3.Right,-.43f*t);
-        var fingerScale=high ? Vector3.One : Vector3.One.Lerp(new(.96f,.86f,.76f),t);
-        int finger=fingers[i/3];
-        rig.SetBonePoseScale(finger,fingerScale);
-        rig.SetBonePoseRotation(finger,bend);
-        rig.SetBonePosePosition(finger,palm+rotation*knuckle-bend*(knuckle*fingerScale));
-        var shift=palm+rotation*wrist-wrist;
-        gripRotation[i/3]=rotation;
-        wristShift[i/3]=shift;
+        airSpeed=riding ? Mathf.Clamp((float)speed,0,30) : 0;
+        bool rest=torso.Stretch>.18f && !standing && Math.Abs(grade)<1 && !Drinking && !DrinkQueued;
+        body.Support.Observe(rest ? 2.1 : grade,speed,riding,standing,Bend,Effort,!_firstPerson,delta);
     }
 
     private void PlaceBone(int bone,Transform3D transform,Vector3 bind=default)
     {
-        rig.SetBonePosePosition(bone,transform*bind);
-        rig.SetBonePoseRotation(bone,transform.Basis.GetRotationQuaternion());
+        tree.Set(bone,transform,bind);
     }
 
     public void Animate(double phase,double standing,double aerodynamic,double delta)
     {
         // The procedural pose supplies all leg and spine tracks itself.
         _phase=phase;
-        torso.Advance(phase,standing,aerodynamic,delta,Effort,Bend,Pedalling,(float)leftGrip,(float)rightGrip);
-        stand=torso.Stand;
+        float dt=(float)Math.Clamp(delta,0,.1);
+        body.Advance(new(phase,standing,aerodynamic,Effort,Bend,Pedalling,delta));
+        bottle.Apply(body.Bottle);
+        if(view!=0 && !_firstPerson) anatomy?.Update(body,view==2);
+        airPhase=(airPhase+dt*(6+1.6f*airSpeed))%(Mathf.Tau*25);
+        Fabric?.SetShaderParameter(Airflow,new Vector2(Mathf.SmoothStep(2,17,airSpeed),airPhase));
         Fabric?.SetShaderParameter(LeftLeg,torso.Leg(0));
         Fabric?.SetShaderParameter(RightLeg,torso.Leg(1));
         Fabric?.SetShaderParameter(Trunk,torso.Breathing);
+        Fabric?.SetShaderParameter("left_arm",body.Dynamics.ArmLoad(0));
+        Fabric?.SetShaderParameter("right_arm",body.Dynamics.ArmLoad(1));
         PlaceBone(pelvis,torso.Pelvis);
         PlaceBone(lumbar,torso.Lumbar);
         PlaceBone(thoracic,torso.Thoracic);
@@ -153,37 +176,33 @@ public partial class PelotonRider : Node3D
         for(int j=0;j<6;j+=3)
         {
             int side=j==0 ? -1 : 1;
-            PlaceBone(blades[j/3],torso.Blade(j/3));
             PlaceBone(eyes[j/3],torso.Eye(side));
-            var (clavicle,arm,forearm)=torso.Arm(side,wristShift[j/3]);
-            PlaceBone(clavicles[j/3],clavicle);
-            PlaceBone(humerus[j/3],arm);
-            PlaceBone(arms[j],forearm);
-            // Blend the gauntlet into the forearm about the wrist joint.
-            // The hand remains fixed to the bar while the elbow can flex.
-            var wrist=new Vector3(side*.201f,.953f,-.451f);
-            var cuff=gripRotation[j/3].Slerp(forearm.Basis.GetRotationQuaternion(),.70f);
-            rig.SetBonePoseRotation(arms[j+1],cuff);
-            rig.SetBonePosePosition(arms[j+1],wrist+wristShift[j/3]-cuff*wrist);
-            var hip=torso.Pelvis*new Vector3(side*.105f,1.005f,.148f);
-            rig.SetBonePosePosition(legs[j],hip);
-            // Add a small lateral knee excursion around the hip–ankle axis.
-            // Undo it at the shoe to keep the cleat fixed on the pedal.
-            const float crankLength = .1725f;
-            var pedal=new Vector3(side*.105f,.31f+side*crankLength*(float)Math.Cos(phase),-side*crankLength*(float)Math.Sin(phase));
-            float pitch=side*.095f*(float)Math.Sin(phase)-.045f-.32f*stand;
-            var ankle=pedal+new Vector3(0,.077f,.105f).Rotated(Vector3.Right,pitch);
-            var axis=ankle-hip;
-            float bend=Mathf.Sqrt(Mathf.Max(0,.417f*.417f-axis.LengthSquared()*.25f));
-            var knee=hip+axis*.5f+new Vector3(0,-axis.Z,axis.Y).Normalized()*bend;
-            // A lateral hip shift makes a sagittal-plane solve insufficient.
-            // Align each rigid segment in 3D before applying the common twist.
-            var thigh=new Quaternion(new Vector3(0,-.8f,-.6f),(knee-hip).Normalized());
-            var shin=new Quaternion(new Vector3(0,-.95f,Mathf.Sqrt(1-.95f*.95f)),(ankle-knee).Normalized());
-            var twist=new Quaternion(axis.Normalized(),side*(.018f+.025f*stand)*(.5f+.5f*side*(float)Math.Cos(phase)));
-            rig.SetBonePoseRotation(legs[j],twist*thigh);
-            rig.SetBonePoseRotation(legs[j+1],thigh.Inverse()*shin);
-            rig.SetBonePoseRotation(legs[j+2],shin.Inverse()*twist.Inverse()*new Quaternion(Vector3.Right,pitch+.045f));
+            int index=j/3;
+            var arm=body.Arm(index);
+            var hand=arm.Hand;
+            PlaceBone(clavicles[index],arm.Clavicle);
+            PlaceBone(blades[index],arm.Scapula);
+            PlaceBone(deltoids[index],arm.Deltoid);
+            PlaceBone(hinges[index],arm.Hinge);
+            PlaceBone(humerus[index],arm.Upper);
+            PlaceBone(arms[j],arm.Forearm);
+            PlaceBone(arms[j+1],arm.Cuff);
+            PlaceBone(arms[j+2],hand.Palm);
+            rig.SetBonePoseScale(fingers[index],hand.FingerScale);
+            PlaceBone(fingers[index],hand.Index);
+            sleeves.SetBlendShapeValue(index,hand.Wrap);
+            sleeves.SetBlendShapeValue(index+2,hand.Open);
+            GloveMotion.Flex(sleeves,index,hand,body.Support.Reach,body.Dynamics);
+            var leg=body.Leg(index);
+            // The broad proximal fibres follow the pelvis while the distal
+            // attachment turns with the femur. Compression lifts the fabric.
+            var pivot=new Vector3(.105f*side,1.005f,.148f);
+            var fibres=torso.Pelvis.Basis.Slerp(new Basis(leg.Thigh),.19f+.05f*torso.Stand);
+            var lift=torso.Pelvis.Basis*new Vector3(side*.003f,.009f,-.004f)*torso.Leg(index).Y;
+            PlaceBone(glutes[index],new Transform3D(fibres,leg.Hip+lift-fibres*pivot));
+            PlaceBone(legs[j],new Transform3D(new Basis(leg.Thigh),leg.Hip));
+            rig.SetBonePoseRotation(legs[j+1],leg.Shin);
+            rig.SetBonePoseRotation(legs[j+2],leg.Shoe);
         }
     }
 
@@ -191,6 +210,8 @@ public partial class PelotonRider : Node3D
     {
         _firstPerson = enabled;
         foreach (var mesh in _body)
-            mesh.Visible = !enabled;
+            mesh.Visible = !enabled && view==0;
+        sleeves.Visible=enabled || view==0;
+        anatomy?.Show(!enabled && view!=0);
     }
 }

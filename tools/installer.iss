@@ -1,4 +1,4 @@
-#if PREPROCVER != EncodeVer(6,7,3,0)
+﻿#if PREPROCVER != EncodeVer(6,7,3,0)
   #error Inno Setup 6.7.3 required
 #endif
 #ifndef StageDir
@@ -7,8 +7,8 @@
 [Setup]
 AppId={{077D0A9B-3C55-4A90-9604-C0F2AE60ECCE}
 AppName=CyclingSimulator
-AppVersion=1.5.0
-VersionInfoVersion=1.5.0.0
+AppVersion=1.6.0
+VersionInfoVersion=1.6.0.0
 DefaultDirName={autopf}\CyclingSimulator
 DefaultGroupName=CyclingSimulator
 ArchitecturesAllowed=x64compatible
@@ -17,7 +17,7 @@ MinVersion=10.0.22000
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
 OutputDir=..\artifacts
-OutputBaseFilename=CyclingSimulator-1.5.0-win-x64
+OutputBaseFilename=CyclingSimulator-1.6.0-win-x64
 Compression=lzma2/fast
 SolidCompression=yes
 SetupIconFile={#StageDir}\CyclingSimulator.ico

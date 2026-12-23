@@ -1,5 +1,11 @@
 # Cycliste de route
 
+## Gants 1.8.3
+
+Pour régénérer les données des gants, utiliser Python 3.11 avec NumPy, SciPy, scikit-image et manifold3d 4.0.0. Exécuter dans l’ordre `prepare_tops.py`, `bottle_grip.py`, puis `build.py`. Les fichiers grips.obj, tops.xyz et bottle.xyz sont synchronisés et versionnés. Le dernier script seul suffit pour reconstruire le GLB à partir de ces fichiers. Aucun de ces outils ne tourne pendant le jeu.
+
+La fusion booléenne assemble les six volumes de chaque main avant la découpe des UV. Le solveur local et global ajuste le gant autour de la prise, puis le jeu recalcule les repères internes des doigts. Pour tester une modification, réimporter le GLB et lancer les tests Godot du script de construction.
+
 Le fichier `src/Game/rider/peloton.glb` contient le cycliste, son casque, ses lunettes, son maillot, ses gants, son cuissard et ses chaussures. Le corps, la tête et le cou proviennent du maillage anatomique MakeHuman hm08 sous CC0. L’atlas de peau provient de la texture Bronze de Margaret Toigo sous CC0. Les vêtements, les accessoires, les yeux, les sourcils et le cycle de pédalage ont été dessinés pour ce projet. Le jeu charge directement la scène importée par Godot. Python 3 sert uniquement à reconstruire la source graphique.
 
 ```powershell
@@ -18,7 +24,7 @@ Le test `_check_nape` compare le profil médian des cheveux à celui de la peau 
 
 Pour les cinq cadrages rapprochés, utiliser `tools/art/bike/studio.gd` avec `--ride-smoke --nape` dans le même environnement isolé que le film ci-dessous. Avec `tools/art/rider/motion.gd`, cette option produit 480 images sur 8 secondes. Utiliser un dossier vide pour chaque prise et ajuster `-frames:v` à 480.
 
-`aero.py` interpole treize sections longitudinales. Les ponts entre les quatre entrées et les quatre sorties sont ouverts sur une doublure en retrait. Des lèvres arrondies, une arête centrale, des ailettes arrière, deux lignes rouges et la molette de réglage donnent des repères lisibles en vue arrière. La coque et les lunettes partagent le repère du crâne. Le modèle complet compte 133 512 triangles et 27 surfaces. Le [guide aéro KASK](https://www.kask.com/en-us/aero-guide.html) a servi de référence visuelle pour étudier le profil d’un casque de route. La géométrie est originale.
+`aero.py` interpole treize sections longitudinales. Les ponts entre les quatre entrées et les quatre sorties sont ouverts sur une doublure en retrait. Des lèvres arrondies, une arête centrale, des ailettes arrière, deux lignes rouges et la molette de réglage donnent des repères lisibles en vue arrière. La coque et les lunettes partagent le repère du crâne. Le modèle complet compte 331 604 triangles et 27 surfaces. Le [guide aéro KASK](https://www.kask.com/en-us/aero-guide.html) a servi de référence visuelle pour étudier le profil d’un casque de route. La géométrie est originale.
 
 Le clip GLB sert à vérifier les appuis de base. En course, `PelotonRider.Animate` résout directement les articulations. Les coordonnées sont en mètres. L’animation reste locale au rendu et n’intervient ni dans la vitesse du circuit ni dans les commandes du trainer.
 

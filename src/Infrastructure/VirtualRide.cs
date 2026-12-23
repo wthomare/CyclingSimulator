@@ -34,8 +34,10 @@ public class RideSession
     private SectionWatch? watch;
     private readonly ThreeSecondPower shortPower=new();
 
-    public RideSession(RideStore store, TimeProvider clock, MeasurementSource preferred)
+    private readonly IRoadMotor? motor;
+    public RideSession(RideStore store, TimeProvider clock, MeasurementSource preferred,IRoadMotor? motor=null)
     {
+        this.motor=motor;
         this.store = store;
         this.clock = clock;
         trainer = new(clock);
@@ -43,7 +45,7 @@ public class RideSession
         trainer.Connect();
         ride = store.OpenRide();
         if (ride is not null) (plan,training,circuit) = store.LoadTraining(ride.Id);
-        circuit=circuit with { Speed=0 };
+        circuit=circuit with { Speed=0,PacerSpeed=0 };
         athlete = store.LoadProfile();
         source = ride?.Source ?? preferred;
         status = ride is null ? "Prêt" : "Sortie retrouvée · en pause";
@@ -63,10 +65,17 @@ public class RideSession
         workoutErg = !IsLive && next is not null;
     }
 
+    public void ConfigureBike(BikeKit kit,double pacerKmh)
+    {
+        if(ride is not null || !Enum.IsDefined(kit)) return;
+        double pace=pacerKmh is >=5 and <=60 ? pacerKmh : 0;
+        circuit=circuit with {Kit=kit,PacerKmh=pace,Gap=pace>0 ? 3 : 0,PacerSpeed=0};
+    }
+
     public void SelectRoute(int route)
     {
         if(ride is null && (uint)route<RoadBook.Routes.Count)
-            circuit=new(Path:Navigation.Start(route));
+            circuit=new(Path:Navigation.Start(route),Kit:circuit.Kit,PacerKmh:circuit.PacerKmh,Gap:circuit.Gap);
     }
 
     public void GuideTo(int? goal,bool append=false,bool undo=false)
@@ -91,7 +100,7 @@ public class RideSession
     {
         if(ride is null || circuit.Path is not {} path) return;
         watch?.Interrupt();
-        circuit=circuit with { Path=path.Turn(), Speed=0,ClimbWatts=0,ClimbSamples=0 };
+        circuit=circuit with { Path=path.Turn(), Speed=0,Gap=circuit.PacerKmh>0 ? 3 : 0,PacerSpeed=0,ClimbWatts=0,ClimbSamples=0 };
         if(feed?.Erg.Grade==true) feed.SetGrade(0);
         store.SavePosition(ride.Id,circuit);
     }
@@ -142,10 +151,11 @@ public class RideSession
             if (ride is null)
             {
                 athlete = store.LoadProfile();
-                circuit = new(Path:circuit.Path ?? Navigation.Start(0),FtpAtStart:plan?.Ftp ?? athlete?.FtpWatts);
+                circuit = new(Path:circuit.Path ?? Navigation.Start(0),FtpAtStart:plan?.Ftp ?? athlete?.FtpWatts,
+                    Kit:circuit.Kit,PacerKmh:circuit.PacerKmh,Gap:circuit.PacerKmh>0 ? 3 : 0);
                 ride = store.Start(clock.GetUtcNow(), source, plan,circuit);
             }
-            if(plan is null && watch==null) watch=new(store.Records(source));
+            if(plan is null && watch==null && circuit.PacerKmh==0) watch=new(store.Records(source));
             FollowTarget();
         }
         catch { trainer.Pause(); throw; }
@@ -171,7 +181,7 @@ public class RideSession
         watch?.Interrupt();
         trainer.Pause();
         stoppedPedalling = null;
-        circuit = circuit with { Speed=0 };
+        circuit = circuit with { Speed=0,PacerSpeed=0 };
         feed?.Recording(false);
         if (IsLive) workoutErg = false;
         liveRunning = false;
@@ -201,7 +211,8 @@ public class RideSession
         finishedSeconds = ride.Samples;
         ride = null;
         watch=null;
-        circuit=new(Path:Navigation.Start(circuit.Path?.Route ?? 0));
+        circuit=new(Path:Navigation.Start(circuit.Path?.Route ?? 0),Kit:circuit.Kit,
+            PacerKmh:circuit.PacerKmh,Gap:circuit.PacerKmh>0 ? 3 : 0);
         plan = null;
         training = new();
         workoutErg = false;
@@ -242,7 +253,7 @@ public class RideSession
         if (ride is null || !view.Riding || view.Trainer is not {} sample) return;
         long slot = initialSlot + (long)clock.GetElapsedTime(resumedAt).TotalSeconds;
         if (slot <= ride.LastSlot) return;
-        var next = circuit.Advance(sample.Watts ?? 0,athlete?.MassKg ?? 75,athlete?.HeightCm ?? 175,sample.Watts.HasValue);
+        var next = circuit.Advance(sample.Watts ?? 0,athlete?.MassKg ?? 75,athlete?.HeightCm ?? 175,sample.Watts.HasValue,sample.CadenceRpm ?? 0,motor);
         var progress = plan == null ? training : training.Advance(plan,next.Metres - circuit.Metres,sample.Watts);
         var erg = view.Erg;
         if(slot!=ride.LastSlot+1) watch?.Interrupt();

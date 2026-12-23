@@ -1,4 +1,4 @@
-# Exercises only a new temporary, current-user installation.
+﻿# Exercises only a new temporary, current-user installation.
 [CmdletBinding()]
 param([string]$PreviousInstaller)
 $ErrorActionPreference = 'Stop'
@@ -24,14 +24,14 @@ function Invoke-Smoke([string]$program, [string[]]$options) {
     if ($run.ExitCode -ne 0) { throw "Smoke test failed ($($run.ExitCode))." }
 }
 $flags = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',('/DIR="' + $targetDir + '"'))
-$installer = Join-Path $parentDir 'CyclingSimulator-1.5.0-win-x64.exe'
+$installer = Join-Path $parentDir 'CyclingSimulator-1.6.0-win-x64.exe'
 $app = Join-Path $targetDir 'CyclingSimulator.exe'
 $upgradeData = $null
 if ($PreviousInstaller) {
     Invoke-Smoke (Resolve-Path -LiteralPath $PreviousInstaller).Path $flags
     Verify-Witnesses
     $previousVersion = (Get-Item -LiteralPath $PreviousInstaller).VersionInfo.ProductVersion.Trim()
-    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1','0.3.0','0.3.1','0.3.2','0.3.3','0.3.4','0.4.0','0.4.1','0.5.0','0.5.1','0.8.0','0.9.0','1.0.0','1.4.0','1.5.0')) {
+    if ($previousVersion -in @('0.1.0','0.2.0','0.2.1','0.3.0','0.3.1','0.3.2','0.3.3','0.3.4','0.4.0','0.4.1','0.5.0','0.5.1','0.8.0','0.9.0','1.0.0','1.4.0','1.5.0','1.6.0','1.6.1','1.7.0','1.7.1','1.8.0')) {
         $upgradeData = Join-Path $parentDir ('migration-smoke-' + [guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $upgradeData
         $null = New-Item -ItemType File -Path (Join-Path $upgradeData 'isolated-ui-test')
@@ -61,10 +61,10 @@ if ($upgradeData) {
         if (!(Test-Path -LiteralPath (Join-Path $upgradeData 'ride-finished'))) { throw 'Previous activity recovery failed.' }
         $backupFilter = if ($previousVersion -eq '0.1.0') { 'activities-before-v2-*.sqlite3' }
             elseif ($previousVersion -in @('0.2.0','0.2.1')) { 'activities-before-v3-*.sqlite3' }
-            elseif ($previousVersion -in @('0.9.0','1.0.0','1.4.0','1.5.0')) { 'activities-before-v5-*.sqlite3' }
+            elseif ($previousVersion -in @('0.9.0','1.0.0','1.4.0','1.5.0','1.6.0','1.6.1','1.7.0','1.7.1','1.8.0')) { 'activities-before-v5-*.sqlite3' }
             else { 'activities-before-v4-*.sqlite3' }
         $backup = @(Get-ChildItem -LiteralPath $upgradeData -File -Filter $backupFilter)
-        if ($previousVersion -eq '1.5.0') {
+        if ($previousVersion -in @('1.5.0','1.6.0','1.6.1','1.7.0','1.7.1','1.8.0')) {
             if ($backup.Count -ne 0) { throw 'Unexpected migration of schema v5.' }
         } else {
             if ($backup.Count -ne 1) { throw 'Missing migration backup.' }
@@ -100,7 +100,7 @@ Invoke-Smoke $link.TargetPath @($benchArgs)
 $reports = @(Get-ChildItem -LiteralPath $checkDir -Filter 'rendu-*.json' -File | Where-Object LastWriteTime -ge $rendererStart)
 if ($reports.Count -ne 1) { throw 'Missing or ambiguous renderer smoke report.' }
 $measurements = (Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json).runs
-if (($measurements.renderer -join ',') -ne 'mobile,gl_compatibility') { throw 'Both renderer passes must finish.' }
+if (($measurements.renderer -join ',') -ne 'mobile,forward_plus') { throw 'Both renderer passes must finish.' }
 Write-Output 'Installed PowerShell shortcut resolved both renderers without -Executable.'
 & (Join-Path $targetDir 'tools\BleProbe\BleProbe.exe') --radio
 if ($LASTEXITCODE) { throw 'Installed BLE probe failed.' }

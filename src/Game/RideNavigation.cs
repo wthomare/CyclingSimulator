@@ -26,7 +26,7 @@ public partial class RideScreen
         int i=0;
         foreach(var route in RoadBook.Routes)
         {
-            routeMenu.AddItem($"{++i:00}    {route.Name}    ·    {route.Length/1000:F1} km");
+            routeMenu.AddItem($"{++i:00}    {route.Name}{(route.Links[0] is 11 or 26 ? " · Cristal" : "")}    ·    {route.Length/1000:F1} km");
         }
         routeMenu.ItemSelected+=index=>commands.Enqueue((ride,_)=>ride.SelectRoute((int)index));
         card.AddChild(routeMenu);
@@ -108,7 +108,10 @@ public partial class RideScreen
         int choice=(int)k.Keycode-(int)Key.Key1;
         if(k.Keycode==Key.F11 || (immersive && k.Keycode==Key.Escape)) SetImmersion(!immersive);
         else if(k.Keycode==Key.F3) diagnostics.Visible=!diagnostics.Visible;
+        else if(k.Keycode==Key.F4) circuit.CycleAnatomy();
         else if(k.Keycode==Key.U) Reverse();
+        else if(k.Keycode==Key.B) circuit.Drink();
+        else if(k.Keycode==Key.V) circuit.EditFace();
         else if(fork.Visible && choice>=0 && choice<exits.Length) Pick(choice);
         else return;
         GetViewport().SetInputAsHandled();
@@ -118,6 +121,7 @@ public partial class RideScreen
     {
         chrono.Observe(view.Timing,immersive);
         var pos=view.Circuit;
+        ShowPhysics(view);
         slope.Text=pos.Slope().ToString("+0.0;−0.0;0");
         elevation.Observe(pos);
         navigation[3].Disabled=pos.Path==null;

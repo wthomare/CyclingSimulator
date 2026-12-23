@@ -27,7 +27,7 @@ $rows = @()
 $recommendation = 'Mesure incomplete'
 try {
     for ($pass = 1; $pass -le $Passes; $pass++) {
-        $methods = if ($pass % 2 -eq 1) { 'mobile','gl_compatibility' } else { 'gl_compatibility','mobile' }
+        $methods = if ($pass % 2 -eq 1) { 'mobile','forward_plus' } else { 'forward_plus','mobile' }
         foreach ($method in $methods) {
             $id = [guid]::NewGuid().ToString('N')
             Write-Host "Passage $pass/$Passes - $method (65 s)"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aspect du cycliste"
+  short_description: "Affiner les matières et le volume du cycliste dans CyclingSimulator."
+  default_prompt: "Utilise $cycling-character pour ce travail dans CyclingSimulator."

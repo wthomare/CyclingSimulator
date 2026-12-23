@@ -1,0 +1,4 @@
+interface:
+  display_name: "CyclingSimulator – Design néon"
+  short_description: "Concevoir les parcours, le HUD et les effets néon"
+  default_prompt: "Utilise $cycling-neon pour améliorer la lisibilité et la direction artistique de CyclingSimulator."

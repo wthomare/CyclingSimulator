@@ -150,10 +150,20 @@ public partial class RideScreen
         effort.AddChild(Text("Difficulté de la pente",18,Paper));
         effort.AddChild(difficulty);
         effort.AddChild(Text("Tacx uniquement  ·  ±2 % max",16,Muted));
+        BuildBikeOptions(fields);
         var session=Card(fields,"Entraînement");
         session.AddChild(training);
         Card(fields,"Profil cycliste").AddChild(profile);
         BuildStyle(fields);
+        var climate=Strip(Card(fields,"Ciel et météo"));
+        var solar=new OptionButton{Name="SolarMode"};
+        foreach(string name in new[]{"Cycle · 24 min","Aube","Jour","Nuit"}) solar.AddItem(name);
+        solar.ItemSelected+=i=>circuit.SolarMode=(int)i;
+        climate.AddChild(solar);
+        var weather=new OptionButton{Name="WeatherMode"};
+        foreach(string name in new[]{"Météo variable","Temps sec","Pluie / neige"}) weather.AddItem(name);
+        weather.ItemSelected+=i=>circuit.WeatherMode=(int)i;
+        climate.AddChild(weather);
         var guide=new VBoxContainer {CustomMinimumSize=new(360,0)};
         configRow.AddChild(guide);
         BuildRouteMenu(guide);
@@ -261,6 +271,7 @@ public partial class RideScreen
         BuildGuidance(stage,top);
         stage.AddChild(camera);
         BuildImmersion(stage);
+        BuildPhysicsDisplay(stage);
         camera.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         camera.OffsetLeft=-150;camera.OffsetRight=-20;camera.OffsetTop=20;camera.OffsetBottom=57;
         camera.AddThemeStyleboxOverride("normal",Box(new("#161b26ce"),14));
@@ -355,7 +366,8 @@ public partial class RideScreen
         shortPower.Text=view.Power3s is double avg
             ? $"3 s   {avg:0} W"+(mass is >0 ? $"\n{avg/mass.Value:0.00} W/kg" : "")
             : "3 s   —";
-        cadence.Text=Val(view.Trainer?.CadenceRpm);
+        cadence.Text=view.Source==MeasurementSource.Virtual && view.Trainer!=null
+            ? Val(view.Riding ? circuit.DisplayCadence : 0) : Val(view.Trainer?.CadenceRpm);
         pulse.Text=Val(view.Bpm);
         speed.Text=Val(view.Circuit.Speed*3.6,"0.0");
         trainerSpeed.Text=Val(view.Trainer?.SpeedKph,"0.0");

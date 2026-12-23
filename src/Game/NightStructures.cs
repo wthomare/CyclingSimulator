@@ -11,11 +11,14 @@ internal partial class NightStructures : Node3D
     private readonly List<MultiMeshInstance3D> landmarks=[];
     private readonly List<MeshInstance3D> helices=[];
     private ShaderMaterial ribbon=null!;
-    internal void Detail(int tier)
+    internal void Detail(SceneryRange range)
     {
-        foreach(var group in spans) group.VisibilityRangeEnd=tier switch {0=>300,2=>1150,_=>720};
-        foreach(var group in landmarks) group.VisibilityRangeEnd=tier switch {0=>320,2=>1300,_=>850};
-        foreach(var group in helices) group.VisibilityRangeEnd=tier==2 ? 520 : 340;
+        foreach(var group in spans) group.VisibilityRangeEnd=range.Cascade;
+        foreach(var group in landmarks) group.VisibilityRangeEnd=range.Landmark;
+        foreach(var group in helices) group.VisibilityRangeEnd=range.Helix;
+        ((ShaderMaterial)beam.Material).SetShaderParameter("reach",range.Landmark);
+        ((ShaderMaterial)streams.Material).SetShaderParameter("reach",range.Cascade);
+        ribbon.SetShaderParameter("reach",range.Helix);
     }
     private readonly List<(Transform3D Pose, Color Tint)> pieces=new(540);
     private static readonly Color Carbon=new(.023f,.057f,.102f,0);
@@ -372,7 +375,7 @@ internal partial class NightStructures : Node3D
         for(double at=road.Base+330;at<road.Length-155;at+=2250)
             Helix(road,at);
         for(double at=road.Base+124;at<road.Length-80;at+=1100)
-            Aqueduct(Frame(road,at),style.Id,spanIndex++);
+            if(link is not (0 or 4) || at>600) Aqueduct(Frame(road,at),style.Id,spanIndex++);
         if(road.Length-road.Base>600)
         {
             double approach=road.Base+168;
@@ -383,6 +386,7 @@ internal partial class NightStructures : Node3D
         for(double at=road.Base+78;at<road.Length-150;at+=750,n++)
         {
             var pose=Frame(road,at);
+            if(link is 0 or 4 && n==0) continue;
             if(n%3==0)
             {
                 if(link>=24) Gallery(link,road,at);
@@ -462,7 +466,7 @@ internal partial class NightStructures : Node3D
             batch.SetInstanceTransform(i,pose);
             batch.SetInstanceColor(i,tint);
         }
-        var group=new MultiMeshInstance3D { Multimesh=batch,Position=centre,VisibilityRangeEnd=850,
+        var group=new MultiMeshInstance3D { Multimesh=batch,Position=centre,Layers=CityWeather.Skyline,VisibilityRangeEnd=850,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
         landmarks.Add(group);
         AddChild(group);

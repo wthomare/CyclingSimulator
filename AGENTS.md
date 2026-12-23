@@ -4,7 +4,7 @@ Construire un simulateur cycliste solo Windows 11, selon les spécifications de 
 
 ## Règles impératives
 - Monolithe modulaire C# / Godot 4 .NET ; logique métier indépendante du moteur graphique. Choisir et verrouiller les versions compatibles après un spike technique.
-- Cible réelle : Intel N100, 16 Go RAM, Arc A380 6 Go, 1080p 60 FPS, avec vidéo sur un second écran.
+- Cible réelle : Intel Core i5-12400F, 32 Go DDR5, Arc A380 6 Go, 1080p 60 FPS, avec vidéo sur un second écran.
 - Priorité absolue : valider BLE Tacx Flux 2 et ceinture Decathlon avant la 3D. Ne jamais supposer que FTMS est disponible.
 - Aucun serveur, Python, Docker, compte cloud ou LLM obligatoire à l'exécution.
 - Ne jamais coupler la commande de résistance au rendu. Un seul propriétaire du canal de commande du trainer ; arrêt/pause sûrs, limites matérielles, surveillance de données périmées, reconnexion sans reprise brutale.

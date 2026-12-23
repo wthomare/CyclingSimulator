@@ -2,16 +2,22 @@
 
 Simulateur cycliste solo pour Windows 11. Pars en sortie libre, enchaîne deux cols ou suis une séance d’intervalles sur ton home trainer Bluetooth. Le **mode virtuel** permet d’explorer toutes les routes sans capteur ni compte.
 
-[![Le Lagon de nuit, en vue immersive](docs/apercus/lagon-1.5.0.jpg)](docs/apercus/lagon-1.5.0.jpg)
+[![Néopolis sur l’Estuaire](docs/apercus/neopolis-2.2.jpg)](docs/apercus/neopolis-2.2.jpg)
+
+**Version 1.6 · Sillage** — [Guide de la version](docs/VERSION_1_6.md) · [Le cycliste et les paysages](docs/PAYSAGES.md) · [Physique et coefficients](docs/PHYSIQUE_16.md) · [Contrôles](docs/VALIDATION_1_6.md)
+
+Depuis la 1.5, le cycliste change d’appui, se met en danseuse et prend son bidon. Les revêtements, l’altitude et la posture modifient l’effort. Les 28 tronçons partagent un cycle jour/nuit, une météo dynamique et des paysages adaptés au relief.
+
+[![Le Tourmalet sous la neige](docs/apercus/tourmalet-1.6.jpg)](docs/apercus/tourmalet-1.6.jpg)
 
 ## Premier kilomètre
 
-1. Lance l’installateur Windows x64 `CyclingSimulator-1.5.0-win-x64.exe`. Pour une mise à jour, ferme le jeu et garde le dossier d’installation habituel.
+1. Ferme le jeu, extrais `CyclingSimulator-1.6.0-portable-win-x64.zip` dans un nouveau dossier et ouvre `CyclingSimulator.exe`. Les données restent dans le profil Windows.
 2. Dans **Préparation**, choisis le home trainer virtuel et une sortie libre. Dans **Parcours**, sélectionne **Les Salines**.
 3. Règle la puissance virtuelle à **220 W** et démarre. Le premier secteur commence après 200 m. Passe sous le portique, roule un kilomètre et termine la sortie pour enregistrer ta référence.
 4. Repars à une autre puissance. Un chevron doré indique la position de ton meilleur passage quand il est devant toi. Les chronos virtuels et Bluetooth sont classés séparément.
 
-[Guide de démarrage et essai avec le Tacx](docs/VERSION_1_5.md) · [Compiler depuis les sources](#compiler-depuis-les-sources)
+[Nouveautés et commandes 1.6](docs/VERSION_1_6.md) · [Détail des appuis](docs/CORPS.md) · [Guide de démarrage et essai avec le Tacx](docs/VERSION_1_5.md) · [Compiler depuis les sources](#compiler-depuis-les-sources)
 
 ## Carte du monde
 
@@ -79,6 +85,7 @@ Depuis la racine du dépôt, lance dans PowerShell la commande qui correspond à
 | Commande | Résultat |
 | --- | --- |
 | `.\tools\build.ps1` | Restauration, compilation et tests |
+| `.\tools\build.ps1 -Portable` | Archive autonome pour Windows x64 dans `artifacts/` |
 | `.\tools\build.ps1 -Package` | Export Windows x64 et installateur dans `artifacts/` |
 | `.\tools\test-install.ps1` | Vérification de l’installation et de la conservation des données sur un poste équipé du Bluetooth LE |
 

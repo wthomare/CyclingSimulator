@@ -36,6 +36,31 @@ public class ExpeditionTests
     }
 
     [Fact]
+    public void SlideBackOnlyOnShallowDescentsAndReturnThroughHooks()
+    {
+        var hands=new HandPlacement();
+        void Ride(double grade,int frames)
+        {
+            for(int i=0;i<frames;i++)
+            {
+                var old=(hands.LeftTail,hands.RightTail);
+                hands.Advance(grade,12,true,false,1d/60);
+                Assert.True(hands.LeftTail==old.LeftTail || hands.RightTail==old.RightTail);
+                if(hands.LeftTail>0 || hands.RightTail>0)
+                    Assert.Equal((-1d,-1d),(hands.Left,hands.Right));
+            }
+        }
+        Ride(-3,200);
+        Assert.Equal((1d,1d),(hands.LeftTail,hands.RightTail));
+        Ride(-6,110);
+        Assert.Equal((0d,0d),(hands.LeftTail,hands.RightTail));
+        Ride(-3,120);
+        Ride(4,280);
+        Assert.Equal((1d,1d),(hands.Left,hands.Right));
+        Assert.Equal((0d,0d),(hands.LeftTail,hands.RightTail));
+    }
+
+    [Fact]
     public void HandsFollowSustainedGradesOneAtATime()
     {
         var hands=new HandPlacement();

@@ -26,12 +26,42 @@ internal partial class AtlasView : Node3D
     }
     private int litRoad=-1;
     private ShaderMaterial? litDeck;
-    internal void Detail(int level)
+    private readonly List<MeshInstance3D> tiles=[],portals=[];
+    private readonly Roadside roadside=new();
+    private readonly Landscapes regions=new();
+    private readonly Neopolis city=new();
+    internal readonly CityWeather Weather=new();
+    private SceneryRange? activeRange;
+    internal void Detail(SceneryRange range,bool advanced)
     {
-        bool enabled=level!=0;
-        monuments.Detail(Math.Max(0,level));
-        monuments.Visible=enabled;
-        foreach(var material in surfaces) material.SetShaderParameter("structures",enabled);
+        roadside.Configure(range.Tier,advanced);
+        city.Visible=range.Structures;
+        city.Detail(advanced);
+        Weather.Configure(advanced,range.Tier);
+        if(litRoad>=0) regions.Follow(lastCentre,range.Tier,litRoad);
+        if(activeRange==range) return;
+        activeRange=range;
+        foreach(var tile in tiles) tile.VisibilityRangeEnd=range.Road;
+        foreach(var gate in portals) gate.VisibilityRangeEnd=range.Portal;
+        monuments.Detail(range);
+        monuments.Visible=range.Structures;
+        foreach(var material in surfaces)
+        {
+            material.SetShaderParameter("structures",range.Structures);
+            material.SetShaderParameter("circuitry",range.Tier>0);
+        }
+    }
+    private readonly Glacier glacier=new(){Name="Cristal"};
+    internal Vector3 DistrictLight(Camera3D camera)=>Neopolis.Grade(city.ToLocal(camera.GlobalPosition).X);
+    internal void Climate(float day,float storm)
+    {
+        if(litRoad<0) return;
+        var climate=new Vector2(day,storm);
+        surfaces[litRoad].SetShaderParameter("climate",climate);
+        litDeck?.SetShaderParameter("climate",climate);
+        glacier.Climate(day);
+        regions.Climate(climate);
+        if(regions.Salt || litRoad is 0 or 3 or 4 or 7) city.Climate(climate);
     }
     internal void Wheels(Color colour)
     {
@@ -39,8 +69,34 @@ internal partial class AtlasView : Node3D
         foreach(var material in surfaces) material.SetShaderParameter("wheel_glow",new Vector3(glow.R,glow.G,glow.B));
     }
 
+    private Vector3 lastCentre;
     internal void Illuminate(Navigation path,Vector3 centre,Vector3 heading,float watts)
     {
+        lastCentre=centre;
+        regions.Follow(centre,activeRange?.Tier ?? 1,path.Link);
+        roadside.Follow(path);
+        glacier.Follow(path,activeRange?.Tier ?? 1);
+        double s=path.Offset;
+        float cover=0;
+        if(path.Link==0)
+        {
+            double at=s<500 ? 168 : 828;
+            cover=Mathf.SmoothStep(0,1,(float)Math.Min(s-at+3,at+68-s)/3);
+        }
+        if(path.Link is 0 or 3)
+        {
+            double at=path.Link==3 ? s-path.Way().Road.Length : s;
+            double gap=at<0 ? Math.Abs(at-Neopolis.Arrival) :
+                Math.Min(Math.Abs(at-104),Math.Min(Math.Abs(at-471),Math.Abs(at-715)));
+            cover=Math.Max(cover,.86f*(1-Mathf.SmoothStep(0,1,(float)(gap-1.6)/2)));
+        }
+        if(path.Link is 11 or 26)
+        {
+            double at=s-path.Way().Road.Base;
+            double gap=Math.Min(Math.Abs(at-202),Math.Abs(at-862-2250*Math.Max(0,Math.Round((at-862)/2250))));
+            cover=Mathf.SmoothStep(0,1,(float)(34-gap)/4);
+        }
+        Weather.Shelter(cover);
         int link=path.Link;
         var way=path.Way();
         int node=path.Remaining()<40 ? way.End : way.Road.Length-path.Remaining()<40 ? way.Reverse.End : -1;
@@ -56,6 +112,7 @@ internal partial class AtlasView : Node3D
         {
             if(litRoad>=0) surfaces[litRoad].SetShaderParameter("bike",new Vector3(0,-5000,0));
             litRoad=link;
+            regions.Palette(NightRegion.For(link).Tint);
         }
         var m=surfaces[link];
         m.SetShaderParameter("bike",centre);
@@ -91,12 +148,24 @@ internal partial class AtlasView : Node3D
     {
         var shader=GD.Load<Shader>("res://atlas.gdshader");
         var portal=GD.Load<ArrayMesh>("res://portal.obj");
+        var relief=GD.Load<Texture2D>("res://road_relief.png");
+        var traces=GD.Load<Texture2D>("res://road_traces.png");
         AddChild(monuments);
+        AddChild(roadside);
+        AddChild(city);
+        AddChild(regions);
+        regions.Sea(city.Water);
+        AddChild(Weather);
+        AddChild(glacier);
         for(int i=0;i<surfaces.Length;i++)
         {
             var road=RoadBook.Roads[i];
             var surface=surfaces[i]=new ShaderMaterial {Shader=shader};
+            surface.SetShaderParameter("district",i==3 ? -1f : i==0 ? 1f : 0f);
             surface.SetShaderParameter("accent",NightRegion.For(i).Tint);
+            surface.SetShaderParameter("halo",NightRegion.For(i).Halo);
+            surface.SetShaderParameter("road_relief",relief);
+            surface.SetShaderParameter("road_traces",traces);
             surface.SetShaderParameter("gate_origin",GateStart(road));
             surface.SetShaderParameter("road_length",road.Length);
             surface.SetShaderParameter("climb",road.IsClimb);
@@ -114,13 +183,14 @@ internal partial class AtlasView : Node3D
             int trim=(int)Math.Ceiling(16/road.Spacing);
             int end=road.IsClimb ? road.Steps : road.Steps-trim;
             for(int a=trim;a<end;a+=150)
-                Tile(road,a,Math.Min(a+150,end),surface);
+                Tile(i,road,a,Math.Min(a+150,end),surface);
             for(double s=GateStart(road);s<road.Length-28;s+=250)
             {
                 var station=road.At(s);
                 var gate=new MeshInstance3D {Mesh=portal,Position=V(station.Centre),VisibilityRangeEnd=730,
                     CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
                 gate.Basis=Basis.LookingAt(Vector3.Up.Cross(V(station.Right)),Vector3.Up);
+                portals.Add(gate);
                 AddChild(gate);
             }
             if(i<4) Platform(road.At(0),19,0,i);
@@ -134,6 +204,7 @@ internal partial class AtlasView : Node3D
                 Sign(road.At(road.Length-2),$"{road.Name.ToUpperInvariant()}   /   {road.Datum+road.At(road.Length).Centre.Y:F0} M",true);
             }
         }
+        Weather.Setup([..surfaces,..nodes.Values,..peaks.Values],city,regions);
     }
 
     private void Sign(Station p,string text,bool summit=false,bool gate=false)
@@ -166,13 +237,14 @@ internal partial class AtlasView : Node3D
         AddChild(new MeshInstance3D {Mesh=ring,MaterialOverride=light,Basis=basis,Position=V(p.Centre)-basis.Y*.065f});
     }
 
-    private void Tile(Road road,int a,int b,Material surface)
+    private void Tile(int link,Road road,int a,int b,Material surface)
     {
         int n=(b-a+1)*2;
         var vertices=new Vector3[n];
         var normals=new Vector3[n];
         var uv=new Vector2[n];
         var aux=new Vector2[n];
+        var finishes=new Color[n];
         var index=new int[6*(b-a)];
         for(int j=a;j<=b;j++)
         {
@@ -180,6 +252,13 @@ internal partial class AtlasView : Node3D
             double s=j*road.Spacing;
             int k=(j-a)*2;
             float grade=(float)road.GradeAt(s);
+            // The shader interpolates weights, never a categorical surface index.
+            finishes[k]=finishes[k+1]=RoadDynamics.Surface(link,s) switch {
+                RoadSurface.Rough=>new Color(0,1,0,0),
+                RoadSurface.Cobbles=>new Color(0,0,1,0),
+                RoadSurface.Gravel=>new Color(0,0,0,1),
+                _=>new Color(1,0,0,0)
+            };
             var right=V(p.Right);
             var normal=(Vector3.Up-Vector3.Up.Cross(right)*(grade/100)).Normalized();
             for(int v=0;v<=1;v++)
@@ -199,13 +278,16 @@ internal partial class AtlasView : Node3D
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=vertices;
         arrays[(int)Mesh.ArrayType.Normal]=normals;
+        arrays[(int)Mesh.ArrayType.Color]=finishes;
         arrays[(int)Mesh.ArrayType.TexUV]=uv;
         arrays[(int)Mesh.ArrayType.TexUV2]=aux;
         arrays[(int)Mesh.ArrayType.Index]=index;
         var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
-        AddChild(new MeshInstance3D {Mesh=mesh,MaterialOverride=surface,VisibilityRangeEnd=1450,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        var tile=new MeshInstance3D {Mesh=mesh,MaterialOverride=surface,VisibilityRangeEnd=1450,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+        tiles.Add(tile);
+        AddChild(tile);
     }
     private static double GateStart(Road road) => road.IsClimb ? road.Base+35 : 60;
     internal double GateDistance(Navigation path)

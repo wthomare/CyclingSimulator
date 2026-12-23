@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dukvgmghe6yka"
+path="res://.godot/imported/spire4.obj-df3475aedb0de44e8d21d45d8960fb38.mesh"
+
+[deps]
+
+files=["res://.godot/imported/spire4.obj-df3475aedb0de44e8d21d45d8960fb38.mesh"]
+
+source_file="res://neopolis/spire4.obj"
+dest_files=["res://.godot/imported/spire4.obj-df3475aedb0de44e8d21d45d8960fb38.mesh", "res://.godot/imported/spire4.obj-df3475aedb0de44e8d21d45d8960fb38.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

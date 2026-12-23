@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled;
 
+uniform float reach=340.;
 void fragment() {
     float u=UV.x;
     float v=UV.y;
     float taper=smoothstep(.0,.083,min(u,1.-u));
-    float fade=1.-smoothstep(134.,274.,length(VERTEX));
+    float fade=1.-smoothstep(reach*.39,reach*.85,length(VERTEX));
     float core=abs(v-.42);
     float aa=clamp(fwidth(v),.008,.28);
     float line=1.-smoothstep(.012,.012+aa,core);

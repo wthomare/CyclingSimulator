@@ -17,7 +17,7 @@ public partial class RideScreen
     private readonly HBoxContainer predictionBar=new();
     private readonly OptionButton paceChoice=new(){Name="ForecastWatts",FitToLongestItem=false,CustomMinimumSize=new(170,0),
         TooltipText="Effort constant simulé pour estimer le temps. Aucune commande au home trainer."};
-    private (Navigation,int,double,double,double)? lastEstimate;
+    private (Navigation,int,double,double,double,BikeKit)? lastEstimate;
     private Task<Expedition>? routeForecast;
     private HBoxContainer stats=null!;
     private readonly Label guidance=new();
@@ -159,6 +159,7 @@ public partial class RideScreen
             double kg=athlete?.MassKg ?? 75;
             double height=athlete?.HeightCm ?? 175;
             double speed=view.Circuit.Speed;
+            var kit=view.HasRide ? view.Circuit.Kit : (BikeKit)bikeKit.Selected;
             if(routeForecast is {IsCompleted:true} done)
             {
                 routeForecast=null;
@@ -171,14 +172,14 @@ public partial class RideScreen
                 }
                 else { _=done.Exception; estimate.Text="Estimation indisponible"; }
             }
-            if(pageIndex==3 && lastEstimate!=(path,watts,kg,height,speed) && routeForecast is null)
+            if(pageIndex==3 && lastEstimate!=(path,watts,kg,height,speed,kit) && routeForecast is null)
             {
                 if(lastEstimate is not {} old || old.Item1.Goal!=path.Goal || old.Item1.Stops!=path.Stops ||
                     old.Item1.Route!=path.Route || old.Item2!=watts)
                     estimate.Text="Calcul du parcours…";
-                lastEstimate=(path,watts,kg,height,speed);
+                lastEstimate=(path,watts,kg,height,speed,kit);
                 var token=stop.Token;
-                routeForecast=Task.Run(()=>Expedition.Estimate(path,watts,kg,height,speed,token),token);
+                routeForecast=Task.Run(()=>Expedition.Estimate(path,watts,kg,height,speed,token,kit),token);
             }
         }
         else guidance.Text="ENCHAÎNER    /    Ajouter les cols dans l’ordre souhaité";

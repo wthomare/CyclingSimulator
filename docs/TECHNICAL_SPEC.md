@@ -1,7 +1,7 @@
 # Architecture et environnement
 
 ## Poste de développement
-Windows natif ; Git, Codex CLI, VS Code, Godot 4 .NET et export templates, .NET SDK compatible, Blender, Inno Setup. Python/uv facultatifs pour fabrication hors ligne des routes. Épingler les versions après preuve de compilation/export. Développement possible sur un autre PC, mais benchmark final sur N100. Aucun besoin d'installer Godot ou SDK sur la cible finale si export autonome validé.
+Windows natif ; Git, Codex CLI, VS Code, Godot 4 .NET et export templates, .NET SDK compatible, Blender, Inno Setup. Python/uv facultatifs pour fabrication hors ligne des routes. Épingler les versions après preuve de compilation/export. Développement possible sur un autre PC, mais benchmark final sur i5-12400F / 32 Go DDR5 / Arc A380. Aucun besoin d'installer Godot ou SDK sur la cible finale si export autonome validé.
 
 ## Structure proposée
 - src/Core : .NET pur, AthleteProfile, WorkoutEngine, SessionStateMachine, CyclingPhysics, RouteGraph, MetricsEngine.

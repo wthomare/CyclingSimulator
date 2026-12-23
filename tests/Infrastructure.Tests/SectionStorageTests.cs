@@ -33,6 +33,31 @@ public sealed class SectionStorageTests : IDisposable
         Assert.NotEqual(summary.DistanceKm,summary.CircuitKm);
     }
 
+    [Fact]
+    public void PacedRideKeepsKitOnRecoveryWithoutOverwritingSoloTimes()
+    {
+        using var store=new RideStore(folder);
+        var clock=new Clock();
+        var session=new VirtualRide(store,clock);
+        session.ConfigureBike(BikeKit.Aero,36);
+        session.SelectRoute(10);
+        session.Tick();
+        session.SetTarget(TrainerMode.ErgWatts,250);
+        session.Resume();
+        session.ConfigureBike(BikeKit.Road,0);
+        for(int i=0;i<180;i++) { clock.Seconds++; session.Tick(); }
+        var snapshot=session.View.Circuit;
+        Assert.True(snapshot.Metres>1250);
+        Assert.Equal(BikeKit.Aero,snapshot.Kit);
+        Assert.Equal(36,snapshot.PacerKmh);
+        var recovered=new VirtualRide(store,clock);
+        Assert.Equal(snapshot with { Speed=0,PacerSpeed=0 },recovered.View.Circuit);
+        recovered.TurnAround();
+        Assert.Equal(3,recovered.View.Circuit.Gap);
+        recovered.Finish();
+        Assert.Empty(store.Records(MeasurementSource.Virtual));
+    }
+
     private sealed class Clock : TimeProvider
     {
         public int Seconds;

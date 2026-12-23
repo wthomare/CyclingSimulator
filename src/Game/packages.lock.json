@@ -23,10 +23,24 @@
           "GodotSharp": "4.7.2"
         }
       },
+      "JoltPhysicsSharp": {
+        "type": "Direct",
+        "requested": "[2.30.0, 2.30.0]",
+        "resolved": "2.30.0",
+        "contentHash": "KWj3opCCixaAXMlBgi6eXo9RD9G8PYs7LFWEGQVaD78WMgW6WIxweDOSZWLi5cr+ugWpbctVGrXiFIVqdAIV1A==",
+        "dependencies": {
+          "JoltPhysics.Native": "1.4.0"
+        }
+      },
       "Garmin.FIT.Sdk": {
         "type": "Transitive",
         "resolved": "21.222.0",
         "contentHash": "OWS+/jnq0q/xEuR7WGuRYUSu9U0TrSHO1y3TI8gowa0E6/9hgf7Eq2YBgHtE05n+va6xsQ6LeF42YtwYk3cRvA=="
+      },
+      "JoltPhysics.Native": {
+        "type": "Transitive",
+        "resolved": "1.4.0",
+        "contentHash": "j2MIvkAtx8jALY+Q67kE1QK3HOgwgU10A8+MPldtM1U31tPVOI3RbLHMLvMjkT2V5cXUMRtdQAEk4O2mefgy9g=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",

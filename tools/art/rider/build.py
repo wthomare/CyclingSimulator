@@ -31,7 +31,7 @@ def buf(blob):
 
 
 def accessor(rows, fmt, typ, limits=False):
-    types = {"f": 5126, "H": 5123, "B": 5121}
+    types = {"f": 5126, "H": 5123, "I": 5125, "B": 5121}
     pack = struct.Struct("<"+str(len(rows[0]))+fmt).pack
     entry = {"bufferView": buf(b"".join(pack(*r) for r in rows)), "componentType": types[fmt], "count": len(rows), "type": typ}
     if limits:
@@ -201,7 +201,7 @@ class Mesh:
                      for p,js,ws in zip(pos,joints,weights)]
                 attrs.update(JOINTS_0=accessor(joints,"B","VEC4"),WEIGHTS_0=accessor(weights,"f","VEC4"))
             attrs["POSITION"]=accessor(pos,"f","VEC3",True)
-            primitive={"attributes":attrs, "indices":accessor([(x,) for x in indices],"H","SCALAR"),"material":material}
+            primitive={"attributes":attrs, "indices":accessor([(x,) for x in indices],"I" if len(vertices)>65535 else "H","SCALAR"),"material":material}
             if name=="RoadArms":
                 primitive["targets"]=[]
                 for shape in grips:
@@ -212,7 +212,7 @@ class Mesh:
             prim.append(primitive)
         doc["meshes"].append({"name":name,"primitives":prim})
         if name=="RoadArms":
-            doc["meshes"][-1].update(weights=[0.]*4,extras={"targetNames":["LeftTop","RightTop","LeftOpen","RightOpen"]})
+            doc["meshes"][-1].update(weights=[0.]*5,extras={"targetNames":["LeftTop","RightTop","LeftOpen","RightOpen","RightBottle"]})
         node={"name":name,"mesh":len(doc["meshes"])-1}
         if skin_index is not None: node["skin"]=skin_index
         doc["nodes"].append(node); doc["scenes"][0]["nodes"].append(len(doc["nodes"])-1)
@@ -261,8 +261,8 @@ def band(u,v):
                   (.44,1.366,-.239),(.19,1.361,-.237)],v)
     return (.072*r*sin(a),y-.018*cos(a),z-.060*r*cos(a))
 upper.surface(56,21,band,navy,skinner=lambda v,u:((7,16,0,0),(1-v*.65,v*.65,0,0)),flip=True)
-knitted=mat("Glove / woven back","ffffff",.72,image=tex("Glove knit",512,384,knit))
-grips=[Mesh() for _ in range(4)]
+knitted=mat("Glove / woven back","ffffff",.72,image=tex("Glove knit",1024,768,knit))
+grips=[Mesh() for _ in range(5)]
 fit_gloves(arms,knitted,grips)
 
 # Indexed anatomical head with concentric eyelid, lip and ear topology.
@@ -290,7 +290,7 @@ def eye_colour(x,y,u,v):
         return tuple(int(c+(235-c)*glint*.77) for c in colour)
     shade=max(0,sin(angle))*max(0,cos(polar))*.10
     return tuple(int(c*(1-shade)) for c in (214,204,192))
-eye_map=tex("Hazel iris and sclera",256,256,eye_colour)
+eye_map=tex("Hazel iris and sclera",512,512,eye_colour)
 eye_mat=mat("Eye / wet cornea","ffffff",.22,.025,image=eye_map)
 # Thin individual hair ribbons sit on the brow ridge and soften into the temples.
 def brow_hairs(x,y,u,v):
@@ -303,7 +303,7 @@ def brow_hairs(x,y,u,v):
     alpha=max(0,min(1,(.94-dist+edge)/.54))*(.63+.32*fibers)
     colour=(74+20*fibers,54+18*fibers,46+14*fibers)
     return (*[int(c) for c in colour],int(233*alpha))
-brow_mat=mat("Brows / tapered ash-brown hairs","ffffff",.86,image=tex("Brow fibres",256,64,brow_hairs,True))
+brow_mat=mat("Brows / tapered ash-brown hairs","ffffff",.86,image=tex("Brow fibres",512,128,brow_hairs,True))
 doc["materials"][brow_mat]["alphaMode"]="BLEND"
 for s in (-1,1):
     def globe(u,v):
@@ -414,7 +414,7 @@ def lens_paint(x,y,u,v):
     color=mix(optics[i],optics[i+1],fade)
     refl=exp(-((u-.35+.2*v)/.025)**2)*15+exp(-((v-.52+.09*sin(u*tau))/.022)**2)*30
     return tuple(int(min(255,n+refl)) for n in color)
-lens_map=tex("Spectral lens coating",128,64,lens_paint)
+lens_map=tex("Spectral lens coating",512,256,lens_paint)
 optic=mat("Curved panoramic shield","ffffff",.22,.31,image=lens_map)
 doc["materials"][optic].update(alphaMode="BLEND")
 doc["materials"][optic]["pbrMetallicRoughness"]["baseColorFactor"][3]=.095
@@ -556,7 +556,7 @@ for side in ("L","R"):
     inv_bind.append((1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1))
 for name in ("Neck","Head","L_UpperArm","R_UpperArm","L_Clavicle","R_Clavicle",
              "Lumbar","Thoracic","CervicalMid","CervicalUpper","L_Scapula","R_Scapula",
-             "L_Eye","R_Eye"):
+             "L_Eye","R_Eye","L_Deltoid","R_Deltoid","L_Glute","R_Glute"):
     anchor=len(doc["nodes"])
     doc["nodes"].append({"name":name})
     doc["nodes"][rig]["children"].append(anchor)

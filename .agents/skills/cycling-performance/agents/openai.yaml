@@ -1,0 +1,4 @@
+interface:
+  display_name: "Budget graphique"
+  short_description: "Analyser les temps de trame et la mémoire de CyclingSimulator sur Windows."
+  default_prompt: "Utilise $cycling-performance pour ce travail dans CyclingSimulator."

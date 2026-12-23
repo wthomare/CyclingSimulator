@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 from skimage.measure import marching_cubes
-import fast_simplification
+
 
 HERE=Path(__file__).parent
 ORIGIN=np.array([143.,865.,404.])
@@ -153,6 +153,7 @@ def hand(landmarks=False,profiles=None,emit=None):
     if not emit: return volume
 
 if __name__=='__main__':
+    import fast_simplification
     # Blend the webs more than the fingertips, then mould the palm against
     # the actual imported cockpit. Bake only one side, mirror after fitting.
     volume=hand().astype('f')

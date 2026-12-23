@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lumière nocturne"
+  short_description: "Régler brume, ombres, néons et bloom de CyclingSimulator."
+  default_prompt: "Utilise $cycling-lighting pour ce travail dans CyclingSimulator."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CyclingSimulator – Biomécanique"
+  short_description: "Vérifier les articulations et le corps animé en 3D"
+  default_prompt: "Utilise $cycling-biomechanics pour vérifier la continuité du corps du cycliste en mouvement."

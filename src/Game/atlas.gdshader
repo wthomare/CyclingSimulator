@@ -2,6 +2,14 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform vec3 wheel_glow=vec3(.005,.62,1.);
 uniform bool structures=true;
+uniform float district=0.;
+uniform sampler2D skyline : filter_linear,repeat_disable;
+uniform vec2 climate=vec2(0.,1.);
+uniform float mirror_weight=0.;
+uniform bool circuitry=true;
+uniform vec3 halo : source_color=vec3(.45,.84,1.);
+uniform sampler2D road_relief : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D road_traces : filter_linear_mipmap, repeat_enable;
 uniform bool entry_tunnel=false;
 uniform float direction = 1.;
 uniform vec4 zone : source_color = vec4(0.);
@@ -35,7 +43,7 @@ void fragment(){
     float fade=1.-smoothstep(26.,135.,d);
     float aa=clamp(fwidth(UV.x),.007,.3);
     float ay=clamp(fwidth(y),.009,.8);
-    float grain=(hash(floor(FRAGCOORD.xy))-.5)*near;
+    float grain=(hash(floor(vec2(UV.x,y)*64.))-.5)*near*(1.-smoothstep(.009,.028,ay));
     vec3 ice=accent;
     vec3 warm=vec3(1.,.19,.013);
     vec3 edge=mix(grade_color(UV2.x*direction),zone.rgb,zone.a);
@@ -51,13 +59,36 @@ void fragment(){
     float ticks=strip(fract(y*.66667+x*.53)-.5,.092,ay)*strip(x-3.29,.108,aa);
     float line=strip(x-2.95,.007,aa);
     vec2 coord=vec2(UV.x,y);
-    float aggregate=hash(floor(coord*vec2(165.,80.)));
+    // The local tile origin is always a multiple of 12 m. Both 4 m
+    // textures therefore stay aligned across all tile boundaries.
+    vec4 relief=texture(road_relief,coord*.25);
+    float aggregate=dot(COLOR,relief);
+    float finish=dot(COLOR,vec4(.0,.13,.065,.22));
     float ripple=(aggregate-.5)*near*(1.-smoothstep(.007,.045,ay));
     vec3 base=vec3(.004,.008,.018)*(1.+grain*.32+ripple*.68);
+    base+=vec3(.08,.095,.105)*finish*near*(.42+aggregate);
+    base+=vec3(.017,.018,.019)*COLOR.b*near*aggregate;
     vec3 led=ice*(.95*lane+1.9*rim+ticks*.68+.27*line)*fade;
     led+=edge*(rail*1.16+.11*exp(-5.*abs(x-3.5)));
     led+=ice*(.002+.023*max(joint,cross)*near+.09*exp(-x*3.)+.085*exp(-abs(x-3.13)*3.3));
+    // Facets catch blue light from the central filaments even outside the beam.
+    // On cobbles accentuate the bevel, keeping the joints dark.
+    float facets=dot(COLOR,vec4(.002,.021,.032,.038));
+    led+=mix(ice,vec3(.50,.72,.92),.52)*facets*near*(.11+1.6*aggregate);
     led+=arrows*vec3(1.,1.5,.22);
+    // Split pulses travel in the rider's direction along the shoulder.
+    // Isolate them from grade/zone markings and the central line.
+    if(circuitry){
+        float u=(x-2.03)/.84;
+        float trace=texture(road_traces,vec2(u,y*.25)).r;
+        float inlay=smoothstep(.0,.08,u)*(1.-smoothstep(.92,1.,u));
+        float packet=fract((UV2.y*direction-8.*TIME-1.6*u)/24.);
+        float front=min(packet,1.-packet);
+        float charge=exp(-35.*front)+.21*exp(-8.*front);
+        vec3 pulse_colour=mix(ice,halo,.8*charge);
+        float drive=.68+.32*clamp(energy,0.,1.);
+        led+=pulse_colour*inlay*near*drive*(trace*(.40+1.8*charge)+.066*charge);
+    }
     vec3 delta=world-bike;
     float z=dot(delta,forward_dir);
     float t=length(delta-z*forward_dir);
@@ -69,7 +100,7 @@ void fragment(){
         float beam=smoothstep(.35,2.4,z)*(1.-smoothstep(8.,18.,z));
         float spot=exp(-cone*cone*2.7);
         led+=mix(vec3(.15,.24,.31),wheel_glow,.12)*beam*(.12+.54*spot)
-            *(1.-smoothstep(.85,1.42,cone))*(.88+.20*grain+.14*ripple);
+            *(1.-smoothstep(.85,1.42,cone))*(.90+.10*grain+.54*ripple)*mix(1.,smoothstep(.06,.50,aggregate),COLOR.b*near*.74);
     }
     float marker=strip(x-3.23,.063,aa)*strip(mod(y+6.,12.)-6.,.25,ay);
     led+=edge*marker*fade*(.46+1.65*near);
@@ -146,9 +177,90 @@ void fragment(){
         led=mix(led,ice*.056,1.-smoothstep(0.,2.8,road_length-UV2.y));
         led+=ice*(exp(-19.*abs(radius-4.68))+.43*exp(-13.*abs(radius-3.98)));
     }
+    if(circuitry){
+        // Keep the pore pattern, tyre tracks and fractured reflections in road metres.
+        vec4 grit=texture(road_relief,coord*.75+vec2(.17,.61));
+        float stones=dot(grit,COLOR)-.5;
+        float film=texture(road_relief,coord/12.).r;
+        float wear=exp(-6.*abs(x-1.08+.05*film));
+        float wet=clamp(.65+.53*(film-.5)+.22*wear-2.6*finish,.0,1.);
+        float rough=stones*.68+ripple+.25*grain;
+        vec3 sky=mix(ice,vec3(.39,.55,.88),.56);
+        led+=sky*near*max(.0,.012+.102*rough)*(.68+.32*wet);
+        float lamp=abs(mod(UV2.y+12.,24.)-12.);
+        float paired=smoothstep(18.,24.,min(UV2.y,road_length-UV2.y));
+        float pool=exp(-lamp*.38)*paired;
+        float dist=abs(x-2.55+.28*rough);
+        float reflection=exp(-dist*2.9)*(.06+pool*.46)+pool*.036;
+        led+=mix(ice,halo,.15)*reflection*wet*fade*clamp(1.+rough*2.,.14,1.8);
+        led+=ice*.017*fade*exp(-abs(x-3.5)*.95);
+        float grill=strip(x-3.61,.062,aa)*strip(mod(y+.09,.1875)-.09,.045,ay);
+        led*=1.-.86*grill*near;
+        float rivet=length(vec2(x-2.78,mod(y+1.5,3.)-1.5));
+        led+=halo*strip(rivet,.034,max(aa,ay))*near*1.65;
+        float gritMask=near*(1.-smoothstep(.012,.06,ay));
+        float pitting=clamp(.37+rough*2.7,.0,1.);
+        led*=mix(1.,.63+.82*pitting,gritMask*.66);
+        base+=vec3(.017,.024,.038)*near*pitting;
+        // A pair of broken reflections glides away from the tyres under load.
+        float load=smoothstep(.35,1.,energy);
+        float wake=exp(-abs(t-.29-.052*abs(z)+rough*.09)*15.);
+        led+=mix(wheel_glow,halo,load*.42)*load*wake*exp(-abs(z+1.4)*.68)*near*.33;
+        finish+=near*(.12*rough-.109*wet+.08);
+    }
+    float city=district<0. ? smoothstep(road_length-320.,road_length-170.,UV2.y) :
+        district*(1.-smoothstep(870.,1010.,UV2.y));
+    if(city>0. && structures){
+        // Wet lanes break up long vertical highlights using the packed aggregate.
+        float cracks=texture(road_relief,coord*.5).g-.5;
+        float grainBand=texture(road_relief,coord*vec2(.42,1.85)).g-.5;
+        float scatter=(ripple+.57*cracks+.33*grain+.69*grainBand);
+        float wetLane=climate.y*(.64+.36*near);
+        float lateral=UV.x+.22*scatter+.037*sin(y*3.);
+        vec3 reflection=vec3(.0);
+        for(int i=0;i<6;i++){
+            float index=float(i);
+            float stripe=abs(lateral+2.7-index*1.07+.15*sin(index*37.));
+            float flash=pow(.5+.5*cos(UV2.y*.45+index*7.93),3.);
+            vec3 tint=i==1 || i==4 ? vec3(1.,.165,.046) : vec3(.08,.58,1.);
+            reflection+=tint*flash*(.49*exp(-stripe*8.)+.071*exp(-stripe*1.9));
+        }
+        float gloss=clamp(.68+scatter*2.7,.02,1.3);
+        led=mix(led,led*vec3(.31,.28,.33)+reflection*gloss*fade*(.16+1.36*wetLane),city);
+        if(mirror_weight>0.){
+            vec2 puddle=vec2(UV.x,y)*2.;
+            vec2 cell=floor(puddle);
+            float phase=fract(TIME*1.72+hash(cell));
+            float ring=length(fract(puddle)-.5);
+            float hit=exp(-92.*abs(ring-phase*.39))*(1.-phase)*near;
+            vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y);
+            uv+=vec2(.027,.139)*scatter+vec2(.004,.023)*hit;
+            uv.x+=.029*grainBand*near;
+            float blur=.004+.018*abs(scatter);
+            vec3 mirrored=.48*texture(skyline,uv).rgb;
+            mirrored+=.26*(texture(skyline,uv+vec2(0.,blur)).rgb+texture(skyline,uv-vec2(0.,blur)).rgb);
+            float film=smoothstep(.29,.64,texture(road_relief,coord/4.).r+.18*scatter);
+            mirrored*=mirrored;
+            led=mix(led,led*.76+mirrored*(.07+.57*film)*(.24+.87*gloss)+vec3(.042,.095,.15)*hit,mirror_weight*city*fade);
+        }
+        led+=city*vec3(.31,.65,.96)*strip(x-3.41,.039,aa)*1.48;
+        led*=1.+wetLane*(.28*grainBand+.28*cracks);
+        base*=1.-city*.74;
+        finish-=city*(.09-.13*scatter);
+    }
+    if(structures && city<1. && mirror_weight>0.){
+        vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+vec2(.014,.092)*(grain+.58*ripple);
+        vec3 landscape=texture(skyline,uv).rgb;
+        float film=(1.-city)*mirror_weight*fade;
+        base*=1.-.59*film;
+        led+=landscape*landscape*film*(.14+.35*near);
+        finish-=.08*film;
+    }
+    base*=1.+.44*(1.-climate.y)+.24*climate.x;
+    finish+=.22*(1.-climate.y);
     ALBEDO=base;
-    METALLIC=.70;
+    METALLIC=structures ? .54-.38*city : .54;
     EMISSION=led*(1.-.11*joint*near);
-    ROUGHNESS=.26+.082*grain+.08*joint+.12*ripple;
-    SPECULAR=.39;
+    ROUGHNESS=clamp(.26+.042*grain+.08*joint+.24*ripple+finish,.11,.86);
+    SPECULAR=structures ? .39-.24*city : .39;
 }

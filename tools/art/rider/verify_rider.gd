@@ -351,12 +351,12 @@ func _check_transfers() -> bool:
     root.add_child(avatar)
     var rig=avatar.find_child("Skeleton3D",true,false)
     var hands=avatar.find_child("RoadArms",true,false) as MeshInstance3D
-    if hands.get_blend_shape_count()!=4: return false
+    if hands.get_blend_shape_count()!=21: return false
     var one_at_a_time=false
     var opened=[false,false]
     # Position of the grip axis inside the palm in the original hood pose.
-    for pose in [[4.,Vector3(.113,.902,-.445)],[-6.,Vector3(.201,.814,-.484)],[0.,Vector3(.194,.915,-.505)]]:
-        for i in 240:
+    for pose in [[4.,Vector3(.113,.902,-.445)],[-3.,Vector3(.198,.794,-.442)],[-6.,Vector3(.196,.816,-.484)],[0.,Vector3(.194,.915,-.505)]]:
+        for i in 265:
             avatar.FollowBars(pose[0],12.,true,false,1./60)
             avatar.Animate(i*.11,0.,.75 if pose[0]<0 else 0.,1./60)
             var left=hands.get_blend_shape_value(0)
@@ -368,7 +368,7 @@ func _check_transfers() -> bool:
                 if i>=210 and release>.001: return false
             if left>.999 and right<.001: one_at_a_time=true
             if left>.001 and left<.999 and right>.001 and right<.999: return false
-            if i<210: continue
+            if i<240: continue
             var amount=1. if pose[0]>0 else 0.
             if absf(left-amount)>.0001 or absf(right-amount)>.0001: return false
             for side in [-1,1]:
@@ -381,7 +381,7 @@ func _check_transfers() -> bool:
                 var joint=Vector3(side*.211,.937,-.530)
                 if (index*joint).distance_to(palm*joint)>.001: return false
                 var pad=Vector3(side*.196,.894,-.568)
-                if pose[0]<0 and -(index*pad).z>.533: return false
+                if pose[0]<0 and (index*pad).distance_to(palm*pad)>.001: return false
                 if pose[0]>0:
                     var cuff=rig.get_bone_global_pose(rig.find_bone("L_Cuff" if side<0 else "R_Cuff"))
                     var wrist=cuff*Vector3(side*.201,.953,-.451)

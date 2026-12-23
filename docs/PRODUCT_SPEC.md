@@ -1,7 +1,7 @@
 # Vision et exigences fonctionnelles
 
 ## Cible confirmée
-Windows 11 x64 ; Intel N100, 16 Go RAM, Intel Arc A380 6 Go ; écran 27 pouces Full HD, objectif 60 FPS ; second écran utilisé indépendamment pour vidéo. Bluetooth uniquement, Tacx Flux 2 Smart (puissance, cadence, vitesse et contrôle), ceinture Decathlon (FC, modèle exact inconnu). Projet personnel, propriétaire, mono-utilisateur, pas de multijoueur ni bots. Support d'autres trainers compatible avec les protocoles, sans garantie avant validation.
+Windows 11 x64 ; Intel Core i5-12400F, 32 Go DDR5, Intel Arc A380 6 Go ; écran 27 pouces Full HD, objectif 60 FPS ; second écran utilisé indépendamment pour vidéo. Bluetooth uniquement, Tacx Flux 2 Smart (puissance, cadence, vitesse et contrôle), ceinture Decathlon (FC, modèle exact inconnu). Projet personnel, propriétaire, mono-utilisateur, jeu solo avec meneur lumineux facultatif. Support d'autres trainers compatible avec les protocoles, sans garantie avant validation.
 
 ## Fonctionnalités
 - Sortie libre, ascensions réelles, entraînement structuré et tests FTP ; changement libre/ERG en cours d'activité sans nouvel enregistrement. Roue libre, tours illimités, descente après sommet, demi-tour, navigation aux intersections façon Zwift (choix proposé, possibilité de changer).
@@ -14,7 +14,7 @@ Windows 11 x64 ; Intel N100, 16 Go RAM, Intel Arc A380 6 Go ; écran 27 pouces F
 - Fonctionnement hors ligne, reprise après crash/coupure, pause sur perte du trainer, alerte non bloquante sur perte FC, reconnexion automatique. Installateur préservant les données. Pas de mise à jour automatique, NAS, export manuel générique ni conservation indéfinie imposée des échantillons bruts.
 
 ## Exclusions
-Aucun IA/LLM de coaching intégré (coaching externe ChatGPT), audio, météo, jour/nuit, décor complexe, biomes, thèmes personnels, équipement à débloquer, XP, badges, défis, ghosts, aspiration, vent, changement de vitesse virtuel, plugins, Linux, CI GitLab imposée.
+Aucun IA/LLM de coaching intégré (coaching externe ChatGPT), audio, météo, jour/nuit, décor complexe, biomes, thèmes personnels, équipement à débloquer, XP, badges, défis, ghosts, vent, changement de vitesse virtuel, plugins, Linux, CI GitLab imposée.
 
 ## Arbitrages provisoires
 Les modes non explicitement cochés dans le questionnaire initial ne sont pas ajoutés (cinéma intégré, course, route infinie, etc.). Les deux styles A/C sont fusionnés en une seule direction artistique. Le seuil de réussite, les paramètres physiques précis, les règles de pause et de danseuse, les raccourcis fixes, la politique de rétention brute et les dix tracés exacts restent des paramètres de conception à valider.

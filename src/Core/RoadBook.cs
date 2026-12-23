@@ -7,7 +7,7 @@ public readonly record struct Station(Vector3 Centre, Vector3 Right);
 public sealed class Road
 {
     private readonly Station[] rows;
-    private readonly double[] forward, backward, rise;
+    private readonly double[] forward, backward, wideForward, wideBackward, rise;
     public string Name { get; }
     public double Length { get; }
     public double Base { get; }
@@ -19,7 +19,7 @@ public sealed class Road
     public double Spacing => Length/Steps;
     public Station this[int index] => rows[index];
 
-    internal Road(BinaryReader file,string name)
+    internal Road(BinaryReader file,string name,int link)
     {
         Name=name;
         int n=file.ReadInt32();
@@ -40,17 +40,29 @@ public sealed class Road
         // Squared corner speeds. Propagate braking upstream in both directions.
         forward=new double[n+1];
         backward=new double[n+1];
+        wideForward=new double[n+1];
+        wideBackward=new double[n+1];
         for(int i=0;i<=n;i++)
         {
             PeakGrade=Math.Max(PeakGrade,GradeAt(i*Spacing));
             int a=Math.Max(0,i-2),b=Math.Min(n,i+2);
             double bend=Vector3.Distance(rows[b].Right,rows[a].Right)/((b-a)*Spacing);
-            forward[i]=backward[i]=bend==0 ? double.PositiveInfinity : 3.5/bend;
+            var surface=RoadDynamics.Surface(link,i*Spacing);
+            double squared=bend==0 ? double.PositiveInfinity : 3.5/bend;
+            forward[i]=backward[i]=squared*RoadDynamics.Grip(surface,false);
+            wideForward[i]=wideBackward[i]=squared*RoadDynamics.Grip(surface,true);
         }
         for(int i=n-1;i>=0;i--)
         {
-            forward[i]=Math.Min(forward[i],forward[i+1]+6*Spacing);
-            backward[n-i]=Math.Min(backward[n-i],backward[n-i-1]+6*Spacing);
+            void Brake(double[] limits,int index,int sign,bool wide)
+            {
+                double grip=RoadDynamics.Grip(RoadDynamics.Surface(link,index*Spacing),wide);
+                limits[index]=Math.Min(limits[index],limits[index+sign]+6*Spacing*grip);
+            }
+            Brake(forward,i,1,false);
+            Brake(backward,n-i,-1,false);
+            Brake(wideForward,i,1,true);
+            Brake(wideBackward,n-i,-1,true);
         }
     }
 
@@ -73,11 +85,11 @@ public sealed class Road
         int i=Index(s);
         return rise[i]+(rise[i+1]-rise[i])*Math.Clamp(s/Spacing-i,0,1);
     }
-    internal double CornerLimit(double s,int sign)
+    internal double CornerLimit(double s,int sign,bool wide)
     {
         // Braking distance is linear in v². Avoid a speed step at every 2 m station.
         int i=Index(s);
-        var limits=sign>0 ? forward : backward;
+        var limits=wide ? (sign>0 ? wideForward : wideBackward) : (sign>0 ? forward : backward);
         double a=limits[i], b=limits[i+1];
         if(!double.IsFinite(a) || !double.IsFinite(b)) return Math.Sqrt(Math.Min(a,b));
         return Math.Sqrt(a+(b-a)*Math.Clamp(s/Spacing-i,0,1));
@@ -136,7 +148,7 @@ public static class RoadBook
             stream.Position=0;
             using var reader=new BinaryReader(stream);
             if(new string(reader.ReadChars(4))!=magic) throw new InvalidDataException("Version de routes inconnue.");
-            while(roads.Count<end) roads.Add(new Road(reader,Names[roads.Count]));
+            while(roads.Count<end) roads.Add(new Road(reader,Names[roads.Count],roads.Count));
             if(stream.Position!=stream.Length) throw new InvalidDataException("Taille de pack incorrecte.");
         }
     }
@@ -279,11 +291,14 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         throw new InvalidOperationException("Itinéraire vers le col introuvable.");
     }
 
-    public double Limit()
+    public double Limit(BikeKit kit=BikeKit.Road)
     {
-        double limit=Way().Road.CornerLimit(Offset,Sign);
+        bool wide=kit==BikeKit.Gravel;
+        double limit=Way().Road.CornerLimit(Offset,Sign,wide);
         if(Remaining()>200) return limit;
-        double exitSpeed=Summit() ? 0 : Next().Road.IsClimb || Way().Road.IsClimb ? 4 : 7;
+        var next=Next();
+        double exitSpeed=Summit() ? 0 : next.Road.IsClimb || Way().Road.IsClimb ? 4 : 7;
+        exitSpeed=Math.Min(exitSpeed,next.Road.CornerLimit(next.Entry,next.Sign,wide));
         return Math.Min(limit,Math.Sqrt(exitSpeed*exitSpeed+6*Remaining()));
     }
 }

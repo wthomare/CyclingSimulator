@@ -254,37 +254,7 @@ function buildCockpit(){
 }
 buildCockpit();
 
-// Hydration bottle nests against the inside of the down tube. Distances
-// along the cage and perpendicular to its mounting face are in millimetres.
-function bottle(){
-    const position=(t,n=0,x=0)=>[x*.001,.491+(.78*t-.626*n)*.001,-.066-(.626*t+.78*n)*.001];
-    function shell(material,profile){
-        loft(frame,material,profile.map(([t,r])=>[...position(t),r*.001,r*.001]),[1,0,0],ellipse(24),1);
-    }
-    shell('graphite',[[0,28],[3,34],[7,36],[101,36],[110,35],[114,31],[118,29],
-        [126,29],[133,35],[139,36],[145,36],[156,31],[161,27]]);
-    shell('pearl',[[89,36.4],[101,36.4],[108,35.9]]);
-    shell('light',[[85,36.45],[87,36.45]]);
-    shell('lacquer',[[132,34.9],[139,36.3],[145,36.4],[149,34.9]]);
-    shell('rubber',[[160,27.5],[162,29],[174,29],[177,26],[181,14],[182,9]]);
-    shell('light',[[163,29.3],[165,29.3]]);
-    shell('sidewall',[[181,10],[187,9],[192,11],[195,9]]);
-    shell('rubber',[[195,8],[196,7]]);
-    for(let i=0;i<24;i++){
-        const angle=i*tau/24;
-        const grip=t=>position(t,29*Math.cos(angle),29*Math.sin(angle));
-        beam(frame,'rubber',grip(167),grip(174),.001,.001,5);
-    }
-    loft(frame,'carbon',[[...position(-4,0),.014,.004],[...position(-3,34),.018,.006],
-        [...position(14,42),.016,.008],[...position(128,43),.013,.009]],[1,0,0],ellipse(10),2);
-    for(const side of [-1,1]){
-        const cage=[[10,39,7],[32,24,31],[57,0,39],[92,-25,30],[114,-34,11],[121,-31,5]];
-        loft(frame,'carbon',cage.map(([t,n,x])=>[...position(t,n,side*x),.004,.006]),[1,0,0],ellipse(9),3);
-        const rib=[[42,12,39],[59,0,43],[85,-18,38]];
-        loft(frame,'light',rib.map(([t,n,x])=>[...position(t,n,side*x),.001,.0015]),[1,0,0],ellipse(6),2);
-    }
-}
-bottle();
+// The removable bottle and its side-entry cage belong to RiderBottle.cs.
 
 // Direct-mount spider and paired arms rotate about the bottom bracket.
 const crank=part('Crank',bb);

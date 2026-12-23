@@ -4,6 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="JoltPhysicsSharp" Version="[2.30.0]" />
     <ProjectReference Include="../Infrastructure/CyclingSimulator.Infrastructure.csproj" />
     <Compile Include="../../tools/BleProbe/Discovery.cs" Link="Bluetooth/Discovery.cs" />
   </ItemGroup>
