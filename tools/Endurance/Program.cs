@@ -5,6 +5,8 @@ using System.Globalization;
 
 // Run in an isolated folder. No app data, network requests or Bluetooth adapters.
 CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
+if(args is ["--four-hours"]) return LongRide.Run();
+if(args is ["--profile"]) return ProfileSweep.Run();
 if(args is ["--forecast"]) return ForecastSweep.Run();
 if(args is ["--control"]) return await ControlSweep.Run();
 if(args is ["--audit",var path]) return RideAudit.Run(path);
@@ -16,7 +18,7 @@ if(args is ["--test-child",var name,var batch] && Guid.TryParseExact(name,"N",ou
 if(args.Length!=2 || !int.TryParse(args[0],out int seconds) || seconds is <1 or >86400 ||
     !int.TryParse(args[1],out int route) || route<0 || route>=RoadBook.Routes.Count)
 {
-    Console.Error.WriteLine("Usage: Endurance <wall-clock seconds 1..86400> <zero-based route> | --forecast | --control | --recoveries | --audit <test-folder> | --upgrade-copy <v4-test-folder>");
+    Console.Error.WriteLine("Usage: Endurance <wall-clock seconds 1..86400> <zero-based route> | --four-hours | --profile | --forecast | --control | --recoveries | --audit <test-folder> | --upgrade-copy <v4-test-folder>");
     return 2;
 }
 string dir=Directory.CreateTempSubdirectory("cycling-endurance-").FullName;

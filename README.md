@@ -4,15 +4,15 @@ Simulateur cycliste solo pour Windows 11. Pars en sortie libre, enchaîne deux c
 
 [![Néopolis sur l’Estuaire](docs/apercus/neopolis-2.2.jpg)](docs/apercus/neopolis-2.2.jpg)
 
-**Version 1.6 · Sillage** — [Guide de la version](docs/VERSION_1_6.md) · [Le cycliste et les paysages](docs/PAYSAGES.md) · [Physique et coefficients](docs/PHYSIQUE_16.md) · [Contrôles](docs/VALIDATION_1_6.md)
+**Version 1.6.1** · [Circuits de Néopolis](docs/CIRCUITS_URBAINS.md) · [Canopée](docs/CANOPEE.md) · [Stabilité et diagnostic F3](docs/VERSION_1_6_1.md) · [Résultats des tests](docs/VALIDATION_1_6_1.md) · [Physique et coefficients](docs/PHYSIQUE_16.md)
 
-Depuis la 1.5, le cycliste change d’appui, se met en danseuse et prend son bidon. Les revêtements, l’altitude et la posture modifient l’effort. Les 28 tronçons partagent un cycle jour/nuit, une météo dynamique et des paysages adaptés au relief.
+Depuis la 1.5, le cycliste change d’appui, se met en danseuse et prend son bidon. Les revêtements, l’altitude et la posture modifient l’effort. Les 32 tronçons partagent un cycle jour/nuit, une météo dynamique et des paysages adaptés au relief.
 
 [![Le Tourmalet sous la neige](docs/apercus/tourmalet-1.6.jpg)](docs/apercus/tourmalet-1.6.jpg)
 
 ## Premier kilomètre
 
-1. Ferme le jeu, extrais `CyclingSimulator-1.6.0-portable-win-x64.zip` dans un nouveau dossier et ouvre `CyclingSimulator.exe`. Les données restent dans le profil Windows.
+1. Ferme le jeu, extrais `CyclingSimulator-1.6.1-portable-win-x64.zip` dans un nouveau dossier et ouvre `CyclingSimulator.exe`. Les données restent dans le profil Windows.
 2. Dans **Préparation**, choisis le home trainer virtuel et une sortie libre. Dans **Parcours**, sélectionne **Les Salines**.
 3. Règle la puissance virtuelle à **220 W** et démarre. Le premier secteur commence après 200 m. Passe sous le portique, roule un kilomètre et termine la sortie pour enregistrer ta référence.
 4. Repars à une autre puissance. Un chevron doré indique la position de ton meilleur passage quand il est devant toi. Les chronos virtuels et Bluetooth sont classés séparément.
@@ -21,12 +21,14 @@ Depuis la 1.5, le cycliste change d’appui, se met en danseuse et prend son bid
 
 ## Carte du monde
 
-**20 départs et 372,71 km de routes distinctes** relient quatre vallées, six boucles centrales, quatre circuits extérieurs et quatre grands cols. Les parcours partagent des tronçons, comptés une seule fois dans la distance totale.
+**24 départs et environ 383,84 km de routes distinctes** relient Néopolis, quatre vallées, six boucles centrales, quatre circuits extérieurs et quatre grands cols. Les parcours partagent des tronçons, comptés une seule fois dans la distance totale.
 
 [![Carte des routes et profils des quatre boucles extérieures](docs/apercus/horizons-1.4.0.png)](docs/apercus/horizons-1.4.0.svg)
 
 | Pour ta sortie | Parcours | Profil |
 | --- | --- | --- |
+| Monter sur les toits | Néopolis · Canopée | 4,49 km, 150 m de dénivelé positif |
+| Rouler en ville | Néopolis · Double huit | 6,04 km, 30 m de dénivelé positif |
 | Tenir une allure régulière | Les Salines | 28,99 km à 0 % |
 | Relancer au sommet de chaque bosse | Les Douze | 38,87 km, 500 m de dénivelé positif |
 | Travailler les montées courtes | Cinq Cols | Cinq ascensions de 1,8 à 2,3 km |
@@ -35,7 +37,7 @@ Depuis la 1.5, le cycliste change d’appui, se met en danseuse et prend son bid
 
 Pour **enchaîner deux cols**, choisis ton premier départ puis ouvre **Parcours → Enchaîner**. Sélectionne le deuxième sommet, avant de partir ou en roulant. La carte estime le temps de trajet selon la puissance prévue. Le guidage choisit les embranchements et toute la sortie reste dans une seule activité.
 
-Les **20 secteurs chronométrés** comprennent huit sprints, huit kilomètres chronométrés et les quatre grands cols.
+Les **23 secteurs chronométrés** comprennent huit sprints, dix kilomètres chronométrés, l’ascension de la Canopée et les quatre grands cols.
 
 | Poursuivre sa référence | Comparer ses chronos | Planifier deux ascensions |
 | --- | --- | --- |

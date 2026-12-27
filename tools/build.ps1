@@ -58,7 +58,7 @@ try {
     Copy-Item -LiteralPath 'docs/VERSION_1_0.md' -Destination "$stage\GUIDE-1.0.md"
     Copy-Item -LiteralPath 'docs/VERSION_1_4.md' -Destination "$stage\GUIDE-1.4.md"
     Copy-Item -LiteralPath 'docs/VERSION_1_5.md' -Destination "$stage\GUIDE-1.5.md"
-    foreach ($guide in 'VALIDATION_1_6','PAYSAGES','EFFORT','MATIERES','LUMIERES','QUARTIERS','TERRASSES','DANSEUSE','CRISTAL','DEMARRAGE','ARCHITECTURE','PLUIE','NEOPOLIS','CHAUSSEE','CORPS','BRAS','JOLT','VERSION_1_6','BIOMECANIQUE','DECORS_16','AVATAR_16','PHYSIQUE_16') {
+    foreach ($guide in 'VERSION_1_6_1','VALIDATION_1_6_1','AUDIT_ARCHITECTURE_1_6','CIRCUITS_URBAINS','GALERIES','VIE_URBAINE','CANOPEE','VALIDATION_1_6','PAYSAGES','EFFORT','MATIERES','LUMIERES','QUARTIERS','TERRASSES','DANSEUSE','CRISTAL','DEMARRAGE','ARCHITECTURE','PLUIE','NEOPOLIS','CHAUSSEE','CORPS','BRAS','JOLT','VERSION_1_6','BIOMECANIQUE','DECORS_16','AVATAR_16','PHYSIQUE_16') {
         Copy-Item -LiteralPath "docs/$guide.md" -Destination $stage
     }
     Copy-Item -LiteralPath 'docs/apercus' -Destination "$stage\apercus" -Recurse
@@ -68,12 +68,12 @@ try {
     $packageCache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
     Copy-Item -LiteralPath (Join-Path $packageCache 'garmin.fit.sdk\21.222.0\LICENSE.txt') -Destination "$stage\Garmin-FIT-LICENSE.txt"
     if ($Portable) {
-        $zip = Join-Path $root 'artifacts\CyclingSimulator-1.6.0-portable-win-x64.zip'
+        $zip = Join-Path $root 'artifacts\CyclingSimulator-1.6.1-portable-win-x64.zip'
         Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
         Get-FileHash $zip
         if (!$Package) { return }
     }
     Run $Iscc @('/Q',"/DStageDir=$stage",'tools/installer.iss')
     Write-Output "Export autonome : $stage"
-    Get-FileHash 'artifacts/CyclingSimulator-1.6.0-win-x64.exe'
+    Get-FileHash 'artifacts/CyclingSimulator-1.6.1-win-x64.exe'
 } finally { Pop-Location }

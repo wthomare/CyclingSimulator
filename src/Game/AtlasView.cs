@@ -30,6 +30,7 @@ internal partial class AtlasView : Node3D
     private readonly Roadside roadside=new();
     private readonly Landscapes regions=new();
     private readonly Neopolis city=new();
+    internal Landscapes Scenery=>regions;
     internal readonly CityWeather Weather=new();
     private SceneryRange? activeRange;
     internal void Detail(SceneryRange range,bool advanced)
@@ -53,6 +54,12 @@ internal partial class AtlasView : Node3D
     }
     private readonly Glacier glacier=new(){Name="Cristal"};
     internal Vector3 DistrictLight(Camera3D camera)=>Neopolis.Grade(city.ToLocal(camera.GlobalPosition).X);
+    internal void AnimateCity(double delta,Vector3 centre)
+    {
+        // Leave the skyline in the distance, skip transit and ferries far outside the city.
+        monuments.AnimateTransit(delta,centre);
+        if(centre.DistanceSquaredTo(city.GlobalPosition)<2400f*2400f) city.Animate(delta);
+    }
     internal void Climate(float day,float storm)
     {
         if(litRoad<0) return;
@@ -61,7 +68,7 @@ internal partial class AtlasView : Node3D
         litDeck?.SetShaderParameter("climate",climate);
         glacier.Climate(day);
         regions.Climate(climate);
-        if(regions.Salt || litRoad is 0 or 3 or 4 or 7) city.Climate(climate);
+        if(regions.Salt || litRoad is 0 or 3 or 4 or 7 or >=UrbanRoads.Access) city.Climate(climate);
     }
     internal void Wheels(Color colour)
     {
@@ -90,11 +97,13 @@ internal partial class AtlasView : Node3D
                 Math.Min(Math.Abs(at-104),Math.Min(Math.Abs(at-471),Math.Abs(at-715)));
             cover=Math.Max(cover,.86f*(1-Mathf.SmoothStep(0,1,(float)(gap-1.6)/2)));
         }
-        if(path.Link is 11 or 26)
+        if(path.Link==UrbanRoads.East)
+            cover=Mathf.SmoothStep(0,1,(float)(76-Math.Abs(s-436))/5);
+        if(path.Link is 11 or 26 or UrbanRoads.East or UrbanRoads.West)
         {
             double at=s-path.Way().Road.Base;
             double gap=Math.Min(Math.Abs(at-202),Math.Abs(at-862-2250*Math.Max(0,Math.Round((at-862)/2250))));
-            cover=Mathf.SmoothStep(0,1,(float)(34-gap)/4);
+            cover=Math.Max(cover,Mathf.SmoothStep(0,1,(float)(34-gap)/4));
         }
         Weather.Shelter(cover);
         int link=path.Link;
@@ -178,11 +187,13 @@ internal partial class AtlasView : Node3D
                     Sign(road.At(segment.Finish),"ARRIVÉE",gate:true);
                 }
             }
+            surface.SetShaderParameter("rooftop",i==UrbanRoads.Skyline);
             surface.SetShaderParameter("entry_tunnel",NightRegion.For(i).Id is not (1 or 2 or 6) && road.Length-road.Base>600);
             monuments.Build(i,road);
             int trim=(int)Math.Ceiling(16/road.Spacing);
-            int end=road.IsClimb ? road.Steps : road.Steps-trim;
-            for(int a=trim;a<end;a+=150)
+            int plazaTrim=(int)Math.Ceiling(34/road.Spacing);
+            int end=road.IsClimb ? road.Steps : road.Steps-(i>=UrbanRoads.Access ? plazaTrim : trim);
+            for(int a=i>=UrbanRoads.East ? plazaTrim : trim;a<end;a+=150)
                 Tile(i,road,a,Math.Min(a+150,end),surface);
             for(double s=GateStart(road);s<road.Length-28;s+=250)
             {
@@ -193,6 +204,15 @@ internal partial class AtlasView : Node3D
                 portals.Add(gate);
                 AddChild(gate);
             }
+            if(i==UrbanRoads.Skyline)
+            {
+                Sign(road.At(687),"+50 M",true);
+                Sign(road.At(1223),"+100 M",true);
+                Sign(road.At(1880),"CANOPÉE    /    +150 M",true);
+                Sign(road.At(2640),"DESCENTE    /    NÉOPOLIS",true);
+            }
+            if(i==UrbanRoads.Access) Platform(road.At(road.Length),37,0,UrbanRoads.Plaza);
+            if(i>=UrbanRoads.Access) Sign(road.At(48),road.Name.ToUpperInvariant(),true);
             if(i<4) Platform(road.At(0),19,0,i);
             if(i is >=12 and <24 && i%3==2) Platform(road.At(0),19,0,8+(i-12)/3);
             if(road.IsClimb)
@@ -296,7 +316,7 @@ internal partial class AtlasView : Node3D
         double start=GateStart(road);
         double location=start+250*Math.Round((path.Offset-start)/250);
         double nearest=location>=start && location<road.Length-28 ? location-path.Offset : 100;
-        if(!monuments.Visible) return path.Sign*nearest;
+        if(!monuments.Visible || path.Link==UrbanRoads.Skyline) return path.Sign*nearest;
         double s=path.Offset-road.Base;
         double distance=s-78;
         int n=(int)Math.Floor((distance+150)/750);

@@ -50,6 +50,64 @@ public sealed class PerformanceTests
     }
 
     [Fact]
+    public void BrokenImportsDoNotHideLocalHistoryOrSwallowCancellation()
+    {
+        var dir=Directory.CreateTempSubdirectory("history-");
+        try
+        {
+            using var store=new RideStore(dir.FullName);
+            var ride=store.Start(DateTimeOffset.UnixEpoch);
+            store.Append(ride.Id,1,DateTimeOffset.UnixEpoch.AddSeconds(1),
+                new(default,201,82,27,MeasurementSource.Virtual),125,TrainerMode.ErgWatts,200);
+            store.Finish(ride.Id,DateTimeOffset.UnixEpoch.AddSeconds(2));
+            var cache=dir.CreateSubdirectory("imports");
+            File.WriteAllText(Path.Combine(cache.FullName,"broken.json"),"{");
+            File.WriteAllText(Path.Combine(cache.FullName,"missing.json"),"{}");
+            var (activities,unreadable)=RideStore.ReadPerformance(dir.FullName,null,default);
+            Assert.Equal(2,unreadable);
+            Assert.Equal(2,cache.GetFiles().Length);
+            var results=Assert.Single(activities).Results;
+            Assert.Equal(201,results.Curve[0]);
+            Assert.Equal(1,results.Quality.ErgHits);
+            Assert.Throws<OperationCanceledException>(()=>RideStore.ReadPerformance(dir.FullName,null,new(true)));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void EffortCacheKeepsRatingsCurrentAndIsolatesProfilesAndResults()
+    {
+        var dir=Directory.CreateTempSubdirectory("cached-");
+        try
+        {
+            using var store=new RideStore(dir.FullName);
+            var first=store.Start(DateTimeOffset.UnixEpoch);
+            store.Append(first.Id,1,DateTimeOffset.UnixEpoch.AddSeconds(1),
+                new(default,201,82,27,MeasurementSource.Virtual),125,TrainerMode.ErgWatts,200);
+            store.Finish(first.Id,DateTimeOffset.UnixEpoch.AddSeconds(2));
+            var rider=new AthleteProfile(175,70,"male",250,55,180);
+            var cache=new PerformanceCache(dir.FullName,rider);
+            Activity[] Read(AthleteProfile profile)=>RideStore.ReadPerformance(dir.FullName,profile,default,cache).Activities;
+            var initial=Assert.Single(Read(rider));
+            Assert.Equal(1,cache.Count);
+            Assert.Equal(1,initial.Results.PowerZones[2]);
+            initial.Results.Curve[0]=0;
+            store.Rate(first.Id,7);
+            var updated=Assert.Single(Read(rider));
+            Assert.Equal(7,updated.Rpe);
+            Assert.Equal(201,updated.Results.Curve[0]);
+            Assert.Equal(1,updated.Results.Quality.ErgHits);
+            var changed=Assert.Single(Read(rider with {FtpWatts=400}));
+            Assert.Equal(1,changed.Results.PowerZones[0]);
+            var second=store.Start(DateTimeOffset.UnixEpoch.AddDays(1));
+            store.Finish(second.Id,DateTimeOffset.UnixEpoch.AddDays(2));
+            Assert.Equal(2,Read(rider).Length);
+            Assert.Equal(2,cache.Count);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task RefuseForeignPage()
     {
         string folder=Directory.CreateTempSubdirectory("history-").FullName;

@@ -40,7 +40,7 @@ public class SectionTests
             Assert.True(s.Start>0 && s.Length>0 && s.Finish<=RoadBook.Roads[i].Length);
             Assert.Equal(s.Length,s.Mark(s.MarkCount));
         }
-        Assert.Equal(20,count);
+        Assert.Equal(23,count);
         Assert.Null(TimedSection.For(-1));
     }
 

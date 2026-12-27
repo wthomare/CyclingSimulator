@@ -118,7 +118,8 @@ void fragment(){
         col=mix(col,lining,underside);
         col+=vec3(.043,.061,.079)*climate.x;
     }
-    float altitude=pos.y-CAMERA_POSITION_WORLD.y;
+    // The canal mist stays at water level even from high rooftop roads.
+    float altitude=pos.y-(regional ? CAMERA_POSITION_WORLD.y : min(CAMERA_POSITION_WORLD.y,4.));
     float low=exp(-abs(altitude+14.)*.054);
     float haze=1.-exp(-(.00094+.00068*climate.y)*d-.057*max(0.,-altitude));
     vec2 grid=vec2(floor(x*.39),floor(pos.y*.33));

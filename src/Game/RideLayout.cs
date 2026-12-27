@@ -24,6 +24,7 @@ public partial class RideScreen
     private void Navigate(int index)
     {
         if(index!=0 && immersive) SetImmersion(false);
+        if(index!=4) analysis?.Cancel();
         pageIndex=index;
         training.Today.Visible=index==0 && displayed is {HasRide:false,Plan:null};
         if(index==2) LoadReview();

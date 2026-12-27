@@ -103,7 +103,7 @@ func exercise():
         return
     button("ReturnRide").pressed.emit()
     await shot("next")
-    if routes.item_count!=20 or not routes.disabled or not button("Pause").visible:
+    if routes.item_count!=24 or not routes.disabled or not button("Pause").visible:
         quit(4)
         return
     print("Atlas UI passed")

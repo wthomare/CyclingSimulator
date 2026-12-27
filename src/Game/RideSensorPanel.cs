@@ -11,8 +11,7 @@ public partial class RideSensorPanel : VBoxContainer
     private readonly OptionButton trainer = new() { Name = "TrainerList" }, strap = new();
     private readonly Label info = new();
     private readonly CancellationTokenSource lifetime = new();
-    private CancellationTokenSource? link;
-    private Task? followers;
+    private readonly SensorLinks links=new();
     private Task<SensorChoice[]>? scanning;
     private SensorChoice[] choices = [];
     private sealed class LinkStatus { public string Bike = "Connexion…", Heart = "Sans ceinture"; }
@@ -75,30 +74,31 @@ public partial class RideSensorPanel : VBoxContainer
         StopLinks();
         var input = new BluetoothFeed(TimeProvider.System);
         var state = current = new LinkStatus();
-        link = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        var token = link.Token;
-        var bike = Task.Run(() => WindowsRideSensors.Follow(pair.TrainerId, false, input,
-            s => Volatile.Write(ref state.Bike, s), token));
-        Task hr = Task.CompletedTask;
-        if (pair.HeartId is {} hrId)
+        void BikeStatus(string message)=>Volatile.Write(ref state.Bike,message);
+        links.Connect(input,token=>
         {
-            hr = Task.Run(() => WindowsRideSensors.Follow(hrId, true, input,
-                s => Volatile.Write(ref state.Heart, s), token));
-        }
-        followers = Task.WhenAll(bike, hr);
+            var bike=WindowsRideSensors.Follow(pair.TrainerId,false,input,BikeStatus,token);
+            var hr=pair.HeartId is {} hrId
+                ? WindowsRideSensors.Follow(hrId,true,input,s=>Volatile.Write(ref state.Heart,s),token)
+                : Task.CompletedTask;
+            return Task.WhenAll(bike,hr);
+        },BikeStatus);
         InputChanged?.Invoke(input);
     }
 
     public void ReconnectRemembered() => Restore(remembered, true);
 
+    internal Task<bool> Shutdown()
+    {
+        StopLinks();
+        return links.Completion;
+    }
+
     public void StopLinks()
     {
         current = null;
-        if (link is not {} old) return;
-        old.Cancel();
-        _ = followers!.ContinueWith(task => { _ = task.Exception; old.Dispose(); }, TaskScheduler.Default);
-        link = null;
-        followers = null;
+        if(!links.ConnectedOrPending) return;
+        _=links.Disconnect();
         info.Text = "Capteurs déconnectés";
         InputChanged?.Invoke(null);
     }

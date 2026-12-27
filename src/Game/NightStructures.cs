@@ -95,7 +95,7 @@ internal partial class NightStructures : Node3D
 
     // A transverse transit ring, with suspension cables and curtains hanging below the deck.
     // The travel lane stays open in both directions. All pieces are laid out once on load.
-    private void Aqueduct(Transform3D pose,int style,int section)
+    private void Aqueduct(Transform3D pose,int style,int section,bool cascade=true)
     {
         float rise=style switch {6=>24,7=>35,8=>30,_=>20};
         float bend=(section%2==0 ? 1 : -1)*.0016f;
@@ -123,6 +123,7 @@ internal partial class NightStructures : Node3D
             Bar(top,top+Vector3.Up*4,.31f,secondary);
             for(int j=-7;j<=7;j++)
                 if(Math.Abs(j)>1) Bar(top,Point(x+j*5.7f,1),.065f,j%4==0 ? secondary : neon);
+            if(!cascade) continue;
             for(int k=0;k<3;k++)
             {
                 float anchor=(31+14*k)*s;
@@ -133,6 +134,7 @@ internal partial class NightStructures : Node3D
             }
         }
         Flush(pose.Origin);
+        if(!cascade) return;
         var stream=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=streams,
             UseColors=true,InstanceCount=falls.Count};
         for(int i=0;i<falls.Count;i++)
@@ -371,6 +373,23 @@ internal partial class NightStructures : Node3D
             }
         }
         int n=0;
+        if(link>=UrbanRoads.Access) { Urban(link,road); return; }
+        // Keep the crossing above the trains. Water curtains here would fall
+        // across the Corniche and the new city approach.
+        if(link==0)
+        {
+            Aqueduct(Frame(road,124),style.Id,0,cascade:false);
+            var arrival=Frame(road,78);
+            Ring(arrival,9.3f,1,48,neon,.14f);
+            Ring(arrival.TranslatedLocal(new(0,0,-1.7f)),9.9f,1,48,secondary,.09f);
+            foreach(int x in new[]{-32,0,32})
+            {
+                var halo=arrival.TranslatedLocal(new(x,18,-5));
+                Ring(halo,8.4f,0,64,neon,.135f);
+                Ring(halo.TranslatedLocal(new(0,0,-.8f)),6.9f,0,64,secondary,.115f);
+            }
+            Flush(arrival.Origin);
+        }
         int spanIndex=0;
         for(double at=road.Base+330;at<road.Length-155;at+=2250)
             Helix(road,at);
@@ -456,9 +475,9 @@ internal partial class NightStructures : Node3D
         }
         Flush(pose.Origin);
     }
-    private void Flush(Vector3 centre)
+    private MultiMeshInstance3D Flush(Vector3 centre,Mesh? mesh=null,int range=0)
     {
-        var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,Mesh=beam,InstanceCount=pieces.Count};
+        var batch=new MultiMesh {TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,Mesh=mesh ?? beam,InstanceCount=pieces.Count};
         for(int i=0;i<pieces.Count;i++)
         {
             var (pose,tint)=pieces[i];
@@ -466,10 +485,16 @@ internal partial class NightStructures : Node3D
             batch.SetInstanceTransform(i,pose);
             batch.SetInstanceColor(i,tint);
         }
-        var group=new MultiMeshInstance3D { Multimesh=batch,Position=centre,Layers=CityWeather.Skyline,VisibilityRangeEnd=850,
+        var group=new MultiMeshInstance3D { Multimesh=batch,Position=centre,Layers=CityWeather.Skyline,VisibilityRangeEnd=range>0 ? range : 850,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off };
-        landmarks.Add(group);
+        if(range==0) landmarks.Add(group);
+        else
+        {
+            group.Name="Arcade"+GetChildCount();
+            group.VisibilityRangeEndMargin=15;
+        }
         AddChild(group);
         pieces.Clear();
+        return group;
     }
 }

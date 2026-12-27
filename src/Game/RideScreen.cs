@@ -1,15 +1,13 @@
-using System.Collections.Concurrent;
 using CyclingSimulator.Core;
 using CyclingSimulator.Infrastructure;
 using Godot;
 
 public partial class RideScreen : MarginContainer
 {
-    private readonly ConcurrentQueue<Action<RideSession, RideStore>> commands = new();
+    private readonly RideController controller=new(TimeProvider.System);
     private readonly CancellationTokenSource stop = new();
-    private RideView? snapshot;
     private Task? worker;
-    private volatile bool closing;
+    private Task<bool>? sensorShutdown;
     private string? fault;
     private readonly Label status = new(), duration = new();
     private readonly Button start = new(), pause = new(), finish = new();
@@ -53,7 +51,7 @@ public partial class RideScreen : MarginContainer
         var args = OS.GetCmdlineUserArgs();
         GetTree().AutoAcceptQuit = false;
         BuildDashboard();
-        training.Selected += plan => commands.Enqueue((ride,_)=>ride.Choose(plan));
+        training.Selected += plan => controller.Enqueue((ride,_)=>ride.Choose(plan));
         source.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         source.AddItem("Mon home trainer · Bluetooth");
         source.AddItem("Home trainer simulé");
@@ -63,14 +61,14 @@ public partial class RideScreen : MarginContainer
         {
             selectedFeed?.CancelErg();
             selectedFeed = input;
-            commands.Enqueue((ride, _) => ride.Select(MeasurementSource.Bluetooth, input));
+            controller.Enqueue((ride, _) => ride.Select(MeasurementSource.Bluetooth, input));
         };
-        sensors.PairChanged += pair => commands.Enqueue((_, store) => store.SaveSensors(pair));
+        sensors.PairChanged += pair => controller.Enqueue((_, store) => store.SaveSensors(pair));
         source.ItemSelected += index =>
         {
             sensors.StopLinks();
             var next = index == 0 ? MeasurementSource.Bluetooth : MeasurementSource.Virtual;
-            commands.Enqueue((ride, _) => ride.Select(next, null));
+            controller.Enqueue((ride, _) => ride.Select(next, null));
             if (next == MeasurementSource.Bluetooth) sensors.ReconnectRemembered();
         };
         status.Text = "Ouverture des activités locales…";
@@ -94,17 +92,17 @@ public partial class RideScreen : MarginContainer
         ergRow.AddChild(grade);
         grade.Pressed+=()=>{
             int percent=(int)difficulty.Value;
-            commands.Enqueue((ride,_)=>ride.StartGrade(percent));
+            controller.Enqueue((ride,_)=>ride.StartGrade(percent));
         };
         ergRow.AddChild(release);
         ergRow.AddChild(ergState);
         arm.Pressed += () =>
         {
             int watts = (int)ergWatts.Value;
-            commands.Enqueue((ride, _) => ride.StartErg(watts));
+            controller.Enqueue((ride, _) => ride.StartErg(watts));
         };
-        release.Pressed += () => { selectedFeed?.CancelErg(); commands.Enqueue((ride,_)=>ride.StopErg()); };
-        ergWatts.ValueChanged += v => commands.Enqueue((ride, _) => ride.AdjustErg((int)v));
+        release.Pressed += () => { selectedFeed?.CancelErg(); controller.Enqueue((ride,_)=>ride.StopErg()); };
+        ergWatts.ValueChanged += v => controller.Enqueue((ride, _) => ride.AdjustErg((int)v));
 
         buttons.AddThemeConstantOverride("separation", 12);
         void Button(Button button, string name, string caption, Action<RideSession> action)
@@ -116,7 +114,7 @@ public partial class RideScreen : MarginContainer
             button.Pressed += () =>
             {
                 if (button == pause || button == finish) selectedFeed?.CancelErg();
-                commands.Enqueue((ride, _) => action(ride));
+                controller.Enqueue((ride, _) => action(ride));
             };
             buttons.AddChild(button);
         }
@@ -125,7 +123,7 @@ public partial class RideScreen : MarginContainer
         Button(finish, "Fin", "Terminer", ride =>
         {
             ride.Finish();
-            commands.Enqueue((_, store) => {
+            controller.Enqueue((_, store) => {
                 Volatile.Write(ref personalBests,store.PersonalBests());
                 Volatile.Write(ref summaries, store.Recent());
                 Volatile.Write(ref completedRows,store.Finished());
@@ -135,7 +133,7 @@ public partial class RideScreen : MarginContainer
         {
             var change=new Button { Text=d<0 ? "−1 %" : "+1 %" };
             adjustments.AddChild(change);
-            change.Pressed+=()=>commands.Enqueue((ride,_)=>ride.Intensity(d));
+            change.Pressed+=()=>controller.Enqueue((ride,_)=>ride.Intensity(d));
         }
 
         sendRow.AddChild(new Label { Text="Ressenti 1–10 (0 = sans note)" });
@@ -148,7 +146,7 @@ public partial class RideScreen : MarginContainer
             if (shownRows is null || completed.Selected<0) return;
             string id=shownRows[completed.Selected].Id;
             int value=(int)rpe.Value;
-            commands.Enqueue((ride,store)=>
+            controller.Enqueue((ride,store)=>
             {
                 if (ride.View.Riding) return;
                 try {
@@ -162,7 +160,7 @@ public partial class RideScreen : MarginContainer
         }
         rate.Pressed+=()=>Submit(false);
         sync.Pressed+=()=>Submit(true);
-        profile.Save += value => commands.Enqueue((_, store) =>
+        profile.Save += value => controller.Enqueue((_, store) =>
         {
             store.SaveProfile(value);
             Volatile.Write(ref savedProfile, value);
@@ -197,12 +195,11 @@ public partial class RideScreen : MarginContainer
     {
         var mode = SelectedMode;
         var value = target.Value;
-        commands.Enqueue((ride, _) => ride.SetTarget(mode, value));
+        controller.Enqueue((ride, _) => ride.SetTarget(mode, value));
     }
 
     private async Task Run()
     {
-        RideSession? session = null;
         try
         {
             string folder = System.Environment.GetEnvironmentVariable("CYCLINGSIMULATOR_DATA_DIR") ??
@@ -216,73 +213,47 @@ public partial class RideScreen : MarginContainer
             Volatile.Write(ref savedPair, store.LoadSensors());
             Interlocked.Exchange(ref autoOwner,store.AutoOwner());
             using var motor = new JoltRoadMotor();
-            var ride = session = new RideSession(store, TimeProvider.System, preferred, motor);
-            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(200));
-            DateTimeOffset check = DateTimeOffset.MinValue;
-            Task<UploadResult>? upload=null;
-            Transfer? job=null;
-            bool stravaJob=false,preferStrava=false;
-            do
+            var delivery=new DeliveryQueue(store,strava.Send,new TredictUpload(TrainingPanel.Http).Send);
+            bool refreshDeliveries=false;
+            await controller.Run(store,preferred,motor,view=>
             {
-                bool end = closing;
-                ride.Tick();
-                while (commands.TryDequeue(out var command)) command(ride, store);
-                if (upload?.IsCompleted==true && job is not null)
+                if(delivery.Poll(DateTimeOffset.UtcNow,!view.Riding,strava.Athlete,training.Token,stop.Token) is {} change)
                 {
-                    UploadResult result;
-                    try { result=await upload; }
-                    catch(Exception) { result=new("Réponse à vérifier"); }
-                    var delay=result.RetryAfter ?? TimeSpan.FromSeconds(Math.Min(3600,15*Math.Pow(2,Math.Min(8,job.Attempts))));
-                    var retry=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds,2,86400));
-                    if(stravaJob) store.SetStrava(job.Id,result,retry);
-                    else store.SetTransfer(job.Id,result,retry);
-                    Volatile.Write(ref latestSync,$"{(stravaJob ? "Strava" : "Tredict")}    /    {result.State}    ·    {DateTime.Now:HH:mm}");
+                    if(change.InvalidFit)
+                        Volatile.Write(ref transferError,"Fichier FIT indisponible pour Strava. La sortie reste sur ce PC.");
+                    if(change.State!=null)
+                        Volatile.Write(ref latestSync,$"{change.Destination}    /    {change.State}    ·    {DateTime.Now:HH:mm}");
+                    refreshDeliveries=true;
+                }
+                // A request started at rest can finish while riding. Persist its
+                // result immediately, defer the full history scan until a pause.
+                if(refreshDeliveries && !view.Riding)
+                {
                     Volatile.Write(ref completedRows,store.Finished());
-                    upload=null;
+                    refreshDeliveries=false;
                 }
-                if (!end && !ride.View.Riding && upload==null && DateTimeOffset.UtcNow>=check)
-                {
-                    check=DateTimeOffset.UtcNow.AddSeconds(3);
-                    long owner=strava.Athlete;
-                    string? key=training.Token;
-                    job=null;
-                    for(int i=0;i<2 && job==null;i++)
-                    {
-                        stravaJob=i==0 ? preferStrava : !preferStrava;
-                        if(stravaJob && owner>0)
-                        {
-                            try { job=store.ClaimStrava(owner,DateTimeOffset.UtcNow); }
-                            catch(InvalidDataException)
-                            {
-                                Volatile.Write(ref transferError,"Fichier FIT indisponible pour Strava. La sortie reste sur ce PC.");
-                                Volatile.Write(ref completedRows,store.Finished());
-                            }
-                        }
-                        if(!stravaJob && key!=null) job=store.NextTransfer(DateTimeOffset.UtcNow);
-                    }
-                    if(job!=null)
-                    {
-                        preferStrava=!stravaJob;
-                        if(stravaJob) Volatile.Write(ref completedRows,store.Finished());
-                        upload=stravaJob ? strava.Send(job,owner,stop.Token) : new TredictUpload(TrainingPanel.Http).Send(job,key!,stop.Token);
-                    }
-                }
-                if (end) { ride.Pause(); return; }
-                Volatile.Write(ref snapshot, ride.View);
-            } while (await timer.WaitForNextTickAsync(stop.Token));
+            },stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch (Exception e)
         {
             Volatile.Write(ref fault, $"Enregistrement indisponible ({e.GetType().Name}). Vérifie l’espace libre et ferme toute autre instance.");
         }
-        finally { if (session is not null) await session.StandDown(); }
     }
 
     private RideView? displayed;
     public override void _Process(double delta)
     {
-        if (closing && worker?.IsCompleted == true) { GetTree().Quit(); return; }
+        if(controller.Closing)
+        {
+            if(worker?.IsCompleted==true && sensorShutdown is {IsCompleted:true} shutdown)
+            {
+                if(!shutdown.IsCompletedSuccessfully || !shutdown.Result)
+                    OS.Alert("Arrêt Bluetooth non confirmé. Cesse de pédaler et vérifie le home trainer.","CyclingSimulator");
+                GetTree().Quit();
+            }
+            return;
+        }
         if (Volatile.Read(ref fault) is {} error)
         {
             if(immersive) SetImmersion(false);
@@ -301,7 +272,7 @@ public partial class RideScreen : MarginContainer
             shownRevision = revision;
             if(pageIndex==4) RefreshPerformance($"FTP du profil · {training.Ftp} W");
         }
-        var view = Volatile.Read(ref snapshot);
+        var view = controller.Snapshot;
         if (view is null || ReferenceEquals(displayed, view)) return;
         if (displayed?.Source != view.Source || (view.HasRide && displayed is { HasRide: false })) trace.Reset();
         if (view.Riding && displayed is {Riding:false}) Navigate(0);
@@ -414,8 +385,9 @@ public partial class RideScreen : MarginContainer
     {
         if (what == NotificationWMCloseRequest && worker is not null)
         {
-            closing = true;
+            controller.RequestClose();
             selectedFeed?.CancelErg();
+            sensorShutdown??=sensors.Shutdown();
             GetViewport().GuiDisableInput = true;
         }
     }

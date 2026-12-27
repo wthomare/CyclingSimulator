@@ -73,8 +73,22 @@ func exercise():
     var quality=find("Quality")
     quality.select(2)
     quality.item_selected.emit(2)
+    await create_timer(.48).timeout
+    var view=rider.get_viewport().get_parent()
+    check(view.is_visible_in_tree(),"Cockpit must start visible")
+    check((canal.render_target_update_mode==SubViewport.UPDATE_ALWAYS)==forward,"Starting canal mirror")
+    find("Nav4").pressed.emit()
+    await create_timer(.3).timeout
+    check(not view.is_visible_in_tree(),"Navigation did not hide cockpit")
+    print("Hidden mirrors ",mirror.render_target_update_mode," ",canal.render_target_update_mode)
+    check(mirror.render_target_update_mode==SubViewport.UPDATE_DISABLED and canal.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Hidden reflection passes")
+    var parked=ferry.position
+    await create_timer(.25).timeout
+    check(ferry.position==parked,"Hidden district is still animated")
+    find("Nav0").pressed.emit()
     find("Immersion").pressed.emit()
     await shot("central")
+    check(ferry.position!=parked,"District did not resume")
     check(find("SpillwayLight").visible==forward,"Mist lighting quality")
     check(rain.visible and not plume.visible,"Rain or stationary tyre spray")
     check((mirror.render_target_update_mode==SubViewport.UPDATE_ALWAYS)==forward,"Reflection tier")
@@ -123,6 +137,14 @@ func exercise():
         " FPS ",frames*1000000.0/times.reduce(func(a,b):return a+b)," scale ",rider.get_viewport().scaling_3d_scale)
     check(plume.visible,"Missing tyre spray")
     await shot("street")
+    var diag=find("FrameReadout")
+    diag.show()
+    await create_timer(.8).timeout
+    check(diag.text.contains("P99") and diag.text.contains("SQLite") and diag.text.contains("VRAM"),"Diagnostic overlay")
+    var choices=find("JunctionChoices")
+    check(not choices.visible or not choices.get_global_rect().intersects(diag.get_global_rect()),"F3 covers junction choices")
+    await shot("diagnostics")
+    diag.hide()
     var weather=find("WeatherMode")
     weather.select(1)
     weather.item_selected.emit(1)

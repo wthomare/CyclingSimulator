@@ -8,6 +8,22 @@ namespace CyclingSimulator.Tests;
 public sealed class RideTests : IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("cycling-ride-").FullName;
+    [Theory]
+    [InlineData(22,2)]
+    [InlineData(20,3)]
+    [InlineData(23,3)]
+    public void ResumeUrbanLapWithChosenExit(int route,int exit)
+    {
+        var start=Navigation.Start(route);
+        var path=start.Travel(start.Remaining()-75).Select(exit);
+        using(var store=new RideStore(folder))
+            store.Start(DateTimeOffset.UnixEpoch,initial:new(Path:path));
+        using var reopened=new RideStore(folder);
+        var ride=new VirtualRide(reopened,new Clock());
+        Assert.Equal(path,ride.View.Circuit.Path);
+        Assert.False(ride.View.Riding);
+    }
+
     private sealed class Clock : TimeProvider
     {
         private long ticks;
@@ -15,6 +31,68 @@ public sealed class RideTests : IDisposable
         public override long GetTimestamp() => ticks;
         public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(ticks);
         public void Step(int milliseconds) => ticks += TimeSpan.FromMilliseconds(milliseconds).Ticks;
+    }
+
+    [Fact]
+    public async Task ControllerPreservesOrderAndClosesWithAPausedCheckpoint()
+    {
+        using var store=new RideStore(folder);
+        var clock=new Clock();
+        var controller=new RideController(clock);
+        List<int> executed=[];
+        for(int i=0;i<70;i++)
+        {
+            int id=i;
+            controller.Enqueue((_,_)=>executed.Add(id));
+        }
+        controller.Enqueue((ride,_)=>ride.Resume());
+        int turns=0;
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await controller.Run(store,MeasurementSource.Virtual,null,view=>
+        {
+            Assert.Same(view,controller.Snapshot);
+            if(++turns==1)
+            {
+                Assert.Equal(64,executed.Count);
+                Assert.Equal(7,controller.Metrics.QueueDepth);
+                Assert.False(view.Riding);
+            }
+            else if(turns==2)
+            {
+                Assert.True(view.Riding);
+                clock.Step(1000);
+            }
+            else controller.RequestClose();
+        },timeout.Token);
+        Assert.Equal(Enumerable.Range(0,70),executed);
+        Assert.Equal(1,controller.Metrics.Writes);
+        Assert.Equal(1000,controller.Metrics.MaxGapMs);
+        var resumed=new VirtualRide(store,clock);
+        Assert.Equal(1,resumed.View.Seconds);
+        Assert.False(resumed.View.Riding);
+    }
+
+    [Fact]
+    public void CachedCommandsClearNullableSamplesAndSwitchRides()
+    {
+        using var store=new RideStore(folder);
+        var when=DateTimeOffset.UnixEpoch;
+        var source=MeasurementSource.Bluetooth;
+        var first=store.Start(when,source);
+        Assert.True(store.Append(first.Id,1,when,new(default,210,89,32,source),143,TrainerMode.ErgWatts,210,
+            new(),new(Metres:17),0,210));
+        store.Finish(first.Id,when.AddSeconds(1));
+        var second=store.Start(when.AddSeconds(2),source);
+        Assert.True(store.Append(second.Id,1,when.AddSeconds(3),new(default,null,null,null,source),null,null,null,
+            new(),new(Metres:1)));
+        Assert.False(store.Append(second.Id,1,when.AddSeconds(3),new(default,200,80,30,source),120,null,null));
+        store.Finish(second.Id,when.AddSeconds(4));
+        var last=RideStore.Review(folder,second.Id,default);
+        Assert.Null(last.Watts);
+        Assert.Null(last.Pulse);
+        Assert.Null(last.Cadence);
+        Assert.Equal(1,last.Missing);
+        Assert.Equal(.001,store.Recent()[0].CircuitKm);
     }
 
     [Fact]

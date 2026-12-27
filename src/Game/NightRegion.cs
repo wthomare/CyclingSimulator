@@ -18,8 +18,9 @@ internal sealed record NightRegion(int Id, Color Tint, Color Halo, float Relief)
         new(7,new("#68cfff"),new("#f782ff"),2.15f),
         new(4,new("#ff8653"),new("#ff357f"),1.37f)
     ];
-    public static NightRegion For(int link) => Regions[link switch {
-        <8=>0, <12=>link-3, <24=>1+(link-12)/3, _=>9+link-24
+    private static readonly NightRegion Rooftop=new(0,new("#42ffce"),new("#ff9a52"),1);
+    public static NightRegion For(int link) => link==CyclingSimulator.Core.UrbanRoads.Skyline ? Rooftop : Regions[link switch {
+         >=CyclingSimulator.Core.UrbanRoads.Access=>0, <8=>0, <12=>link-3, <24=>1+(link-12)/3, _=>9+link-24
     }];
 
     public void Apply(ShaderMaterial sky)

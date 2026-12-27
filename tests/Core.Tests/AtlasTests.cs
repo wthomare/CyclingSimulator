@@ -59,7 +59,7 @@ public sealed class AtlasTests
     [Fact]
     public void RoutesAreContinuousAcrossEveryExitAndDirection()
     {
-        Assert.Equal(20,RoadBook.Routes.Count);
+        Assert.Equal(24,RoadBook.Routes.Count);
         for(int i=0;i<RoadBook.Roads.Count;i++)
         {
             var road=RoadBook.Roads[i];
@@ -177,7 +177,7 @@ public sealed class AtlasTests
     public void NewRoutesRepeatWithDistinctTerrainAndShortPasses()
     {
         Assert.InRange(RoadBook.Roads.Take(24).Sum(r=>r.Length),221850,221853);
-        Assert.InRange(RoadBook.Roads.Sum(r=>r.Length),372712,372715);
+        Assert.InRange(RoadBook.Roads.Take(28).Sum(r=>r.Length),372712,372715);
         for(int id=10;id<RoadBook.Routes.Count;id++)
         {
             var route=RoadBook.Routes[id];

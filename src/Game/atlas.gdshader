@@ -11,6 +11,7 @@ uniform vec3 halo : source_color=vec3(.45,.84,1.);
 uniform sampler2D road_relief : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D road_traces : filter_linear_mipmap, repeat_enable;
 uniform bool entry_tunnel=false;
+uniform bool rooftop=false;
 uniform float direction = 1.;
 uniform vec4 zone : source_color = vec4(0.);
 uniform float exit_sign = 0.;
@@ -122,7 +123,7 @@ void fragment(){
     led+=ice*(.064*exp(-8.*abs(x-1.94))+.028*exp(-4.*abs(x-2.15)))*streak;
     float portal=abs(mod(UV2.y-gate_origin+125.,250.)-125.);
     led+=ice*.34*exp(-.85*portal)*smoothstep(0.,3.8,x)*fade;
-    if(structures && d<135.){
+    if(structures && !rooftop && d<135.){
         float at=UV2.y-(climb ? gate_origin-35. : 0.);
         // The helix bathes the verge as its strands pass through deck height.
         float s=mod(at-330.,2250.)/120.;

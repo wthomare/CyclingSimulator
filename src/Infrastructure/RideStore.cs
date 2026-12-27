@@ -92,7 +92,10 @@ public sealed partial class RideStore : IDisposable
             if (schema < 3) UpgradeTraining(folder, schema);
             if (schema < 4) UpgradeSync(folder,schema);
             if (schema < 5) UpgradeSections(folder,schema);
-            using var interrupted=Command("UPDATE strava_transfer SET state='Réponse à vérifier' WHERE state='Envoi en cours'");
+            using var interrupted=Command("""
+                UPDATE strava_transfer SET state='Réponse à vérifier' WHERE state='Envoi en cours';
+                UPDATE transfer SET state='Réponse à vérifier' WHERE state='Envoi en cours';
+                """);
             interrupted.ExecuteNonQuery();
         }
         catch { Dispose(); throw; }
@@ -171,10 +174,32 @@ public sealed partial class RideStore : IDisposable
         return ride;
     }
 
+    // Only the writer thread calls Append. Commands belong to this connection
+    // and each execution rebinds every value, including explicit SQL NULLs.
+    private SqliteCommand? insertSample,saveCheckpoint,insertPoint;
+    internal double LastWriteMs {get;private set;}
+    internal long Writes {get;private set;}
+
+    private SqliteCommand Reuse(ref SqliteCommand? cached,string sql,params (string Name,object? Value)[] values)
+    {
+        if(cached==null)
+        {
+            cached=Command(sql,values);
+            cached.Prepare();
+        }
+        else
+        {
+            for(int i=0;i<values.Length;i++)
+                cached.Parameters[i].Value=values[i].Value ?? DBNull.Value;
+        }
+        return cached;
+    }
+
     public bool Append(string id, long slot, DateTimeOffset utc, TrainerSample sample, int? bpm,
         TrainerMode? mode, double? target, TrainingProgress? progress = null, CircuitPosition? circuit = null, int? stepIndex=null, int? prescribed=null, Passage? passage=null)
     {
-        using var cmd = Command("""
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        var cmd=Reuse(ref insertSample,"""
             INSERT INTO sample(ride_id,slot,utc_ms,watts,cadence,speed_kph,bpm,source,mode,target)
             SELECT id,$slot,$utc,$watts,$cadence,$speed,$bpm,$source,$mode,$target FROM ride
             WHERE id=$id AND source=$source AND finished_utc IS NULL ON CONFLICT(ride_id,slot) DO NOTHING
@@ -186,19 +211,21 @@ public sealed partial class RideStore : IDisposable
         bool inserted = cmd.ExecuteNonQuery() == 1;
         if (inserted && circuit is not null)
         {
-            using var checkpoint = Command("""
+            var checkpoint=Reuse(ref saveCheckpoint,"""
                 INSERT INTO training(ride_id,progress,position) VALUES($id,$p,$c)
                 ON CONFLICT(ride_id) DO UPDATE SET progress=$p,position=$c
                 """, ("$id",id), ("$p",System.Text.Json.JsonSerializer.Serialize(progress)), ("$c",System.Text.Json.JsonSerializer.Serialize(circuit)));
             checkpoint.Transaction = tx;
             checkpoint.ExecuteNonQuery();
-            using var point = Command("INSERT INTO circuit_sample(ride_id,slot,metres,speed,elevation,step_index,prescribed) VALUES($id,$slot,$m,$v,$z,$step,$goal)",
+            var point=Reuse(ref insertPoint,"INSERT INTO circuit_sample(ride_id,slot,metres,speed,elevation,step_index,prescribed) VALUES($id,$slot,$m,$v,$z,$step,$goal)",
                 ("$id",id), ("$slot",slot), ("$m",circuit.Metres), ("$v",circuit.Speed), ("$z",circuit.Height()),("$step",stepIndex),("$goal",prescribed));
             point.Transaction = tx;
             point.ExecuteNonQuery();
             if(passage!=null) SavePassage(tx,id,slot,passage);
         }
         tx.Commit();
+        LastWriteMs=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Writes++;
         return inserted;
     }
 
@@ -239,6 +266,12 @@ public sealed partial class RideStore : IDisposable
 
     public void Dispose()
     {
-        try { db.Dispose(); } finally { writerLock.Dispose(); }
+        try
+        {
+            insertSample?.Dispose();
+            saveCheckpoint?.Dispose();
+            insertPoint?.Dispose();
+        }
+        finally { try { db.Dispose(); } finally { writerLock.Dispose(); } }
     }
 }

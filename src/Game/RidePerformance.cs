@@ -19,7 +19,8 @@ public partial class RideScreen
     private Activity[] activities=[], selection=[];
     private AthleteProfile? analysedProfile;
     private CancellationTokenSource? importing;
-    private int analysisVersion;
+    private CancellationTokenSource? analysis;
+    private PerformanceCache? cachedEfforts;
     private int? suggested;
 
     private void BuildPerformance(Container page)
@@ -109,23 +110,30 @@ public partial class RideScreen
 
     private async void RefreshPerformance(string message="")
     {
-        int request=++analysisVersion;
+        analysis?.Cancel();
+        using var request=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        analysis=request;
         var athlete=Volatile.Read(ref savedProfile);
-        var cancel=stop.Token;
+        var cancel=request.Token;
         if(importing==null) analysisMessage.Text="Analyse locale…";
         try
         {
-            var loaded=await Task.Run(()=>RideStore.Performance(TrainingPanel.Folder,athlete,cancel),cancel);
-            if(cancel.IsCancellationRequested || request!=analysisVersion) return;
+            string folder=TrainingPanel.Folder;
+            if(cachedEfforts?.Matches(folder,athlete)!=true) cachedEfforts=new(folder,athlete);
+            var cache=cachedEfforts;
+            var (loaded,unreadable)=await Task.Run(()=>RideStore.ReadPerformance(folder,athlete,cancel,cache),cancel);
+            if(cancel.IsCancellationRequested || request!=analysis) return;
             activities=loaded;
             analysedProfile=athlete;
             FilterActivities();
-            if(importing==null) analysisMessage.Text=message;
+            if(importing==null) analysisMessage.Text=unreadable==0 ? message :
+                $"{message}  ·  Imports illisibles conservés sur ce PC ({unreadable})".TrimStart(' ','·');
         }
         catch(Exception)
         {
-            if(!cancel.IsCancellationRequested && request==analysisVersion) analysisMessage.Text="Historique illisible. Données conservées.";
+            if(!cancel.IsCancellationRequested && request==analysis) analysisMessage.Text="Historique illisible. Données conservées.";
         }
+        finally { if(analysis==request) analysis=null; }
     }
 
     private void FilterActivities()
@@ -233,7 +241,7 @@ public partial class RideScreen
     {
         if(analysedProfile is not {} current || suggested is not int value || simulationStats.ButtonPressed) return;
         proposal.Visible=false;
-        commands.Enqueue((ride,store)=>{
+        controller.Enqueue((ride,store)=>{
             if(ride.View.HasRide || store.LoadProfile()!=current) return;
             var updated=current with {FtpWatts=value};
             store.SaveProfile(updated);

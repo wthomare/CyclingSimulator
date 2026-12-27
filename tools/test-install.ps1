@@ -24,7 +24,7 @@ function Invoke-Smoke([string]$program, [string[]]$options) {
     if ($run.ExitCode -ne 0) { throw "Smoke test failed ($($run.ExitCode))." }
 }
 $flags = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',('/DIR="' + $targetDir + '"'))
-$installer = Join-Path $parentDir 'CyclingSimulator-1.6.0-win-x64.exe'
+$installer = Join-Path $parentDir 'CyclingSimulator-1.6.1-win-x64.exe'
 $app = Join-Path $targetDir 'CyclingSimulator.exe'
 $upgradeData = $null
 if ($PreviousInstaller) {

@@ -14,7 +14,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
     private (int Value, TimeSpan At)? heart;
     private TimeSpan? lastBike;
     private long generation;
-    private bool recording, blocked, grade;
+    private bool recording, blocked, grade, retired;
     private TimeSpan heartbeat;
     private CancellationTokenSource? active;
     private int requested;
@@ -66,7 +66,7 @@ public sealed class BluetoothFeed(TimeProvider clock)
         }
     }
 
-    private bool Safe => recording && Now - heartbeat <= SensorSafety.MaximumAge &&
+    private bool Safe => !retired && recording && Now - heartbeat <= SensorSafety.MaximumAge &&
         watts is {} power && power.Value is >=0 and <=3000 && Now-power.At<=SensorSafety.MaximumAge &&
         cadence is {} c && c.Value is >= 50 and <= 250 && Now - c.At <= SensorSafety.MaximumAge;
 
@@ -132,6 +132,13 @@ public sealed class BluetoothFeed(TimeProvider clock)
             cancellation = cts.CancelAsync();
         }
     }
+    internal async Task<bool> Retire()
+    {
+        lock(gate) retired=true;
+        await StandDown().ConfigureAwait(false);
+        lock(gate) return !blocked;
+    }
+
     public Task StandDown() { lock (gate) { recording = false; CancelErg(); return control; } }
     public void Watchdog() { lock (gate) if (!Safe) CancelErg("puissance, cadence ou suivi indisponible"); }
 

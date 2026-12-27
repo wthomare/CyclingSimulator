@@ -272,6 +272,23 @@ internal partial class Neopolis : Node3D
         // Cantilevered gallery ends. The short horizontal vanes catch strip light.
         for(int end=-1;end<=1;end+=2)
         {
+            // The plaza exposes the end walls of the first waterfront blocks.
+            if(Math.Abs(s)<=96)
+            {
+                for(int level=0;level<2;level++)
+                {
+                    float y=level*5;
+                    Slab(20,y-1.6f,13.16f*end,11,.12f,.25f,level==0 ? Cyan : Amber);
+                    for(int bay=0;bay<5;bay++)
+                    {
+                        float x=15.6f+bay*2.15f;
+                        Slab(x,y+.34f,13.12f*end,1.78f,2.95f,.16f,
+                            (bay+level)%3==0 ? new(.044f,.19f,.32f) : new(.39f,.154f,.054f));
+                        Slab(x,y+.34f,13.26f*end,.105f,3.04f,.18f,Steel);
+                        Slab(x,y+1.86f,13.33f*end,2.08f,.18f,.61f,Steel);
+                    }
+                }
+            }
             Slab(13.45f,1.3f,12.76f*end,2.4f,14,.48f,Steel);
             Slab(12.19f,1.3f,12.76f*end,.08f,12,.14f,Cyan);
             for(int j=0;j<8;j++)
@@ -482,6 +499,28 @@ internal partial class Neopolis : Node3D
         }
     }
 
+    // A low colonnade leaves the railway and the view across the canal open.
+    private void QuayArcade()
+    {
+        for(int s=-132;s<=-48;s+=6)
+        {
+            var frame=Frame(s);
+            if(!Clear(frame*new Vector3(9,0,0),7)) continue;
+            Box(blocks,frame,new(9,-5,0),new(6,10,6.35f),Steel);
+            Box(blocks,frame,new(6.1f,.04f,0),new(.12f,.09f,6.3f),Amber);
+            Box(blocks,frame,new(10.5f,3,0),new(.62f,6,.86f),new(.25f,.31f,.35f));
+            Box(blocks,frame,new(10.14f,3,0),new(.08f,5.75f,.21f),Amber);
+            Box(blocks,frame,new(10.7f,6,0),new(3.2f,.4f,6.35f),Steel);
+            Box(blocks,frame,new(9.1f,5.75f,0),new(.12f,.075f,6.3f),Cyan);
+            if(s%12!=0) continue;
+            Box(blocks,frame,new(7.7f,.27f,0),new(2,.54f,4.8f),Steel);
+            PlantStrip(frame,7.8f,.55f,s);
+            Box(blocks,frame,new(7.7f,1.5f,0),new(.22f,2.5f,.22f),Steel);
+            var b=frame.Basis.Rotated(Vector3.Up,s*.43f).ScaledLocal(Vector3.One*1.25f);
+            crowns.Add(new(new(b,frame*new Vector3(7.7f,2.5f,0)),new(.79f,.058f,.037f)));
+        }
+    }
+
     private void PlantStrip(Transform3D frame,float x,float y,int s)
     {
         for(int i=0;i<17;i++)
@@ -622,6 +661,7 @@ internal partial class Neopolis : Node3D
                 rails.Add(new(p.X,p.Z));
             }
         Towers();
+        NorthernSkyline();
         var box=new BoxMesh { Size=Vector3.One };
         SkyTraffic(box);
         for(int s=-192;s<920;s+=32)
@@ -641,6 +681,7 @@ internal partial class Neopolis : Node3D
             var b=root.Basis.Rotated(Vector3.Up,2.31f*j).ScaledLocal(Vector3.One*(1.16f+.28f*Mathf.Cos(j*2f)));
             crowns.Add(new(new(b,root.Origin),j==1 ? new(.032f,.13f,.092f) : new(.65f,.077f,.044f)));
         }
+        QuayArcade();
         Pavilion(-177,1);
         Pavilion(260,-1);
         Pavilion(660,1);
@@ -726,7 +767,7 @@ internal partial class Neopolis : Node3D
         }
     }
 
-    public override void _Process(double delta)
+    internal void Animate(double delta)
     {
         if(!IsVisibleInTree()) return;
         clock+=delta;

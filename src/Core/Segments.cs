@@ -12,6 +12,7 @@ public sealed record TimedSection(int Link,double Start,double Finish,int Spacin
 
     private static readonly TimedSection?[] Sections=RoadBook.Roads.Select((road,i)=>
         road.IsClimb ? new TimedSection(i,road.Base,road.Length,100) :
+        i==UrbanRoads.Skyline ? new TimedSection(i,UrbanRoads.Foot,UrbanRoads.Summit,50) :
         i<8 ? new TimedSection(i,200,600,25) :
         new Way(i,1).Loop ? new TimedSection(i,200,1200,50) : null).ToArray();
     public static TimedSection? For(int link)=>(uint)link<Sections.Length ? Sections[link] : null;

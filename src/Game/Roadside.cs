@@ -69,7 +69,8 @@ internal partial class Roadside : Node3D
         for(int i=cell-13;i<=cell+13;i++)
         {
             int s=i*12;
-            if(s<18 || s+12>road.Length-18) continue;
+            if(s<(link>=UrbanRoads.East ? 36 : 18) ||
+                s+12>road.Length-(link>=UrbanRoads.Access ? 36 : 18)) continue;
             var p=road.At(s);
             var side=V(p.Right).Normalized();
             var up=Vector3.Up;
@@ -117,9 +118,9 @@ internal partial class Roadside : Node3D
         // Tunnel ribs stand five metres apart, starting at the entrance.
         var first=road.Base+168;
         var repeat=road.Base+828+2250*Math.Max(0,Math.Round((path.Offset-road.Base-828)/2250));
-        if(region.Id is not (1 or 2 or 6) && road.Length-road.Base>600)
+        if(link!=UrbanRoads.Skyline && region.Id is not (1 or 2 or 6) && road.Length-road.Base>600)
             TunnelRays(road,first,tint,halo);
-        if(repeat<road.Length-150) TunnelRays(road,repeat,tint,halo);
+        if(link!=UrbanRoads.Skyline && repeat<road.Length-150) TunnelRays(road,repeat,tint,halo);
         solid.VisibleInstanceCount=count;
         mist.VisibleInstanceCount=volumes;
     }

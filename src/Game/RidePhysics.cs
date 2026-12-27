@@ -31,7 +31,7 @@ public partial class RideScreen
             double target=pacer.ButtonPressed ? paceTarget.Value : 0;
             paceTarget.Editable=target>0;
             ShowBikeHint(kit,target);
-            commands.Enqueue((ride,_)=>ride.ConfigureBike(kit,target));
+            controller.Enqueue((ride,_)=>ride.ConfigureBike(kit,target));
         }
         bikeKit.ItemSelected+=_=>Configure();
         pacer.Toggled+=_=>Configure();

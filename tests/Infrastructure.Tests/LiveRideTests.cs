@@ -160,6 +160,48 @@ public sealed class LiveRideTests
         Assert.False(feed.Erg.Busy);
         await feed.StandDown();
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReconnectWaitsForPreviousControlAndSkipsCancelledGenerations(bool confirmed)
+    {
+        var clock=new Clock();
+        var links=new SensorLinks();
+        var first=new BluetoothFeed(clock);
+        var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.OfferErg(new(0,350,1),async (_,_,token)=>{
+            started.SetResult();
+            try { await Task.Delay(Timeout.Infinite,token); }
+            finally
+            {
+                await release.Task;
+                if(!confirmed) throw new StopUnconfirmedException(new IOException());
+            }
+        });
+        links.Connect(first,ct=>Task.Delay(Timeout.Infinite,ct),_=>{});
+        first.Recording(true);
+        first.Bike(new(20,80,200));
+        Assert.True(first.EnableErg(190));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var stopped=links.Disconnect();
+        int obsolete=0;
+        links.Connect(new(clock),_=>{ Interlocked.Increment(ref obsolete);return Task.CompletedTask; },_=>{});
+        var skipped=links.Disconnect();
+        links.Connect(new(clock),_=>{ result.TrySetResult(true);return Task.CompletedTask; },
+            message=>{ if(message.Contains("non confirmé")) result.TrySetResult(false); });
+        Assert.False(stopped.IsCompleted);
+        Assert.False(result.Task.IsCompleted);
+        release.SetResult();
+        Assert.Equal(confirmed,await result.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(confirmed,await skipped);
+        Assert.Equal(0,obsolete);
+        first.Recording(true);
+        Assert.False(first.EnableErg(120));
+        Assert.Equal(confirmed,await links.Disconnect());
+    }
+
     private sealed class Clock : TimeProvider
     {
         private long ticks;

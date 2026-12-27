@@ -66,7 +66,7 @@ public partial class RideScreen
         publish.AddChild(automatic);
         automatic.Toggled+=enabled=>{
             long account=enabled ? strava.Athlete : 0;
-            commands.Enqueue((_,store)=>{store.SetAutoOwner(account);Interlocked.Exchange(ref autoOwner,account);});
+            controller.Enqueue((_,store)=>{store.SetAutoOwner(account);Interlocked.Exchange(ref autoOwner,account);});
         };
         linkStrava.Pressed+=()=>Authorize(false);
         forgetStrava.Pressed+=()=>Authorize(true);
@@ -125,7 +125,7 @@ public partial class RideScreen
             if(forget)
             {
                 await strava.Forget(request.Token);
-                commands.Enqueue((_,store)=>{store.SetAutoOwner(0);Interlocked.Exchange(ref autoOwner,0);});
+                controller.Enqueue((_,store)=>{store.SetAutoOwner(0);Interlocked.Exchange(ref autoOwner,0);});
             }
             else
             {
@@ -154,7 +154,7 @@ public partial class RideScreen
         long owner=strava.Athlete;
         bool confirmed=verified.ButtonPressed;
         verified.ButtonPressed=false;
-        commands.Enqueue((ride,store)=>{
+        controller.Enqueue((ride,store)=>{
             if(ride.View.Riding) return;
             try
             {
@@ -220,9 +220,10 @@ public partial class RideScreen
             !(a.StravaState is "Locale" or "Autorisation requise" or "Envoi refusé" || verified.Visible && verified.ButtonPressed);
         openStrava.Visible=!other && Strava.ActivityUrl(a?.StravaId)!=null;
         queueInfo.Text=Volatile.Read(ref transferError) ?? (a==null ? "Termine une sortie pour la retrouver ici." :
+            a.Status=="Réponse à vérifier" ? "Vérifie si la sortie existe déjà sur Tredict avant de la renvoyer." :
             a.Simulated ? "Simulation · aucun envoi à Strava. Tredict uniquement sur demande." :
             "Les réglages de visibilité du compte Strava s’appliquent. L’envoi inclut les mesures du fichier FIT.");
-        int n=shownRows?.Count(x=>x.Status=="En attente" || x.StravaState is "En attente" or "Envoi en cours")??0;
+        int n=shownRows?.Count(x=>x.Status is "En attente" or "Envoi en cours" || x.StravaState is "En attente" or "Envoi en cours")??0;
         delivery.Text=(n switch {0=>"Aucun envoi en attente",1=>"Une sortie en attente",_=>$"{n} sorties en attente"})+
             "    ·    "+(Volatile.Read(ref latestSync)??"Les envois reprennent hors pédalage.");
     }

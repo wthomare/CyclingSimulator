@@ -28,6 +28,8 @@ public partial class RideScreen
     private readonly VBoxContainer rideMapInfo=new() {CustomMinimumSize=new(442,0)};
     private readonly Label currentRoad=new(),directionDetail=new();
 
+    private readonly Button worldMap=new(){Name="WorldMap",Text="Carte du monde",ToggleMode=true};
+
     private void BuildCatalogue()
     {
         catalogue.AddThemeConstantOverride("separation",18);
@@ -35,15 +37,16 @@ public partial class RideScreen
         list.AddThemeConstantOverride("separation",4);
         catalogue.AddChild(optionsList);
         var group=new ButtonGroup();
-        foreach(int i in new[]{15,16,17,18,19,10,11,12,13,14,6,7,8,9,0,1,2,3,4,5})
+        foreach(int i in new[]{20,21,22,23,15,16,17,18,19,10,11,12,13,14,6,7,8,9,0,1,2,3,4,5})
         {
             var route=RoadBook.Routes[i];
+            if(i==20) list.AddChild(Text("NÉOPOLIS    /    CIRCUITS URBAINS",16,Lime,Digits));
             if(i==15) list.AddChild(Text("HORIZONS    /    NOUVEAUX CIRCUITS",16,Lime,Digits));
             if(i is 0 or 6 or 10)
                 list.AddChild(Text(i switch {0=>"BOUCLES    /    RÉSEAU CENTRAL",6=>"ASCENSIONS    /    PROFILS IGN",_=>"VALLÉES    /    LONGUE DISTANCE"},16,Muted,Digits));
             int id=i;
             var button=picks[i]=new Button {Name="Route"+id,ToggleMode=true,ButtonGroup=group,SizeFlagsVertical=SizeFlags.ExpandFill,CustomMinimumSize=new(0,34)};
-            button.Pressed+=()=>commands.Enqueue((ride,_)=>ride.SelectRoute(id));
+            button.Pressed+=()=>controller.Enqueue((ride,_)=>ride.SelectRoute(id));
             button.AddThemeStyleboxOverride("normal",Box(RideStyle.Panel,0,6));
             button.AddThemeStyleboxOverride("hover",Box(new("#273143"),0,6));
             foreach(string state in new[]{"pressed","hover_pressed"})
@@ -101,6 +104,11 @@ public partial class RideScreen
         title.AddChild(detailName);
         title.AddChild(Spacer());
         title.AddChild(detailStart);
+        title.AddChild(worldMap);
+        worldMap.Toggled+=on=>{
+            worldMap.Text=on ? "Voir le parcours" : "Carte du monde";
+            lastRoute=null;
+        };
         card.AddChild(poster);
         stats=Strip(card);
         Stat(stats,"Distance",detailLength,"km",32);
@@ -114,7 +122,7 @@ public partial class RideScreen
         planRow.AddChild(guidance);
         planRow.AddChild(Spacer());
         planRow.AddChild(undoGoal);
-        undoGoal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(null,undo:true));
+        undoGoal.Pressed+=()=>controller.Enqueue((ride,_)=>ride.GuideTo(null,undo:true));
         Format(estimate,17,Paper,Digits);
         card.AddChild(predictionBar);
         predictionBar.AddChild(estimate);
@@ -130,11 +138,11 @@ public partial class RideScreen
                 SizeFlagsHorizontal=SizeFlags.ExpandFill,CustomMinimumSize=new(0,39) };
             goal.AddThemeStyleboxOverride("pressed",Box(Lime,12));
             goal.AddThemeColorOverride("font_pressed_color",Ink);
-            goal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(id,append:true));
+            goal.Pressed+=()=>controller.Enqueue((ride,_)=>ride.GuideTo(id,append:true));
             rowGoals.AddChild(goal);
         }
         rowGoals.AddChild(cancelGoal);
-        cancelGoal.Pressed+=()=>commands.Enqueue((ride,_)=>ride.GuideTo(null));
+        cancelGoal.Pressed+=()=>controller.Enqueue((ride,_)=>ride.GuideTo(null));
     }
 
     private void UpdateCatalogue(RideView view,Navigation path)
@@ -183,7 +191,8 @@ public partial class RideScreen
             }
         }
         else guidance.Text="ENCHAÎNER    /    Ajouter les cols dans l’ordre souhaité";
-        poster.ObserveWorld(path,view.HasRide);
+        worldMap.Visible=!view.HasRide && path.Goal==null;
+        poster.ObserveWorld(path,view.HasRide || worldMap.ButtonPressed);
         currentRoad.Text=path.Way().Road.Name.ToUpperInvariant();
         directionDetail.Text=path.Goal is {} destination
             ? $"Direction {RoadBook.Roads[destination].Name}. Les bifurcations sont automatiques. Un demi-tour ou un autre choix annule le guidage."
@@ -199,14 +208,16 @@ public partial class RideScreen
         }
         var route=RoadBook.Routes[path.Route];
         var road=RoadBook.Roads[route.Links[0]];
-        detailName.Text=view.HasRide ? "CARTE DU MONDE" : route.Name.ToUpperInvariant();
-        detailStart.Text=view.HasRide ? "Position en direct   /   "+route.Name : route.Detail;
-        stats.Visible=!view.HasRide;
-        silhouette.Visible=detailLabel.Visible=!view.HasRide;
+        bool overview=view.HasRide || worldMap.ButtonPressed;
+        detailName.Text=overview ? "CARTE DU MONDE" : route.Name.ToUpperInvariant();
+        detailStart.Text=view.HasRide ? "Position en direct   /   "+route.Name : overview ? route.Name : route.Detail;
+        stats.Visible=!overview;
+        silhouette.Visible=detailLabel.Visible=!overview;
         detailLength.Text=$"{route.Length/1000:F2}";
         detailGain.Text=$"{route.Gain:F0}";
         detailGrade.Text=$"{route.Links.Max(i=>RoadBook.Roads[i].PeakGrade):F1}";
         detailLabel.Text=road.IsClimb ? $"Départ {road.Datum:F0} m    /    Sommet {road.Datum+road.At(road.Length).Centre.Y:F0} m    /    Descente automatique    ·    © IGN 2026"
+            : route.Links[0]==UrbanRoads.Skyline ? "Montée chronométrée de 1,75 km   /   Jardins à +150 m   /   Retour sur la place"
             : path.Route>=10 ? "Boucle continue    /    Départ direct    /    Sorties à chaque jonction"
             : "Boucle continue    /    130 m d’approche    /    Choix à chaque carrefour";
         silhouette.Observe(new(Path:Navigation.Start(path.Route)));

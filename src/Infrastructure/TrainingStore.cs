@@ -117,9 +117,20 @@ public sealed partial class RideStore
         return r.Read() ? new(r.GetString(0),(byte[])r[1],r.GetString(2),r.IsDBNull(3) ? null : r.GetInt32(3),r.GetInt32(4)) : null;
     }
 
+    // The writer is exclusive. Persist the reservation before any HTTP request.
+    // NextTransfer remains a non-mutating preview for diagnostics.
+    public Transfer? ClaimTredict(DateTimeOffset now)
+    {
+        var job=NextTransfer(now);
+        if(job is null) return null;
+        using var reserve=Command("UPDATE transfer SET state='Envoi en cours' WHERE ride_id=$id AND state='En attente'",
+            ("$id",job.Id));
+        return reserve.ExecuteNonQuery()==1 ? job : null;
+    }
+
     public void SetTransfer(string id, UploadResult result, DateTimeOffset retry)
     {
-        using var cmd = Command("UPDATE transfer SET state=$state,remote_id=$remote,after_utc=$retry,attempts=attempts+1 WHERE ride_id=$id",
+        using var cmd = Command("UPDATE transfer SET state=$state,remote_id=$remote,after_utc=$retry,attempts=attempts+1 WHERE ride_id=$id AND state IN ('En attente','Envoi en cours')",
             ("$id",id), ("$state",result.State), ("$remote",result.RemoteId), ("$retry",retry.ToUnixTimeSeconds()));
         cmd.ExecuteNonQuery();
     }

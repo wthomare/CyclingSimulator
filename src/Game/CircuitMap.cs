@@ -1,4 +1,4 @@
-﻿using CyclingSimulator.Core;
+using CyclingSimulator.Core;
 using Godot;
 
 // Preview the entire itinerary in preparation, then rotate the local map into the direction of travel.
@@ -87,6 +87,24 @@ public partial class CircuitMap : Control
                     previous=point;
                 }
                 DrawCircle(previous,4,RideStyle.Paper,true,-1,true);
+                if(id==UrbanRoads.Skyline)
+                {
+                    var top=Project(road.At(UrbanRoads.Summit));
+                    DrawCircle(top,5,RideStyle.Lime,true,-1,true);
+                    LabelAt(top+new Vector2(-121,4),"Jardins  +150 m",RideStyle.Lime);
+                    var bridge=Project(road.At(2496));
+                    DrawCircle(bridge,4,RideStyle.Paper,true,-1,true);
+                    LabelAt(bridge+new Vector2(9,8),"Belvédère",RideStyle.Paper);
+                }
+                if(id is UrbanRoads.East or UrbanRoads.West)
+                {
+                    bool east=id==UrbanRoads.East;
+                    var landmark=Project(road.At(east ? 440 : 550));
+                    DrawCircle(landmark,5,RideStyle.Lime,true,-1,true);
+                    LabelAt(landmark+new Vector2(east ? 10 : -122,5),east ? "Les Halles" : "Pont à haubans",RideStyle.Lime);
+                    var tunnel=Project(road.At(860));
+                    LabelAt(tunnel+new Vector2(east ? 8 : -75,4),"Tunnel",RideStyle.Paper);
+                }
             }
         }
         else
@@ -122,6 +140,12 @@ public partial class CircuitMap : Control
         cursor=next;
         QueueRedraw();
     }
+    private void LabelAt(Vector2 p,string name,Color color,int size=15)
+    {
+        DrawStringOutline(RideStyle.Digits,p,name,HorizontalAlignment.Left,-1,size,6,RideStyle.Ink);
+        DrawString(RideStyle.Digits,p,name,HorizontalAlignment.Left,-1,size,color);
+    }
+
     private void DrawWorld(Station here)
     {
         float scale=Math.Min((Size.X-100)/31000,(Size.Y-52)/31000);
@@ -133,7 +157,7 @@ public partial class CircuitMap : Control
             var points=new List<Vector2>();
             for(int j=0;j<road.Steps;j+=24) points.Add(Project(road[j]));
             points.Add(Project(road[road.Steps]));
-            Color color=i>=24 ? new("#ffe08c") : i>=12 ? valleys[(i-12)/3] : road.IsClimb ? new("#ff7383") : new("#a8b5cb");
+            Color color=i>=UrbanRoads.Access ? new("#ff93b6") : i>=24 ? new("#ffe08c") : i>=12 ? valleys[(i-12)/3] : road.IsClimb ? new("#ff7383") : new("#a8b5cb");
             DrawPolyline(points.ToArray(),color,2,true);
         }
         if(cursor.Goal!=null)
@@ -157,6 +181,24 @@ public partial class CircuitMap : Control
             DrawStringOutline(RideStyle.Digits,start,road.Name,HorizontalAlignment.Left,-1,17,5,RideStyle.Ink);
             DrawString(RideStyle.Digits,start,road.Name,HorizontalAlignment.Left,-1,17,RideStyle.Paper);
         }
+        var city=Project(RoadBook.Roads[0][0]);
+        Color pink=new("#ff93b6");
+        DrawCircle(city,11,pink,false,2,true);
+        var label=Size/2+new Vector2(Math.Min(Size.X*.32f-54,scale*14500),Size.Y*.35f);
+        DrawLine(city+new Vector2(8,8),label,pink,1.5f,true);
+        LabelAt(label+new Vector2(5,5),"NÉOPOLIS",pink,18);
+        for(int i=0;i<4;i++)
+        {
+            var valley=RoadBook.Roads[14+3*i];
+            var hub=Project(valley[0]);
+            DrawCircle(hub,4,valleys[i],true,-1,true);
+            var offset=new Vector2(i<2 ? 1 : -1,i is 0 or 3 ? 1 : -1);
+            var anchor=Size/2+offset*new Vector2(Math.Min(Size.X*.5f-112,scale*13700),Size.Y*.22f);
+            DrawLine(hub,anchor,valleys[i],1,true);
+            LabelAt(anchor+new Vector2(offset.X<0 ? -96 : 5,4),valley.Name,valleys[i]);
+        }
+        DrawLine(new(14,Size.Y-15),new(14+5000*scale,Size.Y-15),RideStyle.Paper,2);
+        LabelAt(new(14,Size.Y-23),"5 km",RideStyle.Paper);
         var mark=Project(here);
         DrawCircle(mark,8,RideStyle.Ink,true,-1,true);
         DrawCircle(mark,5,RideStyle.Lime,true,-1,true);

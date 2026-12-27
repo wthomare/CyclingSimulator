@@ -11,10 +11,10 @@ public partial class RideScreen
     private readonly OptionButton routeMenu=new(){Name="Routes",FitToLongestItem=false};
     private readonly Label forecast=new();
     private readonly Button turn=new(){Text="Demi-tour   U",Name="DemiTour"};
-    private readonly Button[] exits=new Button[6];
+    private readonly Button[] exits=new Button[7];
     private readonly Label routeName=new(),routeInfo=new(),roadTitle=new(),roadInfo=new(),length=new(),gain=new();
     private readonly Label forkHint=new(){HorizontalAlignment=HorizontalAlignment.Center};
-    private readonly PanelContainer fork=new();
+    private readonly PanelContainer fork=new(){Name="JunctionChoices"};
     private Way? proposed;
     private readonly PanelContainer climbCard=new(){Name="ClimbCard",Visible=false,MouseFilter=MouseFilterEnum.Ignore};
     private readonly Label summitLeft=new(),effort=new(),ramp=new();
@@ -28,7 +28,7 @@ public partial class RideScreen
         {
             routeMenu.AddItem($"{++i:00}    {route.Name}{(route.Links[0] is 11 or 26 ? " · Cristal" : "")}    ·    {route.Length/1000:F1} km");
         }
-        routeMenu.ItemSelected+=index=>commands.Enqueue((ride,_)=>ride.SelectRoute((int)index));
+        routeMenu.ItemSelected+=index=>controller.Enqueue((ride,_)=>ride.SelectRoute((int)index));
         card.AddChild(routeMenu);
         Format(routeInfo,16,Muted);
         routeInfo.AutowrapMode=TextServer.AutowrapMode.WordSmart;
@@ -80,7 +80,7 @@ public partial class RideScreen
         for(int i=0;i<exits.Length;i++)
         {
             int id=i;
-            var button=exits[i]=new Button { Name="Exit"+i,CustomMinimumSize=new(131,38),ToggleMode=true,FocusMode=FocusModeEnum.None };
+            var button=exits[i]=new Button { Name="Exit"+i,CustomMinimumSize=new(116,38),ToggleMode=true,FocusMode=FocusModeEnum.None };
             button.AddThemeStyleboxOverride("pressed",Box(Lime,12));
             button.AddThemeColorOverride("font_pressed_color",Ink);
             button.AddThemeColorOverride("font_hover_pressed_color",Ink);
@@ -94,12 +94,12 @@ public partial class RideScreen
     private void Reverse()
     {
         if(displayed is {HasRide:true,Circuit.Path:not null})
-            commands.Enqueue((ride,_)=>ride.TurnAround());
+            controller.Enqueue((ride,_)=>ride.TurnAround());
     }
     private void Pick(int option)
     {
         if(fork.Visible && proposed is {} way && exits[option].Visible)
-            commands.Enqueue((ride,_)=>ride.ChooseExit(way,option));
+            controller.Enqueue((ride,_)=>ride.ChooseExit(way,option));
     }
     public override void _UnhandledKeyInput(InputEvent e)
     {
@@ -177,9 +177,21 @@ public partial class RideScreen
         }
         roadInfo.Text=mountain ? $"{(p.Sign>0 ? "ASCENSION" : "DESCENTE")}    /    ALT. {road.Datum+p.Height():F0} M"
             : road.IsClimb ? "LIAISON    /    PIED DU COL" : $"PARCOURS    /    {route.Name.ToUpperInvariant()}";
+        double travelled=road.Length-p.Remaining();
+        if(p.Link==UrbanRoads.Skyline)
+        {
+            string district=travelled<UrbanRoads.Summit ? "ASCENSION" :
+                p.Remaining()<UrbanRoads.Summit ? "DESCENTE" : "JARDINS SUSPENDUS";
+            roadInfo.Text=$"{district}    /    +{p.Height()-road[0].Centre.Y:F0} M";
+        }
         if(p.Goal is int goal) roadInfo.Text+="    /    ENSUITE   "+RoadBook.Roads[goal].Name.ToUpperInvariant();
         double left=mountain && p.Sign<0 ? p.Offset-road.Base : road.IsClimb && p.Sign>0 && !mountain ? road.Base-p.Offset : p.Remaining();
         string end=mountain ? p.Sign>0 ? "SOMMET" : "PIED" : road.IsClimb && p.Sign>0 ? "MONTÉE" : "JONCTION";
+        if(p.Link==UrbanRoads.Skyline && travelled<UrbanRoads.Summit)
+        {
+            end="SOMMET";
+            left=UrbanRoads.Summit-travelled;
+        }
         lap.Text=$"{end}   {(left>=1000 ? $"{left/1000:F2} km" : $"{left:F0} m")}";
         fork.Visible=view.HasRide && !p.Summit() && p.Remaining()<=250;
         if(!fork.Visible) return;

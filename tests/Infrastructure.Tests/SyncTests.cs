@@ -177,6 +177,74 @@ public sealed class SyncTests
     }
 
     [Fact]
+    public void DeliveriesAlternateWithoutBlockingOrStartingDuringRide()
+    {
+        var dir=Directory.CreateTempSubdirectory("delivery-poll-");
+        try
+        {
+            using var store=new RideStore(dir.FullName);
+            string id=Finish(store,MeasurementSource.Bluetooth);
+            store.Queue(id);
+            store.QueueStrava(id,12);
+            var reply=new TaskCompletionSource<UploadResult>();
+            List<string> sent=[];
+            var queue=new DeliveryQueue(store,
+                (_,owner,_)=>{ sent.Add($"strava-{owner}"); return Task.FromResult(new UploadResult("Synchronisée","S")); },
+                (_,_,_)=>{ sent.Add("tredict"); return reply.Task; });
+            var now=DateTimeOffset.UtcNow;
+            DeliveryChange? Tick(int seconds,bool paused)=>queue.Poll(now.AddSeconds(seconds),paused,12,"test",default);
+            Assert.Null(Tick(0,false));
+            Assert.Empty(sent);
+            Assert.NotNull(Tick(1,true));
+            Assert.Null(Tick(10,true));
+            Assert.Single(sent);
+            reply.SetResult(new("Synchronisée","T"));
+            Assert.Equal("Tredict",Tick(11,false)?.Destination);
+            Assert.Null(Tick(12,false));
+            Assert.Single(sent);
+            Assert.NotNull(Tick(13,true));
+            Assert.Equal("Strava",Tick(14,true)?.Destination);
+            Assert.Equal(new[]{"tredict","strava-12"},sent);
+            var saved=Assert.Single(store.Finished());
+            Assert.Equal("T",saved.RemoteId);
+            Assert.Equal("S",saved.StravaId);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void InterruptedTredictDeliveryRequiresExplicitRetryAndRetainsIdenticalFit()
+    {
+        var folder=Directory.CreateTempSubdirectory("delivery-");
+        try
+        {
+            var now=DateTimeOffset.UtcNow;
+            Transfer original;
+            using(var store=new RideStore(folder.FullName))
+            {
+                store.Queue(Finish(store,MeasurementSource.Bluetooth));
+                original=Assert.IsType<Transfer>(store.ClaimTredict(now));
+                Assert.Equal("Envoi en cours",Assert.Single(store.Finished()).Status);
+                Assert.Null(store.ClaimTredict(now.AddDays(1)));
+            }
+            using var reopened=new RideStore(folder.FullName);
+            Assert.Equal("Réponse à vérifier",Assert.Single(reopened.Finished()).Status);
+            Assert.Null(reopened.ClaimTredict(now.AddDays(1)));
+            reopened.Queue(original.Id);
+            var retry=Assert.IsType<Transfer>(reopened.ClaimTredict(now));
+            Assert.Equal(original.Fit,retry.Fit);
+            reopened.SetTransfer(original.Id,new("En attente"),now.AddMinutes(1));
+            Assert.Null(reopened.ClaimTredict(now));
+            Assert.Equal(1,reopened.ClaimTredict(now.AddMinutes(1))!.Attempts);
+            reopened.SetTransfer(original.Id,new("Synchronisée","external"),now);
+            reopened.SetTransfer(original.Id,new("En attente"),now);
+            Assert.Null(reopened.ClaimTredict(now));
+            Assert.Equal("external",Assert.Single(reopened.Finished()).RemoteId);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task TredictLimitsAmbiguousRetriesAndPreservesFitForManualRetry()
     {
         string folder=Directory.CreateTempSubdirectory("retry-").FullName;

@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="CyclingSimulator"
-config/version="1.6.0"
+config/version="1.6.1"
 config/icon="res://cycling.svg"
 run/main_scene="res://Start.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

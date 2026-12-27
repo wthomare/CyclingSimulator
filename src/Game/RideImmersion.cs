@@ -63,6 +63,13 @@ public partial class RideScreen
         child.OffsetBottom=y+height;
     }
 
+    private void PlaceDiagnostics()
+    {
+        float bottom=fork.Visible ? fork.OffsetTop-10 : immersive ? -91 : -14;
+        diagnostics.OffsetTop=bottom-94;
+        diagnostics.OffsetBottom=bottom;
+    }
+
     private void BuildImmersion(Control stage)
     {
         var glass=Box(new("#071222dc"),16,12,true);
@@ -83,7 +90,10 @@ public partial class RideScreen
         stage.AddChild(overlay);
         Place(stage,chrono,LayoutPreset.TopLeft,24,111,286,122);
         diagnostics.Source=circuit;
-        Place(stage,diagnostics,LayoutPreset.CenterBottom,-242,-61,484,39);
+        diagnostics.Controller=controller;
+        Place(stage,diagnostics,LayoutPreset.CenterBottom,-340,-131,680,94);
+        fork.VisibilityChanged+=PlaceDiagnostics;
+        diagnostics.VisibilityChanged+=PlaceDiagnostics;
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         HBoxContainer Floating(int x,int width,Color hue)
         {
@@ -182,6 +192,7 @@ public partial class RideScreen
         int shift=enabled ? 90 : -90;
         fork.OffsetTop-=shift;
         fork.OffsetBottom-=shift;
+        PlaceDiagnostics();
         lap.OffsetTop-=shift;
         lap.OffsetBottom-=shift;
         bool switchMode=displayMode==0 && !graphicsTest;

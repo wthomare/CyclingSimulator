@@ -11,8 +11,50 @@ internal partial class Landscapes : Node3D
     private readonly Dictionary<Vector2I,List<Vector2>> lanes=[];
     private readonly Dictionary<Vector2I,List<Site>> sites=[];
     private readonly Dictionary<Site,List<Piece>> cache=[];
-    private readonly Dictionary<Kind,MultiMeshInstance3D> batches=[];
-    private readonly Dictionary<Kind,List<Piece>> visible=[];
+    private readonly Dictionary<Kind,InstanceBatch> instances=[];
+#if DEBUG
+    private readonly bool profileScenery=OS.GetCmdlineUserArgs().Contains("--profile-scenery");
+#endif
+    private readonly HashSet<Site> active=[];
+    private readonly List<Site> expired=[];
+    internal double LastUpdateMs {get;private set;}
+    internal double PeakUpdateMs {get;private set;}
+    internal int InstanceCount {get;private set;}
+
+    // MultiMesh 3D with colors uses three rows of four floats followed by RGBA.
+    // Keep the staging area across visits, send one packed array per mesh.
+    private sealed class InstanceBatch(MultiMesh mesh,float reach)
+    {
+        private float[] data=[];
+        private float rangeSquared;
+        public int Count {get;private set;}
+        public void Begin(int tier)
+        {
+            Count=0;
+            float radius=reach*(tier==2 ? 1 : .6f);
+            rangeSquared=radius*radius;
+        }
+        public void Add(in Piece piece,Vector3 centre)
+        {
+            var pose=piece.Pose;
+            var p=pose.Origin;
+            if(centre.DistanceSquaredTo(p)>rangeSquared) return;
+            int i=Count++*16;
+            if(i==data.Length) Array.Resize(ref data,Math.Max(512,data.Length*2));
+            var b=pose.Basis;
+            data[i]=b.X.X;data[i+1]=b.Y.X;data[i+2]=b.Z.X;data[i+3]=p.X;
+            data[i+4]=b.X.Y;data[i+5]=b.Y.Y;data[i+6]=b.Z.Y;data[i+7]=p.Y;
+            data[i+8]=b.X.Z;data[i+9]=b.Y.Z;data[i+10]=b.Z.Z;data[i+11]=p.Z;
+            var c=piece.Ink;
+            data[i+12]=c.R;data[i+13]=c.G;data[i+14]=c.B;data[i+15]=c.A;
+        }
+        public void Commit()
+        {
+            if(mesh.InstanceCount!=data.Length/16) mesh.InstanceCount=data.Length/16;
+            if(Count>0) mesh.Buffer=data;
+            mesh.VisibleInstanceCount=Count;
+        }
+    }
     private readonly ShaderMaterial stone=new(),cladding=new(),glass=new(),haze=new();
     private readonly MeshInstance3D lagoon=new(){Name="SaltWater",Visible=false};
     private Vector3 previous;
@@ -39,6 +81,8 @@ internal partial class Landscapes : Node3D
             {
                 var station=road.At(32+j*56);
                 var point=V(station.Centre);
+                if(link==UrbanRoads.Skyline && point.Z<180) continue;
+                if(link==UrbanRoads.Skyline) point.Y=0;
                 var right=V(station.Right).Normalized();
                 var key=Key(point,256);
                 if(!sites.TryGetValue(key,out var strip)) sites[key]=strip=[];
@@ -64,9 +108,7 @@ internal partial class Landscapes : Node3D
                 Multimesh=new MultiMesh{Mesh=mesh,TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true},
                 MaterialOverride=surface,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,ExtraCullMargin=32};
             AddChild(batch);
-            batches[kind]=batch;
-            visible[kind]=[];
-            batch.SetMeta("reach",reach);
+            instances[kind]=new(batch.Multimesh,reach);
         }
         Register(Kind.Rock,Outcrop(0),stone,620);
         Register(Kind.Ridge,Outcrop(1),stone,620);
@@ -123,14 +165,15 @@ internal partial class Landscapes : Node3D
         previous=centre;
         currentLink=link;
         Visible=quality>0;
-        if(!Visible) return;
+        if(!Visible) { InstanceCount=0; LastUpdateMs=0; return; }
         var grid=Key(centre,256);
-        var active=new HashSet<Site>();
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        active.Clear();
         bool sea=false;
         // The second basin lies on the 110 m Lagon plateau. Don't extend it
         // over the approach, or across a neighbouring road below the spillway.
         bool upper=link==24 && centre.Y>109.9f;
-        foreach(var group in visible.Values) group.Clear();
+        foreach(var batch in instances.Values) batch.Begin(tier);
         for(int i=-3;i<=3;i++)
         for(int j=-3;j<=3;j++)
         {
@@ -144,30 +187,29 @@ internal partial class Landscapes : Node3D
                 if(!cache.TryGetValue(site,out var parts)) cache[site]=parts=Build(site);
                 active.Add(site);
                 foreach(var part in parts)
-                    visible[part.Kind].Add(part);
+                    instances[part.Kind].Add(part,centre);
             }
         }
         lagoon.Visible=sea || upper;
         float level=Neopolis.Waterline+(upper ? 110 : 0);
         lagoon.Position=new(centre.X,level,centre.Z);
-        foreach(var material in new[]{glass,cladding,stone}) material.SetShaderParameter("waterline",level);
-        foreach(var gone in cache.Keys.Where(k=>!active.Contains(k)).ToArray()) cache.Remove(gone);
-        foreach(var (kind,node) in batches)
+        glass.SetShaderParameter("waterline",level);
+        cladding.SetShaderParameter("waterline",level);
+        stone.SetShaderParameter("waterline",level);
+        expired.Clear();
+        foreach(var site in cache.Keys) if(!active.Contains(site)) expired.Add(site);
+        foreach(var site in expired) cache.Remove(site);
+        InstanceCount=0;
+        foreach(var batch in instances.Values)
         {
-            var multi=node.Multimesh;
-            var parts=visible[kind];
-            float reach=node.GetMeta("reach").AsSingle()*(tier==2 ? 1 : .6f);
-            if(multi.InstanceCount<parts.Count) multi.InstanceCount=parts.Count+32;
-            int count=0;
-            foreach(var piece in parts)
-            {
-                if(centre.DistanceSquaredTo(piece.Pose.Origin)>reach*reach) continue;
-                multi.SetInstanceTransform(count,piece.Pose);
-                multi.SetInstanceColor(count,piece.Ink);
-                count++;
-            }
-            multi.VisibleInstanceCount=count;
+            batch.Commit();
+            InstanceCount+=batch.Count;
         }
+        LastUpdateMs=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        PeakUpdateMs=Math.Max(PeakUpdateMs,LastUpdateMs);
+#if DEBUG
+        if(profileScenery) GD.Print("LOAD_US "+LastUpdateMs*1000);
+#endif
     }
 
     // Each profile shares its seam vertices. Radial ridges continue down the slope
@@ -263,8 +305,8 @@ internal partial class Landscapes : Node3D
         for(int side=-1;side<=1;side+=2)
         {
             var axis=frame.RotatedLocal(Vector3.Up,side>0 ? 0 : Mathf.Pi);
-            // Shifted layers create parallax across the river and the open valleys.
-            for(int j=0;j<3;j++)
+            // Keep the urban skyline free of rock formations.
+            for(int j=0;site.Link<UrbanRoads.Access && j<3;j++)
             {
                 float radius=12+R()*18+j*10;
                 float height=(12+R()*37+22*j)*(sea ? .21f : snow ? 1.51f : id==3 ? 1.53f : trees ? .75f : 1);
@@ -293,6 +335,7 @@ internal partial class Landscapes : Node3D
                     Put(family,tower,new(scale,high,scale),new(R(),R(),R()));
                 }
             }
+            if(site.Link==UrbanRoads.Skyline) continue;
             // Every roadside gallery is supported down to the valley floor.
             var p=axis.TranslatedLocal(new(15.5f,0,0));
             if(!Clear(p.Origin,15.25f)) continue;

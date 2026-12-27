@@ -145,6 +145,7 @@ public partial class CircuitView : SubViewportContainer
     private double velocity,pitch;
     private bool automatic;
     private FrameBudget budget=new();
+    internal Landscapes Scenery=>atlas.Scenery;
     internal float RenderScale=>viewport.Scaling3DScale;
     internal void Glow(bool enabled)=>environment.GlowEnabled=enabled;
 
@@ -191,7 +192,7 @@ public partial class CircuitView : SubViewportContainer
     {
         if(!OS.GetCmdlineUserArgs().Contains("--ride-smoke")) return;
         var road=RoadBook.Roads[link];
-        preview=new Navigation(0,link,road.Base+(road.Length-road.Base)*fraction);
+        preview=new Navigation(0,link,road.Base+(road.Length-road.Base)*Math.Clamp(Math.Abs(fraction),0,1),fraction<0 ? -1 : 1);
         Follow(new CircuitPosition(Path:preview),0,false);
         rider.Basis=AtlasView.Pose(preview.Value).Basis;
     }
@@ -277,16 +278,27 @@ public partial class CircuitView : SubViewportContainer
     }
     internal void Summit(int link)=>atlas.Summit(link);
     internal void Pace(SectionTiming? timing)=>atlas.Pace(timing);
+    private bool suspended;
     private double crank;
     public override void _Process(double delta)
     {
-        if(automatic && IsVisibleInTree() && budget.Sample(delta))
+        // SubViewport children do not inherit CanvasItem visibility. Keep ride time
+        // and interpolated distance current but suspend the two independent mirrors.
+        bool visible=IsVisibleInTree();
+        if(automatic && visible && budget.Sample(delta))
             ApplyQuality(budget.Step==2 ? 0 : 1);
         chase=chase.Follow(velocity,pitch,poseGoal.Lean,delta);
         phase = Math.Min(1,phase + delta);
-        atlas.MovePace(phase);
         displayed = from + (origin.HasValue && goal>=from
             ? WheelMotion.Distance(goal-from,entrySpeed,exitSpeed,phase) : (goal-from)*phase);
+        if(!visible)
+        {
+            if(!suspended) atlas.Weather.Suspend();
+            suspended=true;
+            return;
+        }
+        suspended=false;
+        atlas.MovePace(phase);
         neon.Animate(delta,displayed,FirstPerson);
         atlas.Pulse(delta);
         double rolling=origin.HasValue && goal>from && phase<1
@@ -310,7 +322,8 @@ public partial class CircuitView : SubViewportContainer
         lastAnimatedDistance = displayed;
         SetPose(delta);
         neon.RiderFinish(avatar,atlas.Weather.RainExposure,(float)delta);
-        if(pedallingEnabled && IsVisibleInTree()) worldTime+=delta;
+        atlas.AnimateCity(delta,rider.GlobalPosition);
+        if(pedallingEnabled) worldTime+=delta;
         var climate=RideClimate.At(worldTime,SolarMode,WeatherMode);
         bool alpine=destination?.Link is 11 or 26;
         float day=(float)climate.Day,dusk=(float)climate.Dusk,storm=(float)climate.Storm;
@@ -331,7 +344,7 @@ public partial class CircuitView : SubViewportContainer
         }
         lighting.Daylight(day,storm);
         atlas.Climate(day,storm);
-        atlas.Weather.Follow(camera,rider.GlobalTransform,IsVisibleInTree() && !avatar.EditingFace ? storm : 0,(float)velocity,cityView,alpine);
+        atlas.Weather.Follow(camera,rider.GlobalTransform,!avatar.EditingFace ? storm : 0,(float)velocity,cityView,alpine);
     }
     private void SetPose(double delta=0)
     {
@@ -374,6 +387,8 @@ public partial class CircuitView : SubViewportContainer
         }
         float framing=destination is {} nav ? nav.Link switch
         {
+            UrbanRoads.Skyline=>.84f,
+            UrbanRoads.Access=>Mathf.SmoothStep(0,1,(float)(280-nav.Offset)/140),
             3=>Mathf.SmoothStep(0,1,(float)(320-(nav.Way().Road.Length-nav.Offset))/150),
             0=>Mathf.SmoothStep(0,1,(float)(1020-nav.Offset)/150),
             4 or 7=>Mathf.SmoothStep(0,1,(float)(180-(nav.Link==4 ? nav.Offset : nav.Way().Road.Length-nav.Offset))/180),
@@ -428,6 +443,12 @@ public partial class CircuitView : SubViewportContainer
             float panorama=(1-zoom)*(1-side);
             eye=eye.Lerp(new Vector3(1.05f,1.29f,4.52f),panorama);
             target=target.Lerp(new Vector3(.21f,1.46f,-.37f),panorama);
+        }
+        if(!FirstPerson && destination?.Link==UrbanRoads.Skyline)
+        {
+            float terrace=(1-zoom)*(1-side);
+            eye=eye.Lerp(new Vector3(1.02f,2.1f,4.52f),terrace);
+            target=target.Lerp(new Vector3(.21f,1.3f,-.5f),terrace);
         }
         camera.Position = eye + avatar.Position;
         camera.Fov = FirstPerson ? 70 : Mathf.Lerp(Mathf.Lerp(46, 40, side), 36, zoom);

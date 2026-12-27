@@ -64,9 +64,19 @@ public static class Fitness
     public static Effort Analyse(IEnumerable<Observation> rows,AthleteProfile? profile,int? ftp,
         TrainingPlan? protocol=null,int? reportedSeconds=null)
     {
+        // Only indices written since the latest gap may be read. The ring
+        // length is fixed even if the pool returns a larger buffer.
+        int length=Durations[^1]+1;
+        var buffer=System.Buffers.ArrayPool<double>.Shared.Rent(length);
+        try { return AnalyseRows(rows,profile,ftp,protocol,reportedSeconds,buffer.AsSpan(0,length)); }
+        finally { System.Buffers.ArrayPool<double>.Shared.Return(buffer,clearArray:true); }
+    }
+
+    private static Effort AnalyseRows(IEnumerable<Observation> rows,AthleteProfile? profile,int? ftp,
+        TrainingPlan? protocol,int? reportedSeconds,Span<double> sums)
+    {
         var curve=new double?[Durations.Length];
         int[] power=new int[7],heart=new int[5];
-        var sums=new double[Durations[^1]+1];
         int run=0,total=0,missing=0,windows=0;
         double fourth=0,peak=0;
         int from=protocol?.Test switch {
@@ -107,7 +117,7 @@ public static class Fitness
                 int n=Durations[i];
                 double mean=(sum-sums[(run-n)%sums.Length])/n;
                 curve[i]=Math.Max(curve[i]??0,mean);
-                if(n==30) { fourth+=Math.Pow(mean,4); windows++; }
+                if(n==30) { double square=mean*mean; fourth+=square*square; windows++; }
                 if(testing && total-from>=n && n==(protocol!.Test==FtpTest.Ramp ? 60 : 1200))
                     peak=Math.Max(peak,mean);
             }

@@ -35,6 +35,13 @@ internal partial class CityWeather : Node3D
     private ShaderMaterial[] roads=[];
     private bool enabled;
     private float coverage;
+    private float roadReflection=-1;
+
+    internal void Suspend()
+    {
+        mirror.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
+        canal.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
+    }
     internal float RainExposure { get; private set; }
 
     internal void Setup(ShaderMaterial[] materials,Neopolis district,Landscapes landscapes)
@@ -96,7 +103,12 @@ internal partial class CityWeather : Node3D
         if(regions.Salt) district=1;
         bool active=enabled && amount>.001f;
         mirror.RenderTargetUpdateMode=active ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
-        foreach(var road in roads) road.SetShaderParameter("mirror_weight",active ? amount : 0f);
+        float weightNow=active ? amount : 0;
+        if(roadReflection!=weightNow)
+        {
+            roadReflection=weightNow;
+            foreach(var road in roads) road.SetShaderParameter("mirror_weight",weightNow);
+        }
         bool afloat=enabled && district>.001f && city.IsVisibleInTree();
         canal.RenderTargetUpdateMode=afloat ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         city.Water.SetShaderParameter("reflection",afloat ? district : 0f);

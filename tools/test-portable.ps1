@@ -1,7 +1,7 @@
 ﻿# Verify the shipped archive from a new path and an isolated rider profile.
 [CmdletBinding()]
 param([string]$Archive)
-if (!$Archive) { $Archive=Join-Path $PSScriptRoot '..\artifacts\CyclingSimulator-1.6.0-portable-win-x64.zip' }
+if (!$Archive) { $Archive=Join-Path $PSScriptRoot '..\artifacts\CyclingSimulator-1.6.1-portable-win-x64.zip' }
 $ErrorActionPreference='Stop'
 $root=Join-Path $env:TEMP ('cycling-verify-'+[guid]::NewGuid().ToString('N'))
 $program=Join-Path $root 'app'

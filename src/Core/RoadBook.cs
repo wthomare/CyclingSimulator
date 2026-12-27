@@ -16,25 +16,37 @@ public sealed class Road
     public double PeakGrade { get; }
     public bool IsClimb => Base > 0;
     public int Steps => rows.Length-1;
-    public double Spacing => Length/Steps;
+    public double Spacing { get; }
     public Station this[int index] => rows[index];
 
     internal Road(BinaryReader file,string name,int link)
+        :this(name,link,Read(file)) {}
+
+    private static (Station[],double,double,double) Read(BinaryReader file)
     {
-        Name=name;
         int n=file.ReadInt32();
-        Length=file.ReadDouble();
-        Base=file.ReadDouble();
-        Datum=file.ReadDouble();
-        if (n is < 100 or > 20000 || Math.Abs(2*n-Length)>=2 || Base<0 || Base>=Length)
+        double length=file.ReadDouble(),start=file.ReadDouble(),datum=file.ReadDouble();
+        if(n is <100 or >20000 || Math.Abs(2*n-length)>=2 || start<0 || start>=length)
             throw new InvalidDataException("Dimensions de route incorrectes.");
-        rows=new Station[n+1];
-        rise=new double[n+1];
+        var stations=new Station[n+1];
         for(int i=0;i<=n;i++)
         {
             float x=file.ReadSingle(),z=file.ReadSingle(),h=file.ReadSingle();
-            rows[i]=new(new(x,h,z),new(file.ReadSingle(),0,file.ReadSingle()));
-            if(i>0) Gain+=Math.Max(0,h-rows[i-1].Centre.Y);
+            stations[i]=new(new(x,h,z),new(file.ReadSingle(),0,file.ReadSingle()));
+        }
+        return (stations,length,start,datum);
+    }
+
+    internal Road(string name,int link,(Station[],double,double,double) profile)
+    {
+        Name=name;
+        (rows,Length,Base,Datum)=profile;
+        int n=rows.Length-1;
+        Spacing=Length/n;
+        rise=new double[n+1];
+        for(int i=1;i<=n;i++)
+        {
+            Gain+=Math.Max(0,rows[i].Centre.Y-rows[i-1].Centre.Y);
             rise[i]=Gain;
         }
         // Squared corner speeds. Propagate braking upstream in both directions.
@@ -73,6 +85,14 @@ public sealed class Road
         float t=(float)Math.Clamp(s/Spacing-i,0,1);
         return new(Vector3.Lerp(rows[i].Centre,rows[i+1].Centre,t),
             Vector3.Normalize(Vector3.Lerp(rows[i].Right,rows[i+1].Right,t)));
+    }
+    // Simulation needs only the altitude. Keep the same interpolation as At
+    // without building and normalizing the lateral frame at every substep.
+    internal double HeightAt(double s)
+    {
+        int i=Index(s);
+        float t=(float)Math.Clamp(s/Spacing-i,0,1);
+        return Vector3.Lerp(rows[i].Centre,rows[i+1].Centre,t).Y;
     }
     public double GradeAt(double s)
     {
@@ -130,7 +150,11 @@ public static class RoadBook
         new(Names[25],"Douze bosses en succession",[25]),
         new(Names[26],"Double ascension · deux longues descentes",[26]),
         new(Names[27],"Quatre côtes et un final plongeant",[27]),
-        new("La Grande Traversée","Les quatre boucles extérieures et les piémonts",[24,13,15,25,16,18,26,19,21,27,22,12])
+        new("La Grande Traversée","Les quatre boucles extérieures et les piémonts",[24,13,15,25,16,18,26,19,21,27,22,12]),
+        new("Néopolis · Verrières","Atrium des halles et tunnels",[UrbanRoads.East]),
+        new("Néopolis · Haubans","Viaduc et quais suspendus",[UrbanRoads.West]),
+        new("Néopolis · Double huit","Verrières puis Haubans",[UrbanRoads.East,UrbanRoads.West]),
+        new("Néopolis · Canopée","Ascension urbaine et jardins suspendus",[UrbanRoads.Skyline])
     ];
 
     private static IReadOnlyList<Road> Read()
@@ -138,6 +162,7 @@ public static class RoadBook
         var roads=new List<Road>(Names.Length);
         Load("atlas-v2","CS05","775141B7BC1EF15EE84B3F3E219AB8D4123FEBE9ECF1DC5A3670F1E6F2815AC1",24);
         Load("atlas-v3","CS15","B48E681DD2115BE415CFF0A465FFD21006A5246FB0FF2A27545DB1ACC7D0BB67",Names.Length);
+        roads.AddRange(UrbanRoads.Build(roads[0][0].Centre));
         return roads.AsReadOnly();
 
         void Load(string resource,string magic,string hash,int end)
@@ -159,9 +184,11 @@ public static class RoadBook
 public readonly record struct Way(int Link,int Sign)
 {
     public Road Road => RoadBook.Roads[Link];
-    public bool Loop => Link>=24 || Link>=12 && Link%3==2;
-    public int Sector => Link<12 ? Link%4 : Link>=24 ? Link-24 : (Link-12)/3;
+    public bool Loop => Link!=UrbanRoads.Access && (Link>=24 || Link>=12 && Link%3==2);
+    public int Sector => Link>=UrbanRoads.Access ? 0 : Link<12 ? Link%4 : Link>=24 ? Link-24 : (Link-12)/3;
     public int End => Link switch {
+        UrbanRoads.Access => Sign>0 ? UrbanRoads.Plaza : 0,
+        UrbanRoads.East or UrbanRoads.West or UrbanRoads.Skyline => UrbanRoads.Plaza,
         <8 => (Sector+(Sign>0 ? 1 : 0))%4,
         <12 => Sign>0 ? 4+Sector : Sector,
         _ when Loop => 8+Sector,
@@ -185,10 +212,14 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
     }
     public double Remaining() => Sign>0 ? Way().Road.Length-Offset : Offset;
     public double Grade() => Sign*Way().Road.GradeAt(Offset);
-    public double Height() => Way().Road.At(Offset).Centre.Y;
+    public double Height() => Way().Road.HeightAt(Offset);
     public bool Summit() => Way().Road.IsClimb && Sign>0;
-    public int Options() => Summit() ? 1 : Way().Road.IsClimb ? 6 :
-        Way().End>=8 ? Way().Loop ? 4 : 3 : 4;
+    public int Options() => Way().End switch {
+        UrbanRoads.Plaza => 4,
+        0 when Link!=UrbanRoads.Access => Way().Road.IsClimb ? 7 : 5,
+        >=8 => Way().Loop ? 4 : 3,
+        _ => Summit() ? 1 : Way().Road.IsClimb ? 6 : 4
+    };
 
     private static Way Connector(int node,int sign) =>
         sign>0 ? new(12+3*node,1) : new(13+3*((node+3)%4),-1);
@@ -198,6 +229,13 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         if(index<0 || index>=Options()) throw new ArgumentOutOfRangeException(nameof(index));
         if(Summit()) return Way().Reverse;
         int node=Way().End;
+        if(node==UrbanRoads.Plaza) return index switch {
+            0 => new(UrbanRoads.East,Orbit),
+            1 => new(UrbanRoads.West,Orbit),
+            2 => new(UrbanRoads.Access,-1),
+            _ => new(UrbanRoads.Skyline,Orbit)
+        };
+        if(node==0 && Link!=UrbanRoads.Access && index==Options()-1) return new(UrbanRoads.Access,1);
         if(node>=8)
         {
             int first=12+3*(node-8);
@@ -225,6 +263,14 @@ public readonly record struct Navigation(int Route,int Link,double Offset,int Si
         var way=Way();
         int node=way.End;
         var links=RoadBook.Routes[Route].Links;
+        if(node==UrbanRoads.Plaza)
+        {
+            if(Goal!=null) return 2;
+            if(Link==UrbanRoads.Access) return 0;
+            if(Link==UrbanRoads.Skyline) return 3;
+            if(links.Length==2 && links[0]==UrbanRoads.East) return Link==UrbanRoads.East ? 1 : 0;
+            return Link==UrbanRoads.West ? 1 : 0;
+        }
         if(node>=8)
         {
             if(!way.Loop) return Goal==null && links.Length==12 ? Options()-1 : 0;

@@ -4,6 +4,16 @@
 
 Les guides, décisions et résultats ci-dessous correspondent à chaque version au moment de sa publication.
 
+## 1.6.1 · Néopolis, Canopée et stabilité
+
+- La carte du monde situe Néopolis entre Estuaire et Lagune. Les [quatre départs urbains](docs/CIRCUITS_URBAINS.md) portent le réseau à 24 parcours et 383,84 km de routes distinctes.
+- La [Canopée](docs/CANOPEE.md) grimpe de 150 m sur un secteur chronométré de 1,75 km. Elle relie les jardins suspendus et le belvédère avant la descente vers la place.
+- Les [Halles et les quais](docs/GALERIES.md) accueillent des commerces, des ateliers cyclistes et des [animations urbaines](docs/VIE_URBAINE.md), dont des tramways et des ascenseurs vitrés.
+
+La boucle de séance et la file de synchronisation sont isolées de l’affichage. Les reconnexions manuelles attendent la fin de la liaison précédente. Les écritures SQLite sont préparées et les calculs des activités terminées sont réutilisés. Les décors utilisent des transferts groupés et le diagnostic F3 suit les images, le chargement du paysage, la mémoire et l’enregistrement.
+
+[Guide et critères de vérification](docs/VERSION_1_6_1.md) · [Résultats de la 1.6.1](docs/VALIDATION_1_6_1.md) · [Audit initial de la 1.6](docs/AUDIT_ARCHITECTURE_1_6.md)
+
 ## 1.6.0 · Sillage
 
 - La simulation intègre l’aspiration, le revêtement, les virages, l’altitude, l’équipement et la posture. Le départ et les accélérations sont progressifs.
